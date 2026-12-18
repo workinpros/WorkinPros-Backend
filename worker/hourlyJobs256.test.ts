@@ -10,9 +10,11 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
+import { releaseDueCommissions } from './services/repCommission'
 import {
   DEADLINE_SCAN_LIMIT, listDeadlinesForReminder, zonedDateKeyOffset, releaseDueReviews, REVIEW_RELEASE_LIMIT,
   expireDueJunkItRequests, JUNK_IT_EXPIRE_LIMIT,
+  listDuePendingCommissions, DUE_COMMISSIONS_LIMIT,
 } from './db/queries'
 
 function d1(sqlite: DatabaseSync) {
@@ -165,4 +167,23 @@ test('#256 Junk It expiry: bounded, longest-overdue first, overlapping runs expi
   const rest = await expireDueJunkItRequests(w.env.DB)
   assert.deepEqual(rest.map((r) => r.id), ['j200', 'j201', 'j202'])
   assert.equal(w.get("SELECT status FROM junk_it_requests WHERE id='fresh'").status, 'active')
+})
+
+test('#256 due commissions: the hourly read is bounded, oldest hold first; overlapping runs release each once', async () => {
+  const w = world()
+  w.user('rep1', 'representative'); w.user('sp1', 'pro')
+  w.run("INSERT INTO representatives (user_id, referral_code, status) VALUES ('rep1','REP1','active')")
+  const ins = w.sqlite.prepare(
+    "INSERT INTO representative_commissions (id, representative_id, service_provider_id, stripe_invoice_id, amount_cents, platform_amount_cents, status, release_at) VALUES (?1, 'rep1', 'sp1', 'in_' || ?1, 100, 900, 'pending', ?2)")
+  const n = DUE_COMMISSIONS_LIMIT + 7
+  for (let i = 0; i < n; i++) ins.run('c' + String(i).padStart(4, '0'), new Date(Date.now() - (n - i) * 60_000).toISOString())
+  const page = await listDuePendingCommissions(w.env.DB, new Date().toISOString())
+  assert.equal(page.length, DUE_COMMISSIONS_LIMIT)
+  assert.equal(page[0].id, 'c0000')
+  // The single-representative path (used by a withdraw) still sees all.
+  assert.equal((await listDuePendingCommissions(w.env.DB, new Date().toISOString(), 'rep1')).length, n)
+  const [a, b] = await Promise.all([releaseDueCommissions(w.env), releaseDueCommissions(w.env)])
+  assert.equal(a + b, DUE_COMMISSIONS_LIMIT, 'together the two runs release the first batch once')
+  assert.equal(await releaseDueCommissions(w.env), 7)
+  assert.equal(w.get("SELECT COUNT(*) n FROM representative_commissions WHERE status = 'available'").n, n)
 })

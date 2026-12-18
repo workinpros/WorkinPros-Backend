@@ -7986,6 +7986,9 @@ export async function insertLedgerEvent(
   }
 }
 
+/** #256: commissions released per hourly run (all representatives). */
+export const DUE_COMMISSIONS_LIMIT = 500
+
 export async function listDuePendingCommissions(
   db: D1Database, nowIsoValue: string, representativeId?: string,
 ) {
@@ -8001,14 +8004,18 @@ export async function listDuePendingCommissions(
     ).bind(representativeId, nowIsoValue).all<any>()
     return results ?? []
   }
+  // #256: the hourly (all-representatives) path is bounded, oldest hold
+  // first; the next run picks up the rest. The single-representative path
+  // above stays whole: a withdraw must see every commission it may pay.
   const { results } = await db.prepare(
     `SELECT * FROM representative_commissions
      WHERE status = 'pending'
        AND frozen_at IS NULL
        AND release_at IS NOT NULL
        AND release_at <= ?
-     ORDER BY release_at ASC`,
-  ).bind(nowIsoValue).all<any>()
+     ORDER BY release_at ASC
+     LIMIT ?`,
+  ).bind(nowIsoValue, DUE_COMMISSIONS_LIMIT).all<any>()
   return results ?? []
 }
 
