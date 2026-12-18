@@ -69,7 +69,7 @@ if [ -n "$DEPLOY_DIR" ]; then
     fi
   done | sort -k2)
   EXTRA=$(cd "$DEPLOY_DIR" && find worker -type f | sort | while read -r f; do
-    printf '%s\n' "$EXPECTED" | grep -q " $f\$" || echo "$f"
+    printf '%s\n' "$EXPECTED" | grep -qF " $f" || echo "$f"
   done)
   if [ "$EXPECTED" = "$ACTUAL" ] && [ -z "$EXTRA" ]; then
     echo "GUARD OK: deploy copy backend matches backend main ($(git -C "$BACKEND_REPO" rev-parse --short origin/main)) exactly."
