@@ -8,6 +8,15 @@ import { log } from './log'
 import { getPlanTrial, stripeSubscriptionTrialParams, type TrialOffer } from './siteSettings'
 import { affiliateTransferIdempotencyKey, hasRealConnectAccount, safeBankLast4 } from './affiliatePayoutAccount'
 import { invoiceIdFromInvoicePayments } from './representative'
+import { fetchWithTimeout } from './fetchTimeout'
+
+// p456 (audit 255): every Stripe call gets a hard deadline. A hung call
+// used to hold the request (or the hourly payout cron) open until the
+// platform gave up. This only sets a deadline — it never retries,
+// because a timeout does not prove Stripe did nothing (money writes).
+const STRIPE_TIMEOUT_MS = 15_000
+const stripeFetch = (input: string, init?: RequestInit): Promise<Response> =>
+  fetchWithTimeout(input, init, STRIPE_TIMEOUT_MS)
 
 // Default (launch) pricing. The admin portal can override each plan's price at runtime
 // (app_config `plan_price_<plan>`, cents) — always read prices via planPriceCents()/getPlanPricing().
@@ -41,7 +50,7 @@ export async function lookupInvoiceIdForPaymentIntent(env: Env, paymentIntentId:
     'payment[payment_intent]': paymentIntent,
     limit: '10',
   })
-  const res = await fetch(`https://api.stripe.com/v1/invoice_payments?${params}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/invoice_payments?${params}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   if (!res.ok) throw new Error(`invoice payment lookup failed (${res.status})`)
@@ -134,7 +143,7 @@ export async function probeStripeConnection(env: Env): Promise<{
     return { ok: false, livemode: null, secret_kind, publishable_kind, error: 'STRIPE_SECRET_KEY missing' }
   }
   try {
-    const res = await fetch('https://api.stripe.com/v1/balance', {
+    const res = await stripeFetch('https://api.stripe.com/v1/balance', {
       headers: { Authorization: `Bearer ${sk}` },
     })
     const body = await res.json().catch(() => ({})) as { livemode?: boolean; error?: { message?: string } }
@@ -198,13 +207,17 @@ export async function getPlanPricing(
 }
 
 function envPriceId(env: Env, plan: PlanKey): string | undefined {
+  // p453 (audit 249): pro_annual has no env price of its own — falling
+  // through to the PLUS price sold the yearly plan at the wrong price
+  // id. It mints/caches like every other plan instead.
   return plan === 'pro_monthly' ? env.STRIPE_PRICE_PRO
     : plan === 'realtor_monthly' ? env.STRIPE_PRICE_REALTOR
-      : env.STRIPE_PRICE_PLUS
+      : plan === 'homeowner_plus' ? env.STRIPE_PRICE_PLUS
+        : undefined
 }
 
 async function stripeGetOk(env: Env, path: string): Promise<boolean> {
-  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/${path}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   return res.ok
@@ -214,20 +227,24 @@ async function stripeGetOk(env: Env, path: string): Promise<boolean> {
 export async function stripePriceMatchesPlan(
   env: Env, db: D1Database, priceId: string, plan: PlanKey,
 ): Promise<boolean> {
-  const res = await fetch(`https://api.stripe.com/v1/prices/${priceId}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/prices/${priceId}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   if (!res.ok) return false
   const body = await res.json().catch(() => ({})) as {
     unit_amount?: number
+    currency?: string
     recurring?: { interval?: string } | null
     active?: boolean
   }
   if (body.active === false) return false
   const wantCents = await planPriceCents(db, plan)
   const wantInterval = PLANS[plan].interval
+  // p453 (audit 249): currency is part of a price match — a same-amount
+  // price in another currency is not this plan's price.
   return Number(body.unit_amount) === wantCents
     && String(body.recurring?.interval || '') === wantInterval
+    && String(body.currency || 'usd') === 'usd'
 }
 
 /** Drop cached Price ids so the next checkout recreates them under the current Stripe account. */
@@ -285,7 +302,7 @@ export async function setPlanPrice(db: D1Database, plan: PlanKey, cents: number)
 export async function updateSubscriptionPrice(
   env: Env, subscriptionId: string, newPriceId: string, idempotencyKey?: string,
 ): Promise<void> {
-  const res = await fetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   const sub = await res.json() as any
@@ -319,7 +336,7 @@ function stripeIdOf(v: any): string | null {
 }
 
 async function stripeGetOrThrow(env: Env, path: string): Promise<any> {
-  const res = await fetch('https://api.stripe.com/v1/' + path, {
+  const res = await stripeFetch('https://api.stripe.com/v1/' + path, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   const data = await res.json().catch(() => null) as any
@@ -486,14 +503,44 @@ export async function releaseSubscriptionSchedule(env: Env, subscriptionId: stri
 }
 
 // Reuse or create the Stripe Customer for a user; caches the id on the subscription row via the caller.
+/** One customer read that separates "gone" from "unknown": 404 is the
+ *  only answer that may mint a replacement customer. */
+async function stripeCustomerState(env: Env, customerId: string): Promise<'exists' | 'missing' | 'unknown'> {
+  try {
+    const res = await stripeFetch(`https://api.stripe.com/v1/customers/${customerId}`, {
+      headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+    })
+    if (res.ok) return 'exists'
+    if (res.status === 404) return 'missing'
+    return 'unknown'
+  } catch { return 'unknown' }
+}
+
 export async function ensureCustomer(env: Env, opts: { email: string; name?: string; customerId?: string }): Promise<string> {
   // Ignore stub ids and ids that belong to a previous Stripe account after key rotation.
   if (opts.customerId && !opts.customerId.startsWith('cus_stub')) {
-    if (await stripeGetOk(env, `customers/${opts.customerId}`)) return opts.customerId
+    const state = await stripeCustomerState(env, opts.customerId)
+    if (state === 'exists') return opts.customerId
+    // p453 (audit 231): a transient Stripe failure is NOT "customer
+    // gone". Minting a new customer here stranded the person's cards
+    // and invoice history on the old one — fail closed instead.
+    if (state === 'unknown') {
+      throw new Error('We could not verify your billing account with Stripe. Nothing was charged — try again in a moment.')
+    }
     console.warn('[stripe] customer id missing on current account; creating new', opts.customerId)
   }
   const cust = await stripeForm(env, 'customers', { email: opts.email, ...(opts.name ? { name: opts.name } : {}) })
   return cust.id
+}
+
+/** p453 (audit 244): delete a Stripe customer (and with it, Stripe's
+ *  copies of their saved cards) when the account itself is deleted. */
+export async function deleteStripeCustomer(env: Env, customerId: string): Promise<void> {
+  const res = await stripeFetch(`https://api.stripe.com/v1/customers/${customerId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+  })
+  if (!res.ok && res.status !== 404) throw new Error('Stripe customer delete failed')
 }
 
 // Create a subscription in `default_incomplete` state and return the client secret of
@@ -554,7 +601,7 @@ export async function getSubscriptionState(
   latestInvoiceId: string | null
   latestInvoiceAmountPaid: number | null
 }> {
-  const res = await fetch(
+  const res = await stripeFetch(
     `https://api.stripe.com/v1/subscriptions/${subscriptionId}` +
       `?expand[]=latest_invoice.payment_intent&expand[]=latest_invoice.confirmation_secret`,
     { headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` } },
@@ -576,6 +623,25 @@ export async function getSubscriptionState(
   }
 }
 
+/** p453 (audit 214): the full latest invoice of a subscription, or null.
+ *  The checkout-completed webhook uses it to replay a first payment whose
+ *  invoice.paid event arrived before the subscription was attached. */
+export async function getSubscriptionLatestInvoice(env: Env, subscriptionId: string): Promise<any | null> {
+  const subRes = await stripeFetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+  })
+  if (!subRes.ok) return null
+  const sub = await subRes.json().catch(() => null) as any
+  const invoiceId = typeof sub?.latest_invoice === 'string'
+    ? sub.latest_invoice : sub?.latest_invoice?.id ?? null
+  if (!invoiceId) return null
+  const invRes = await stripeFetch(`https://api.stripe.com/v1/invoices/${invoiceId}`, {
+    headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+  })
+  if (!invRes.ok) return null
+  return invRes.json().catch(() => null)
+}
+
 async function stripeForm(
   env: Env, path: string, params: Record<string, string>, opts?: { idempotencyKey?: string },
 ): Promise<any> {
@@ -584,7 +650,7 @@ async function stripeForm(
     'Content-Type': 'application/x-www-form-urlencoded',
   }
   if (opts?.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey
-  const res = await fetch(`https://api.stripe.com/v1/${path}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/${path}`, {
     method: 'POST',
     headers,
     body: new URLSearchParams(params).toString(),
@@ -655,10 +721,10 @@ export async function listPaymentMethods(
   env: Env, customerId: string, subscriptionDefaultPm?: string | null,
 ): Promise<CardOnFile[]> {
   const [pmRes, custRes] = await Promise.all([
-    fetch(`https://api.stripe.com/v1/payment_methods?customer=${customerId}&type=card&limit=10`, {
+    stripeFetch(`https://api.stripe.com/v1/payment_methods?customer=${customerId}&type=card&limit=10`, {
       headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
     }),
-    fetch(`https://api.stripe.com/v1/customers/${customerId}`, {
+    stripeFetch(`https://api.stripe.com/v1/customers/${customerId}`, {
       headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
     }),
   ])
@@ -678,7 +744,7 @@ export async function listPaymentMethods(
 
 // The payment method a subscription actually charges (used as the default fallback).
 export async function getSubscriptionDefaultPm(env: Env, subscriptionId: string): Promise<string | null> {
-  const res = await fetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   const sub = await res.json() as any
@@ -693,7 +759,7 @@ export async function detachPaymentMethod(env: Env, paymentMethodId: string): Pr
 
 // Which customer a payment method is attached to (for the ownership check before detaching).
 export async function getPaymentMethodCustomer(env: Env, paymentMethodId: string): Promise<string | null> {
-  const res = await fetch(`https://api.stripe.com/v1/payment_methods/${paymentMethodId}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/payment_methods/${paymentMethodId}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   const pm = await res.json() as any
@@ -721,7 +787,7 @@ export interface SignupCheckoutResult {
 export async function getSignupCheckoutResult(
   env: Env, sessionId: string,
 ): Promise<SignupCheckoutResult | null> {
-  const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   if (!res.ok) return null
@@ -737,7 +803,7 @@ export async function getSignupCheckoutResult(
     latestInvoice: null, metadata: session?.metadata ?? {},
   }
   if (!out.subscriptionId) return out
-  const subRes = await fetch(`https://api.stripe.com/v1/subscriptions/${out.subscriptionId}`, {
+  const subRes = await stripeFetch(`https://api.stripe.com/v1/subscriptions/${out.subscriptionId}`, {
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
   })
   if (!subRes.ok) return out
@@ -748,12 +814,41 @@ export async function getSignupCheckoutResult(
   const invoiceId = typeof sub?.latest_invoice === 'string'
     ? sub.latest_invoice : sub?.latest_invoice?.id ?? null
   if (invoiceId) {
-    const invRes = await fetch(`https://api.stripe.com/v1/invoices/${invoiceId}`, {
+    const invRes = await stripeFetch(`https://api.stripe.com/v1/invoices/${invoiceId}`, {
       headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
     })
     if (invRes.ok) out.latestInvoice = await invRes.json()
   }
   return out
+}
+
+/** p453 (audit 217): expire an open Checkout session so it can never
+ *  be paid after the signup moved on. Returns the session's payment
+ *  state: 'paid' means the money already moved (do not sell another
+ *  checkout); anything else means the session is dead or unreachable
+ *  and the caller decides. Never throws. */
+export async function expireCheckoutSession(
+  env: Env, sessionId: string,
+): Promise<{ expired: boolean; paymentStatus: string | null }> {
+  try {
+    const res = await stripeFetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}/expire`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+    })
+    const body = await res.json().catch(() => null) as any
+    if (!res.ok) {
+      // An already-complete session cannot be expired — read it back:
+      // 'paid' is the one answer that must stop a replacement checkout.
+      const get = await stripeFetch(`https://api.stripe.com/v1/checkout/sessions/${sessionId}`, {
+        headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` },
+      })
+      const s = await get.json().catch(() => null) as any
+      return { expired: false, paymentStatus: typeof s?.payment_status === 'string' ? s.payment_status : null }
+    }
+    return { expired: true, paymentStatus: typeof body?.payment_status === 'string' ? body.payment_status : null }
+  } catch {
+    return { expired: false, paymentStatus: null }
+  }
 }
 
 export async function createPortal(env: Env, customerId: string, returnUrl: string): Promise<string> {
@@ -841,7 +936,7 @@ async function stripeConnectForm(
   const operation = `v1/${path}`
   let res: Response
   try {
-    res = await fetch(`https://api.stripe.com/v1/${path}`, {
+    res = await stripeFetch(`https://api.stripe.com/v1/${path}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
@@ -906,7 +1001,7 @@ function last4FromList(rows: unknown): string | null {
 
 async function stripeGetJson(env: Env, url: string, headers: Record<string, string> = {}): Promise<any | null> {
   try {
-    const res = await fetch(url, {
+    const res = await stripeFetch(url, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
@@ -1112,7 +1207,7 @@ export async function transferAffiliateAvailableBalance(
   })
   let res: Response
   try {
-    res = await fetch('https://api.stripe.com/v1/transfers', {
+    res = await stripeFetch('https://api.stripe.com/v1/transfers', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
@@ -1173,7 +1268,7 @@ export async function cancelSubscriptionNow(env: Env, subscriptionId: string, id
   if (!isLive(env)) return
   const headers: Record<string, string> = { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}` }
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
-  const res = await fetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+  const res = await stripeFetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
     method: 'DELETE',
     headers,
   })

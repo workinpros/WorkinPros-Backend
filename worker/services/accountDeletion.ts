@@ -60,7 +60,8 @@
 
 import type { Env } from '../types'
 import { storeManagedSubscription } from './billingState'
-import { cancelSubscriptionNow, isLive } from './stripe'
+import { cancelSubscriptionNow, deleteStripeCustomer, isLive } from './stripe'
+import { representativeCommissionTotals } from '../db/queries'
 
 export type DeleteAccountResult =
   | {
@@ -119,8 +120,13 @@ export async function deletePersonAccount(
   callerId: string,
   opts: {
     acknowledgeSubscription?: boolean
+    /** p453 (audit 244): the caller confirmed they know any available
+     *  affiliate balance is given up by deleting. */
+    acknowledgeAffiliateBalance?: boolean
     /** Test seam only; production cancels through Stripe when live. */
     cancelStripe?: (subscriptionId: string) => Promise<void>
+    /** Test seam only; production deletes through Stripe when live. */
+    deleteCustomer?: (customerId: string) => Promise<void>
   } = {},
 ): Promise<DeleteAccountResult> {
   const db = env.DB
@@ -164,6 +170,26 @@ export async function deletePersonAccount(
       })),
     }
   }
+  // p453 (audit 244): an affiliate balance must never be forfeited
+  // silently. Available (withdrawable) money the person earned stops
+  // the deletion with a plain warning until they acknowledge it —
+  // the same pattern as the store-subscription warning above.
+  if (!opts.acknowledgeAffiliateBalance) {
+    try {
+      let availableCents = 0
+      for (const uid of ids) {
+        const totals = await representativeCommissionTotals(db, uid)
+        availableCents += Number((totals as any)?.available_cents ?? 0)
+      }
+      if (availableCents > 0) {
+        return {
+          ok: false, status: 409, code: 'affiliate_balance',
+          error: `You have $${(availableCents / 100).toFixed(2)} in affiliate earnings available to withdraw. Deleting your account gives that money up — withdraw it first, or confirm you understand it will be lost.`,
+        }
+      }
+    } catch { /* older schema without representatives: nothing to forfeit */ }
+  }
+
   const cancelStripe = opts.cancelStripe
     ?? (isLive(env)
       ? (id: string) => cancelSubscriptionNow(env, id, `account-delete:${id}`)
@@ -184,6 +210,22 @@ export async function deletePersonAccount(
           error: 'We could not cancel your Stripe subscription, so nothing was deleted. Try again, or contact support@workinpros.com.',
         }
       }
+    }
+  }
+  // p453 (audit 244): delete the Stripe customer too — otherwise the
+  // person's saved cards stay at Stripe forever after "deletion".
+  // Best-effort: the subscriptions are already cancelled above, so a
+  // failed customer delete can never charge them again; it is logged
+  // for follow-up instead of blocking the deletion.
+  const deleteCustomer = opts.deleteCustomer
+    ?? (isLive(env) ? (id: string) => deleteStripeCustomer(env, id) : null)
+  if (deleteCustomer) {
+    const customerIds = [...new Set((subs ?? [])
+      .map((s: any) => s.stripe_customer_id)
+      .filter((v: any) => typeof v === 'string' && v && !v.startsWith('cus_stub')))]
+    for (const id of customerIds) {
+      try { await deleteCustomer(id) }
+      catch (err: any) { console.error('[account-delete] stripe customer delete failed', err?.message) }
     }
   }
 

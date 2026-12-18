@@ -41,6 +41,21 @@ export function todayUtc(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/** p449 (audit C34/145): the civil 'today' for due/overdue math is the
+ *  product timezone day (America/New_York), never the UTC day -- a US
+ *  evening invoice used to be dated tomorrow and flip overdue the same
+ *  evening. Per-pro timezones are not stored; New York is the same
+ *  convention quote dates and job reminders already use. */
+export function todayCivil(): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date())
+  const y = parts.find((x) => x.type === 'year')?.value ?? ''
+  const m = parts.find((x) => x.type === 'month')?.value ?? ''
+  const d = parts.find((x) => x.type === 'day')?.value ?? ''
+  return y && m && d ? y + '-' + m + '-' + d : todayUtc()
+}
+
 export function addDays(dateStr: string, days: number): string {
   const d = new Date(`${dateStr}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
@@ -48,7 +63,7 @@ export function addDays(dateStr: string, days: number): string {
 }
 
 /** Overdue is derived, never stored: a sent invoice past its due date. */
-export function displayStatus(doc: any, today: string = todayUtc()): string {
+export function displayStatus(doc: any, today: string = todayCivil()): string {
   if (doc.kind === 'invoice' && doc.status === 'sent' && doc.due_date && doc.due_date < today) {
     return 'overdue'
   }
@@ -87,6 +102,29 @@ export async function shapeDocument(
     .bind(doc.pro_id)
     .first<any>()
     .catch(() => null)
+  // p449 (audit C34/147): the pro's phone reaches a document or PDF
+  // only under the SAME rule as their public profile (pros.ts
+  // parseContact): the contact card's phone_public switch. Off means
+  // no phone anywhere; on (or never set) means the contact phone, or
+  // the account phone when the card carries none.
+  let shownProPhone: string | null = pro?.pro_phone || null
+  try {
+    const pub = await db
+      .prepare('SELECT contact FROM pro_profiles WHERE user_id = ?')
+      .bind(doc.pro_id)
+      .first<any>()
+    const raw = pub?.contact
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const o = JSON.parse(raw)
+        if (o && typeof o === 'object') {
+          if ((o as any).phone_public === false) shownProPhone = null
+          else if (String((o as any).phone ?? '').trim()) shownProPhone = String((o as any).phone).trim()
+        }
+      } catch { /* legacy free-text contact: profile rule keeps fallback */ }
+    }
+  } catch { /* keep the profile-rule fallback */ }
+
   let customerName = doc.customer_name || null
   if (!customerName && doc.customer_user_id) {
     const cust = await db
@@ -106,7 +144,7 @@ export async function shapeDocument(
     pro_id: doc.pro_id,
     pro_name: pro?.business_name || pro?.pro_name || 'Your pro',
     business_name: pro?.business_name || null,
-    pro_phone: pro?.pro_phone || null,
+    pro_phone: shownProPhone,
     customer_user_id: doc.customer_user_id,
     customer_name: customerName,
     customer_email: doc.customer_email,

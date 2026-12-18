@@ -395,6 +395,14 @@ realtorsRouter.post('/me/realtor-listings/:id/photos', sessionGuard, requireRole
   if (!(media.mime || '').startsWith('image/')) {
     return c.json({ error: 'Listing photos must be images' }, 415)
   }
+  // p455 (audit 194): kind check. Listing photos are public; only a
+  // public-purpose upload may attach (the same set files.ts serves
+  // publicly — the app uploads listing photos as 'portfolio'). A
+  // private 'transaction'/'chat' photo attached here would 403 for
+  // every public viewer and break the listing's gallery.
+  if (!['profile', 'portfolio', 'logo', 'avatar', 'pro_profile'].includes(media.purpose || '')) {
+    return c.json({ error: 'That photo was uploaded for a different use. Upload it again here.' }, 400)
+  }
   const id = await addRealtorListingPhoto(
     c.env.DB, listing.id, String(key), caption ? String(caption) : undefined,
   )
@@ -491,7 +499,14 @@ realtorsRouter.get('/me/realtor-consult-requests', sessionGuard, requireRole('re
     return 2
   }
   const requests = rows
-    .map((r) => ({ ...r, status: consultDisplayStatus(r) }))
+    // p455 (audit 184): the homeowner's account email is contact info
+    // for an ACCEPTED request only. Pending/declined rows ship without
+    // it — the name and the in-app thread are the way to reach them.
+    .map((r) => {
+      const shaped = { ...r, status: consultDisplayStatus(r) }
+      if (shaped.status !== 'accepted') delete shaped.homeowner_email
+      return shaped
+    })
     .sort((a, b) => rank(a) - rank(b) || Date.parse(a.requested_at) - Date.parse(b.requested_at))
   const deadlines = await listRealtorDeadlinesForCalendar(c.env.DB, c.get('userId'))
   return c.json({ requests, deadlines })

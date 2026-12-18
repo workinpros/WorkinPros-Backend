@@ -26,7 +26,7 @@ import { markNewProSignupPaymentRequired } from '../services/proSignupPayment'
 import { createNotification } from '../services/notify'
 import { alertAdmins } from '../services/notify'
 import { assertSignupsOpen } from '../services/siteSettings'
-import { pickAccountFromSiblings } from './pickLoginAccount'
+import { accountCanLogin, pickAccountFromSiblings } from './pickLoginAccount'
 import { acceptedLegalVersion } from './legalVersion'
 import { holdPaidSignup } from '../services/pendingSignup'
 
@@ -95,6 +95,18 @@ export async function resolveAppleAccount(opts: {
     ? (await listUsersByEmail(env.DB, email)).filter((u) => u.role !== 'admin')
     : (bySub && bySub.role !== 'admin' ? [bySub] : [])
   const lastId = await latestSessionUserId(env.DB, siblings.map((u) => u.id))
+  // p455 (audit 1): several usable accounts, no role asked for, and no
+  // last-used account to prefer — the person must choose. The 'choose'
+  // result existed in the type but was never produced, so sign-in
+  // silently auto-picked (or, on surfaces that expected a choice, did
+  // nothing at all). Signup mode keeps auto-pick: the role was chosen
+  // on the signup screen already.
+  if (mode === 'login' && !hasExplicitRole && !lastId && !bySub) {
+    const usableRoles = [...new Set(
+      siblings.filter((u) => accountCanLogin(u)).map((u) => u.role),
+    )]
+    if (usableRoles.length > 1) return { type: 'choose', roles: usableRoles }
+  }
   let user = siblings.length
     ? pickAccountFromSiblings(siblings, {
       lastUserId: lastId || (bySub && bySub.role !== 'admin' ? bySub.id : null),

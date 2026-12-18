@@ -151,6 +151,7 @@ export interface QuoteRow {
   message: string | null
   available_dates: string // JSON
   status: QuoteStatus
+  declined_kind?: string | null
   created_at: string
   updated_at: string
 }
@@ -229,6 +230,7 @@ export interface BookingRow {
   scheduled_at: string | null
   status: BookingStatus
   pro_marked_done_at: string | null
+  auto_close_warned_at?: string | null
   completed_at: string | null
   cancel_reason: string | null
   reminder_day_before_at: string | null

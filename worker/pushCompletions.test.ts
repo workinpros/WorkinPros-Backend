@@ -46,8 +46,8 @@ test('review_received is gated by the Reviews settings group', () => {
   assert.equal(matrixOff.email, true)
 })
 
-test('affiliate commissions and payment_failed are gated by the Payments settings group', () => {
-  for (const type of ['affiliate_commission_earned', 'affiliate_commission_available', 'payment_failed']) {
+test('affiliate commissions are gated by the Payments settings group; payment_failed is not', () => {
+  for (const type of ['affiliate_commission_earned', 'affiliate_commission_available']) {
     assert.deepEqual(channelsFor(null, type), { email: true, browser: true, in_app: true })
     assert.deepEqual(
       channelsFor({ _settings: { toggles: { t_payout_notifications: false } } }, type),
@@ -57,9 +57,17 @@ test('affiliate commissions and payment_failed are gated by the Payments setting
     assert.equal(emailOff.email, false)
     assert.equal(emailOff.in_app, true)
   }
+  // p453 (audit 168): a failed subscription payment is an alarm, not a
+  // payout notice — no settings toggle or per-group preference may
+  // silence it.
+  assert.deepEqual(channelsFor(null, 'payment_failed'), { email: true, browser: true, in_app: true })
+  assert.deepEqual(
+    channelsFor({ _settings: { toggles: { t_payout_notifications: false } } }, 'payment_failed'),
+    { email: true, browser: true, in_app: true },
+  )
   const inAppOff = channelsFor({ payout_captured: { in_app: false } }, 'payment_failed')
-  assert.equal(inAppOff.in_app, false)
-  assert.equal(inAppOff.browser, false)
+  assert.equal(inAppOff.in_app, true)
+  assert.equal(inAppOff.browser, true)
 })
 
 function mockDb(reviewRows: any[]) {

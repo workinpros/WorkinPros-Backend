@@ -16,6 +16,7 @@ import {
   ownerLeadCardsByIds, listServices,
 } from '../db/queries'
 import { applyLeadSearch, resolveLeadQuery } from '../services/leadSearch'
+import { isBlockedEitherDirection, listBlockedCounterpartIds } from '../services/blocks'
 
 export const leadsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 leadsRouter.use('*', sessionGuard, requireRole('pro'))
@@ -27,8 +28,13 @@ function jsonArr(s: string | null | undefined): unknown[] {
 }
 
 // Rough bounding box covering the United States (incl. Alaska, Hawaii, PR).
+// p449 (audit C30/138): widened so eastern Puerto Rico, the US Virgin
+// Islands, Guam-side longitudes and the Aleutians (which cross +180)
+// are inside, instead of being cut off while parts of Canada/Mexico
+// were let in.
 function inUS(lat: number, lng: number): boolean {
-  return lat >= 15 && lat <= 72 && lng >= -170 && lng <= -66
+  if (lat < 15 || lat > 72) return false
+  return (lng >= -180 && lng <= -64) || lng >= 172
 }
 
 type LeadCenter = { lat: number; lng: number }
@@ -70,7 +76,7 @@ async function leadGateDenied(
   proId: string,
   project: ProjectRow,
   opts: { requireMatch: boolean },
-): Promise<{ status: 403 | 404; error: string } | null> {
+): Promise<{ status: 403 | 404; error: string; code?: string } | null> {
   if (project.status !== 'open' && project.status !== 'quoted') {
     return { status: 404, error: 'Not found' }
   }
@@ -112,6 +118,11 @@ async function leadGateDenied(
     return { status: 403, error: 'Lead is outside your max distance' }
   }
 
+  // p449 (audit C24/132): a block either way closes the lead entirely.
+  if (await isBlockedEitherDirection(env.DB, proId, project.owner_id)) {
+    return { status: 403, error: 'You cannot contact this person.', code: 'blocked' }
+  }
+
   const minBudget = prefs?.min_budget_cents
   if (minBudget != null && minBudget > 0) {
     const maxB = project.budget_max_cents
@@ -137,7 +148,7 @@ export async function leadAccessDenied(
   proId: string,
   project: ProjectRow,
   opts: { requireMatch: boolean },
-): Promise<{ status: 403 | 404; error: string } | null> {
+): Promise<{ status: 403 | 404; error: string; code?: string } | null> {
   const denied = await leadGateDenied(env, proId, project, opts)
   if (!denied) return null
   if (project.owner_id === proId || (project.status !== 'open' && project.status !== 'quoted')) {
@@ -198,21 +209,28 @@ leadsRouter.get('/', requireActiveSubscription, async (c) => {
   let bbox
   if (radiusActive && center) bbox = boundingBox(center, distanceMi!)
 
-  const [openRows, savedIdList, serviceRows] = await Promise.all([
+  const [openRows, blockedIds, savedIdList, serviceRows] = await Promise.all([
     listOpenProjects(c.env.DB, {
       category,
       minBudgetCents: minBudget,
       hasPhotos: q.has_photos === '1',
       postedToday: q.posted === 'today',
       bbox,
-      limit: searchText ? 1000 : undefined,
+      // p449 (audit C12/122): the old default cut the feed to the 200
+      // newest box rows BEFORE trade/distance filtering, so older
+      // matching jobs vanished. The net is far wider now and the
+      // category/budget/photo filters run in SQL; trade matching and
+      // true distance still refine in memory over that wider net.
+      limit: 5000,
     }),
+    listBlockedCounterpartIds(c.env.DB, proId),
     listSavedLeadIds(c.env.DB, proId),
     searchText ? listServices(c.env.DB) : Promise.resolve(null),
   ])
   let rows = openRows
 
-  rows = rows.filter((p) => p.owner_id !== proId)
+  // p449 (audit C24/132): blocked owners never reach the feed.
+  rows = rows.filter((p) => p.owner_id !== proId && !blockedIds.has(p.owner_id))
 
   if (matched) {
     rows = rows.filter((p) => matchCats.includes(categoryMatchKey(p.category || '')))
@@ -235,7 +253,10 @@ leadsRouter.get('/', requireActiveSubscription, async (c) => {
   for (const p of rows) {
     let distance: number | null = null
     if (center && p.lat != null && p.lng != null) {
-      distance = Math.round(distanceMiles(center, { lat: p.lat, lng: p.lng }) * 10) / 10
+      // p449 (audit C30/138): compare the UNROUNDED distance -- 25.04mi
+      // used to round to 25.0 and pass the feed, then fail the detail
+      // gate. Rounding is for display only (applied when shaping).
+      distance = distanceMiles(center, { lat: p.lat, lng: p.lng })
       if (radiusActive && distance > distanceMi!) continue
     } else if (radiusActive) {
       continue
@@ -263,7 +284,7 @@ leadsRouter.get('/', requireActiveSubscription, async (c) => {
     out.push(shapeLeadForPro({
       ...p,
       photo_keys: jsonArr(p.photo_keys),
-      distance_mi: distances.get(p.id) ?? null,
+      distance_mi: distances.get(p.id) != null ? Math.round((distances.get(p.id) as number) * 10) / 10 : null,
       quote_count: stats.quoteCount,
       i_quoted: stats.iQuoted,
       i_saved: savedIds.has(p.id),
@@ -380,7 +401,9 @@ leadsRouter.put('/preferences', async (c) => {
 })
 
 leadsRouter.get('/saved', async (c) => {
-  const rows = await listSavedLeads(c.env.DB, c.get('userId'))
+  const blockedIds = await listBlockedCounterpartIds(c.env.DB, c.get('userId'))
+  const rows = (await listSavedLeads(c.env.DB, c.get('userId')))
+    .filter((p: any) => !blockedIds.has(p.owner_id))
   const proId = c.get('userId')
   const ownerIds = [...new Set(rows.map((p: any) => p.owner_id))]
   const [quoteStats, ownerRoles, ownerCards] = await Promise.all([
@@ -422,7 +445,13 @@ leadsRouter.delete('/saved/:projectId', async (c) => {
 
 leadsRouter.patch('/saved/:projectId', async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
-  await updateSavedLeadNote(c.env.DB, c.get('userId'), c.req.param('projectId'), b.note != null ? String(b.note) : null)
+  // p449: a note on a lead never saved used to fake success; cap the note.
+  const note = b.note != null ? String(b.note).slice(0, 1000) : null
+  const saved = await c.env.DB.prepare(
+    'SELECT 1 AS x FROM saved_leads WHERE pro_id = ? AND project_id = ?',
+  ).bind(c.get('userId'), c.req.param('projectId')).first()
+  if (!saved) return c.json({ error: 'Lead not saved' }, 404)
+  await updateSavedLeadNote(c.env.DB, c.get('userId'), c.req.param('projectId'), note)
   return c.json({ ok: true })
 })
 

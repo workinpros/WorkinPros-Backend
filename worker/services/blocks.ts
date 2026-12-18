@@ -57,3 +57,14 @@ export async function unblockUser(db: D1Database, blockerId: string, blockedId: 
   ).bind(blockerId, blockedId).run()
   return Number(res.meta?.changes ?? 0) > 0
 }
+
+/** Every user id that has a block either way with this user (feed filters). */
+export async function listBlockedCounterpartIds(db: D1Database, userId: string): Promise<Set<string>> {
+  const { results } = await db.prepare(
+    `SELECT blocker_id, blocked_id FROM blocked_users
+     WHERE blocker_id = ? OR blocked_id = ?`,
+  ).bind(userId, userId).all<{ blocker_id: string; blocked_id: string }>()
+  const out = new Set<string>()
+  for (const r of results ?? []) out.add(r.blocker_id === userId ? r.blocked_id : r.blocker_id)
+  return out
+}

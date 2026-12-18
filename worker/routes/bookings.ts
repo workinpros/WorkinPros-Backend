@@ -10,7 +10,7 @@ import { log } from '../services/log'
 import {
   getBookingById, listBookingsForUser, listBookingsPage, nowIso,
   getProAvailability, setProAvailability, reopenProjectAfterCancel,
-  completeJunkItTx,
+  completeJunkItTx, cancelJunkItTx, listJunkItStakeholderProIds,
 } from '../db/queries'
 import { BOOKING_PAGE_MAX, decodeBookingCursor, parseBookingPageLimit } from '../services/bookingPages'
 
@@ -241,7 +241,25 @@ bookingsRouter.post('/bookings/:id/cancel', requireProSignupPayment, async (c) =
   // A cancelled quote booking reopens the project — otherwise it sits stuck in 'booked'
   // with no active booking and no way for pros to quote again.
   if (b.source_type === 'quote' && b.project_id && b.source_id) {
-    await reopenProjectAfterCancel(c.env.DB, b.project_id, b.source_id, proCancelled)
+    const revived = await reopenProjectAfterCancel(c.env.DB, b.project_id, b.source_id, proCancelled)
+    // p449 (audit C36/149): revived pros hear the project is open again.
+    for (const proId of revived) {
+      if (proId === c.get('userId')) continue
+      await createNotification(c.env, proId, 'project_reopened', { project_id: b.project_id })
+    }
+  }
+  // p449 (audit C5/115): a Junk It booking cancel runs the ONE Junk It
+  // cancel path, so the request cancels with its booking instead of
+  // staying 'accepted' forever with the address revealed.
+  if (b.source_type === 'junk_it' && b.junk_it_id) {
+    const cancelledReq = await cancelJunkItTx(c.env.DB, b.junk_it_id, c.get('userId'))
+    if (cancelledReq) {
+      const stakeholders = await listJunkItStakeholderProIds(c.env.DB, b.junk_it_id)
+      for (const proId of stakeholders) {
+        if (proId === c.get('userId')) continue
+        await createNotification(c.env, proId, 'junk_it_cancelled', { junk_it_id: b.junk_it_id })
+      }
+    }
   }
   return c.json({ ok: true })
 })

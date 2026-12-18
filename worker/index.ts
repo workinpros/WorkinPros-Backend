@@ -28,6 +28,7 @@ import { adminRouter } from './routes/admin'
 import { paymentsRouter } from './routes/payments'
 import { publicFormsRouter } from './routes/publicForms'
 import { weatherRouter } from './routes/weather'
+import { sweepOrphanMedia } from './services/orphanMedia'
 import { junkItRouter } from './routes/junkIt'
 import { documentsRouter } from './routes/documents'
 import { representativeRouter } from './routes/representative'
@@ -39,7 +40,7 @@ import {
   purgeExpiredTempLogins, deactivateBlockedDemoAccounts,
   listBookingsForJobReminder, markBookingJobReminder,
   listFanoutNeedingResponseReminder, claimLeadResponseReminder, pruneSecurityEvents, pruneAnalyticsEvents,
-  listBookingsForAutoClose, completeBookingAutomatically,
+  listBookingsForAutoClose, listBookingsForAutoCloseWarning, markBookingAutoCloseWarned, completeBookingAutomatically,
   getAppConfig, deleteAppConfig, expireDueJunkItRequests,
   recordAnalyticsEvent, getRepresentativeByCode,
 } from './db/queries'
@@ -381,6 +382,9 @@ export default {
       await job('push-sessionless', () => deletePushDevicesWithoutLiveSession(env.DB))
       await job('security-events', () => pruneSecurityEvents(env.DB, 90))
       await job('analytics-events', () => pruneAnalyticsEvents(env.DB, 90))
+      // p456 (audit 257): unattached uploads older than a week, swept
+      // only when no reference probe finds the key (fail-safe).
+      await job('orphan-media', () => sweepOrphanMedia(e))
       // Expire temp walkthrough accounts past their window. In production also keep
       // permanent seeded demo emails deactivated (owner@/pro@/realtor@ portals).
       await job('temp-logins', async () => {
@@ -441,8 +445,14 @@ export default {
           } catch (err) { console.error('[scheduled] consult reminder failed', row.id, err) }
         }
       })
-      const day = new Date().getUTCDate()
-      const hour = new Date().getUTCHours()
+      // p453 (audit 249): the monthly payout is dated in US time —
+      // UTC midnight is the US evening of the day BEFORE, so the old
+      // check ran it on the evening of the last day of the month.
+      const nyParts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York', day: 'numeric', hour: 'numeric', hour12: false,
+      }).formatToParts(new Date())
+      const day = Number(nyParts.find((p) => p.type === 'day')?.value ?? 0)
+      const hour = Number(nyParts.find((p) => p.type === 'hour')?.value ?? 99) % 24
       // Monthly affiliate auto-payout (locked terms: $15 minimum, 30-day hold
       // released by the hourly job above). Same withdraw path as a manual tap.
       if (day === 1 && hour < 2) await job('affiliate-auto-payout', () => runMonthlyAffiliatePayouts(e))
@@ -481,7 +491,7 @@ export default {
           for (const b of due) {
             try {
               await markBookingJobReminder(env.DB, b.id, kind)
-              await createNotification(e, b.pro_id, 'booking_confirmed', {
+              await createNotification(e, b.pro_id, 'job_reminder', {
                 booking_id: b.id,
                 scheduled_at: b.scheduled_at,
                 reason: kind === 'day_before' ? 'day_before_reminder' : 'day_of_reminder',
@@ -492,9 +502,28 @@ export default {
           }
         }
       })
+      // p449 (audit C1/110, Gabriel's rule): warn first, then close.
+      // A booking NOBODY marked done never auto-closes. Warning goes
+      // out once the mark is 7 days old; the close lands at 14 days
+      // after the mark and only for bookings already warned.
+      await job('booking-auto-close-warning', async () => {
+        const warnCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+        const toWarn = await listBookingsForAutoCloseWarning(env.DB, warnCutoff)
+        for (const b of toWarn) {
+          try {
+            await markBookingAutoCloseWarned(env.DB, b.id)
+            await createNotification(e, b.homeowner_id, 'booking_auto_close_warning', {
+              booking_id: b.id, project_id: b.project_id || undefined,
+            })
+          } catch (err) {
+            console.error('[scheduled] booking auto-close warning failed', b.id, err)
+          }
+        }
+      })
       await job('booking-auto-close', async () => {
-        const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
-        const due = await listBookingsForAutoClose(env.DB, cutoff)
+        const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString()
+        const warnedCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+        const due = await listBookingsForAutoClose(env.DB, cutoff, warnedCutoff)
         if (due.length) log.info('cron.booking_auto_close', { count: due.length, cutoff })
         for (const b of due) {
           try {

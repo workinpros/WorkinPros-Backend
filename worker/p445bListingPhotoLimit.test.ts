@@ -389,6 +389,9 @@ test('p445b listing photos: Buy & Sell photos still cap at 10', async () => {
   }
   media(sqlite, 'tx-tenth.jpg')
   media(sqlite, 'tx-eleventh.jpg')
+  // p455 (audit 194): a photo may only join a deal when it was uploaded
+  // for that private purpose — the route-posted fixtures are deal uploads.
+  sqlite.prepare("UPDATE media SET purpose = 'transaction' WHERE key IN ('tx-tenth.jpg', 'tx-eleventh.jpg')").run()
   const post = (key: string) => call(transactionsRouter, db, '/transactions/tx-1/photos', h, {
     method: 'POST', body: JSON.stringify({ key }),
   })

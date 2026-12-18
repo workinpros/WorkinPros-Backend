@@ -126,11 +126,29 @@ export async function applyPaidPeriod(env: Env, input: PaidPeriodInput): Promise
     : (input.externalSubscriptionId ?? null)
 
   const before = await getSubscription(env.DB, input.userId).catch(() => null)
-  if (
-    !duplicate && before && before.source && before.source !== input.source
-    && before.status === 'active'
-    && before.current_period_end && before.current_period_end > new Date().toISOString()
-  ) {
+  // p453 (audit 213): while one rail owns a live paid period, a payment
+  // from ANOTHER rail is real money and stays in the ledger above, but
+  // it must not flip the membership row to its rail (the row used to
+  // bounce Apple<->Stripe with every notice while both kept charging),
+  // and it must not earn a second affiliate commission for the same
+  // membership. The owning rail keeps the membership until its period
+  // ends; after that, the other rail's next period lands normally.
+  // Overlap is judged against the other rail's own LEDGER periods,
+  // not the membership row's end date: the row's end may already have
+  // been extended by an earlier overlap payment, and the other rail's
+  // next disjoint period must still land (and earn) normally.
+  let crossRailOverlap = false
+  if (!duplicate && before && before.source && before.source !== input.source
+    && before.status === 'active' && periodStart && periodEnd) {
+    const otherRailPeriods = await env.DB.prepare(
+      `SELECT period_start AS s, period_end AS e FROM subscription_payment_periods
+       WHERE user_id = ? AND source != ? AND period_start IS NOT NULL AND period_end IS NOT NULL`,
+    ).bind(input.userId, input.source).all<any>().catch(() => ({ results: [] as any[] }))
+    crossRailOverlap = (otherRailPeriods.results ?? []).some(
+      (p: any) => String(p.s) < periodEnd && periodStart < String(p.e),
+    )
+  }
+  if (!duplicate && crossRailOverlap) {
     await auditBillingEvent(
       env, 'subscription.cross_rail_overlap', input.userId,
       `existing=${before.source}:${before.external_id || ''} incoming=${input.source}:${input.externalSubscriptionId || ''} payment=${input.externalPaymentId}`,
@@ -145,7 +163,7 @@ export async function applyPaidPeriod(env: Env, input: PaidPeriodInput): Promise
   // re-rail a membership that already paid past it. A period with no
   // end (legacy callers) keeps the old unconditional landing only when
   // no period is recorded yet.
-  const repairMembership = !accountDeleted && (periodEnd
+  const repairMembership = !accountDeleted && !crossRailOverlap && (periodEnd
     ? (periodEnd > new Date().toISOString() && (
       !before
       || !before.current_period_end
@@ -165,10 +183,23 @@ export async function applyPaidPeriod(env: Env, input: PaidPeriodInput): Promise
       cardFingerprint: input.cardFingerprint ?? null,
     })
   }
+  // p453 (audit 213): on a cross-rail overlap the member still PAID
+  // for the incoming period — if it runs past the owning rail's end,
+  // access extends to that later end. Only the end date moves: the
+  // owning rail keeps the row (source, external id, plan and cancel
+  // flags all stay exactly as they were).
+  if (crossRailOverlap && periodEnd && before?.current_period_end
+    && periodEnd > before.current_period_end) {
+    await env.DB.prepare(
+      'UPDATE subscriptions SET current_period_end = ?, updated_at = ? WHERE user_id = ?',
+    ).bind(periodEnd, new Date().toISOString(), input.userId).run().catch(() => {})
+  }
 
   const sandbox = input.environment === 'Sandbox'
   const commission = accountDeleted
     ? { created: false, reason: 'account_deleted' }
+    : crossRailOverlap
+    ? { created: false, reason: 'duplicate_period' }
     : sandbox
     ? { created: false, reason: 'sandbox_environment' }
     : await createCommissionForPaidSubscription(env, {
@@ -189,7 +220,9 @@ export async function applyPaidPeriod(env: Env, input: PaidPeriodInput): Promise
   // Dec 16: keyed by the payment itself (the unique stripe_event_id
   // column carries the namespace), so a duplicate repair can fill a
   // missing row but never double one.
-  if (!sandbox) {
+  // p453 (audit 235): a $0 period (a store free trial) is not a
+  // payment — it must not write a "Paid $0" row into customer history.
+  if (!sandbox && amountCents > 0) {
     try {
       await recordBillingEvent(env.DB, {
         user_id: input.userId, type: 'subscription.active', amount_cents: amountCents,
@@ -253,9 +286,14 @@ export async function recordStripePaidPeriod(env: Env, invoiceObj: any, subId: s
     periodEnd: invoice.periodEnd,
     cardFingerprint: fingerprint,
   })
-  try {
-    await setSubscriptionRailInfo(env.DB, sub.user_id, 'stripe', subId, fingerprint)
-  } catch { /* rail stamp is bookkeeping */ }
+  // p453 (audit 213): the rail stamp follows the same rule as the
+  // store doorway — a Stripe period must not re-rail a membership a
+  // live Apple/Google period currently owns.
+  if (!before || !before.source || before.source === 'stripe') {
+    try {
+      await setSubscriptionRailInfo(env.DB, sub.user_id, 'stripe', subId, fingerprint)
+    } catch { /* rail stamp is bookkeeping */ }
+  }
 }
 
 /** Status changes (past_due, canceled, expired) for non-Stripe rails. */

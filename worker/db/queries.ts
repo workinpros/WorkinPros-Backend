@@ -448,11 +448,17 @@ export async function createTwofaCode(
   db: D1Database,
   d: { user_id: string; code_hash: string; token_hash?: string | null; purpose: 'login' | 'enable' | 'credentials'; expires_at: string },
 ): Promise<void> {
+  // p454 (audit 65): resending a code must NOT reset the wrong-guess
+  // counter -- carry the previous row's attempts into the new row, or
+  // guesses could continue forever across resends.
+  const prior = await db.prepare(
+    "SELECT attempts FROM twofa_codes WHERE user_id = ? AND purpose = ? AND used_at IS NULL ORDER BY created_at DESC LIMIT 1",
+  ).bind(d.user_id, d.purpose).first<{ attempts: number }>()
   await db.prepare("UPDATE twofa_codes SET used_at = ? WHERE user_id = ? AND purpose = ? AND used_at IS NULL")
     .bind(nowIso(), d.user_id, d.purpose).run()
   await db.prepare(
-    'INSERT INTO twofa_codes (id, user_id, code_hash, token_hash, purpose, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).bind(uuid(), d.user_id, d.code_hash, d.token_hash ?? null, d.purpose, d.expires_at).run()
+    'INSERT INTO twofa_codes (id, user_id, code_hash, token_hash, purpose, expires_at, attempts) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).bind(uuid(), d.user_id, d.code_hash, d.token_hash ?? null, d.purpose, d.expires_at, prior?.attempts ?? 0).run()
 }
 
 export async function getLatestTwofaCredentialsCode(db: D1Database, userId: string): Promise<TwofaRow | null> {
@@ -488,7 +494,9 @@ export async function markTwofaUsed(db: D1Database, id: string): Promise<boolean
 }
 
 export async function updateTwofaCodeHash(db: D1Database, id: string, codeHash: string): Promise<void> {
-  await db.prepare('UPDATE twofa_codes SET code_hash = ?, attempts = 0 WHERE id = ?').bind(codeHash, id).run()
+  // p454 (audit 65): the login-code resend path used to zero the guess
+  // counter here. The hash changes; the attempts stay.
+  await db.prepare('UPDATE twofa_codes SET code_hash = ? WHERE id = ?').bind(codeHash, id).run()
 }
 
 // ── Pre-registration signup codes (verify the email BEFORE the account exists) ──
@@ -608,6 +616,20 @@ export async function getVerifiedSignupByTokenHash(db: D1Database, tokenHash: st
   return db.prepare(
     'SELECT * FROM signup_codes WHERE token_hash = ? AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at > ?',
   ).bind(tokenHash, nowIso()).first<SignupCodeRow>()
+}
+
+/** p453 (audit 216): the verified proof for FINISHING a held signup.
+ *  Same row as getVerifiedSignupByTokenHash but WITHOUT the code's
+ *  10-minute expiry: the expiry gates guessing/verifying the code, and
+ *  the token itself is a 256-bit secret issued only after verification.
+ *  A held signup that already proved its email must not lose its
+ *  account because the payer read the terms for 11 minutes. Only the
+ *  held-signup doors (checkout + completion) use this, and only while
+ *  the hold itself is inside its own 24-hour life. */
+export async function getVerifiedSignupProofForHeldSignup(db: D1Database, tokenHash: string): Promise<SignupCodeRow | null> {
+  return db.prepare(
+    'SELECT * FROM signup_codes WHERE token_hash = ? AND verified_at IS NOT NULL AND consumed_at IS NULL',
+  ).bind(tokenHash).first<SignupCodeRow>()
 }
 
 export async function consumeSignupCode(db: D1Database, id: string): Promise<void> {
@@ -845,19 +867,22 @@ export interface LeadFilters {
 export async function listOpenProjects(db: D1Database, f: LeadFilters): Promise<ProjectRow[]> {
   // 'quoted' projects are still accepting quotes — hiding them after the first quote
   // starved every other pro of the lead.
-  const where: string[] = ["status IN ('open','quoted')"]
+  // p449 (audit C12/122): the owner must be a live account -- a suspended
+  // or deleted owner's jobs used to keep feeding the board.
+  const where: string[] = ["projects.status IN ('open','quoted')",
+    "EXISTS (SELECT 1 FROM users o WHERE o.id = projects.owner_id AND o.status = 'active' AND o.deleted_at IS NULL)"]
   const args: unknown[] = []
-  if (f.category) { where.push('category = ?'); args.push(f.category) }
+  if (f.category) { where.push('projects.category = ?'); args.push(f.category) }
   if (f.minBudgetCents != null) {
-    where.push('(budget_max_cents IS NULL OR budget_max_cents >= ?)'); args.push(f.minBudgetCents)
+    where.push('(projects.budget_max_cents IS NULL OR projects.budget_max_cents >= ?)'); args.push(f.minBudgetCents)
   }
-  if (f.hasPhotos) where.push("photo_keys != '[]'")
-  if (f.postedToday) { where.push('created_at >= ?'); args.push(startOfTodayIso()) }
+  if (f.hasPhotos) where.push("projects.photo_keys != '[]'")
+  if (f.postedToday) { where.push('projects.created_at >= ?'); args.push(startOfTodayIso()) }
   if (f.bbox) {
-    where.push('lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?')
+    where.push('projects.lat BETWEEN ? AND ? AND projects.lng BETWEEN ? AND ?')
     args.push(f.bbox.minLat, f.bbox.maxLat, f.bbox.minLng, f.bbox.maxLng)
   }
-  const sql = `SELECT * FROM projects WHERE ${where.join(' AND ')} ORDER BY created_at DESC LIMIT ?`
+  const sql = `SELECT projects.* FROM projects WHERE ${where.join(' AND ')} ORDER BY projects.created_at DESC LIMIT ?`
   const { results } = await db.prepare(sql).bind(...args, f.limit ?? 200).all<ProjectRow>()
   return results ?? []
 }
@@ -940,13 +965,20 @@ export async function updateSavedLeadNote(
 export async function createQuote(
   db: D1Database,
   data: { project_id: string; pro_id: string; amount_cents: number; message?: string; available_dates?: string[] },
-): Promise<QuoteRow> {
+): Promise<QuoteRow | null> {
   const id = uuid()
-  await db.prepare(
+  // p449 (audit C7/117): the INSERT itself checks the project is still
+  // accepting quotes -- an accept/cancel landing between the route's
+  // read and this write can no longer leave a live quote on a dead job.
+  const ins = await db.prepare(
     `INSERT INTO quotes (id, project_id, pro_id, amount_cents, message, available_dates)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+     SELECT ?, ?, ?, ?, ?, ?
+     WHERE EXISTS (
+       SELECT 1 FROM projects WHERE id = ? AND status IN ('open', 'quoted')
+     )`,
   ).bind(id, data.project_id, data.pro_id, data.amount_cents, data.message ?? null,
-    JSON.stringify(data.available_dates ?? [])).run()
+    JSON.stringify(data.available_dates ?? []), data.project_id).run()
+  if (Number(ins.meta?.changes ?? 0) !== 1) return null
   // First quote moves the project open → quoted.
   await db.prepare("UPDATE projects SET status = 'quoted', updated_at = ? WHERE id = ? AND status = 'open'")
     .bind(nowIso(), data.project_id).run()
@@ -1090,12 +1122,20 @@ export async function listQuotesByPro(db: D1Database, proId: string): Promise<(Q
   const { results } = await db.prepare(
     `SELECT q.*, p.title AS project_title, p.category AS project_category,
             p.status AS project_status,
-            CASE WHEN q.status = 'sent'
+            CASE WHEN (q.status = 'sent' AND p.status IN ('open', 'quoted', 'booked'))
                    OR (q.status = 'accepted' AND (bk.id IS NULL OR bk.status != 'cancelled'))
                  THEN p.address ELSE NULL END AS project_address,
             bk.id AS booking_id, bk.status AS booking_status, bk.pro_marked_done_at AS pro_marked_done_at
      FROM quotes q JOIN projects p ON p.id = q.project_id
-     LEFT JOIN bookings bk ON bk.source_type = 'quote' AND bk.source_id = q.id
+     -- p449 (audit C3/113): ONE booking row per quote -- the live one
+     -- when there is one, else the newest -- never both after a
+     -- cancel + re-accept created a second booking for the quote.
+     LEFT JOIN bookings bk ON bk.id = (
+       SELECT b2.id FROM bookings b2
+       WHERE b2.source_type = 'quote' AND b2.source_id = q.id
+       ORDER BY (b2.status = 'cancelled') ASC, b2.created_at DESC
+       LIMIT 1
+     )
      WHERE q.pro_id = ? ORDER BY q.created_at DESC LIMIT 200`,
   ).bind(proId).all<any>()
   return results ?? []
@@ -1109,7 +1149,7 @@ export async function setQuoteStatus(db: D1Database, id: string, status: string)
 /** Decline only while the quote is still pending and the project belongs to this owner. */
 export async function declineQuoteIfSent(db: D1Database, quoteId: string, ownerId: string): Promise<boolean> {
   const res = await db.prepare(
-    `UPDATE quotes SET status = 'declined', updated_at = ?
+    `UPDATE quotes SET status = 'declined', declined_kind = 'manual', updated_at = ?
      WHERE id = ? AND status = 'sent'
        AND project_id IN (SELECT id FROM projects WHERE owner_id = ?)`,
   ).bind(nowIso(), quoteId, ownerId).run()
@@ -1148,18 +1188,27 @@ export async function reopenProjectIfOnlyWithdrawnQuotes(
 // if the project is no longer open/quoted, nothing is inserted and follow-up updates no-op.
 export async function acceptQuoteTx(
   db: D1Database, quote: QuoteRow, homeownerId: string, scheduledAt?: string | null,
+  opts: { today?: string; explicitUndated?: boolean } = {},
 ): Promise<string | null> {
   const bookingId = uuid()
   const offered = parseAvailableDates(quote.available_dates)
+  const today = opts.today ?? zonedDateKeyOffset(0)
   let scheduled: string | null = null
   if (scheduledAt) {
     const wanted = String(scheduledAt)
     if (!offered.includes(wanted)) {
       throw new Error('scheduled_at_not_offered')
     }
+    // p449 (audit C10/120): a past day can never be booked, even when
+    // it is still sitting in the quote's offered list.
+    if (wanted < today) {
+      throw new Error('scheduled_at_past')
+    }
     scheduled = wanted
   } else {
-    // Accept now; homeowner and pro arrange the date later.
+    // No date sent: the long-standing undated accept -- homeowner and
+    // pro arrange the date later. (p449e: an explicitly sent past or
+    // unoffered date is still rejected above; item 120.)
     scheduled = null
   }
   const now = nowIso()
@@ -1186,7 +1235,7 @@ export async function acceptQuoteTx(
        WHERE id = ? AND status = 'sent' AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)`,
     ).bind(now, quote.id, bookingId),
     db.prepare(
-      `UPDATE quotes SET status = 'declined', updated_at = ?
+      `UPDATE quotes SET status = 'declined', declined_kind = 'auto', updated_at = ?
        WHERE project_id = ? AND id != ? AND status = 'sent'
          AND EXISTS (SELECT 1 FROM bookings WHERE id = ?)`,
     ).bind(now, quote.project_id, quote.id, bookingId),
@@ -1307,15 +1356,46 @@ export async function reopenQuickJobAfterCancel(
  *  auto-declined quotes go back to 'sent' so the owner can pick again. */
 export async function reopenProjectAfterCancel(
   db: D1Database, projectId: string, acceptedQuoteId: string, proCancelled: boolean,
-): Promise<void> {
+): Promise<string[]> {
   const now = nowIso()
+  // p449 (audit C3/113): only quotes the ACCEPT batch auto-declined come
+  // back. A quote the homeowner declined by hand (declined_kind='manual')
+  // stays declined -- cancelling a booking is not an undo of that call.
+  // Legacy rows with no kind were declined before provenance existed;
+  // the accept batch was the only bulk decliner, so they revive too,
+  // EXCEPT rows already declined before this booking was accepted --
+  // those carry an updated_at older than the accepted quote's, which
+  // the auto batch can never produce.
   await db.batch([
     db.prepare("UPDATE projects SET status='quoted', updated_at=? WHERE id=? AND status='booked'").bind(now, projectId),
     proCancelled
-      ? db.prepare("UPDATE quotes SET status='declined', updated_at=? WHERE id=?").bind(now, acceptedQuoteId)
-      : db.prepare("UPDATE quotes SET status='sent', updated_at=? WHERE id=? AND status='accepted'").bind(now, acceptedQuoteId),
-    db.prepare("UPDATE quotes SET status='sent', updated_at=? WHERE project_id=? AND id != ? AND status='declined'").bind(now, projectId, acceptedQuoteId),
+      ? db.prepare("UPDATE quotes SET status='declined', declined_kind='manual', updated_at=? WHERE id=?").bind(now, acceptedQuoteId)
+      : db.prepare("UPDATE quotes SET status='sent', declined_kind=NULL, updated_at=? WHERE id=? AND status='accepted'").bind(now, acceptedQuoteId),
+    db.prepare(
+      `UPDATE quotes SET status='sent', declined_kind=NULL, updated_at=?
+       WHERE project_id=? AND id != ? AND status='declined'
+         AND (declined_kind = 'auto'
+              OR (declined_kind IS NULL AND updated_at >= (
+                SELECT updated_at FROM quotes WHERE id = ?
+              )))`,
+    ).bind(now, projectId, acceptedQuoteId, acceptedQuoteId),
   ])
+  // p449: revived quotes lose their past days -- a stale date must not
+  // become bookable again just because the project reopened.
+  const today = zonedDateKeyOffset(0)
+  const { results: revived } = await db.prepare(
+    "SELECT id, pro_id, available_dates FROM quotes WHERE project_id = ? AND status = 'sent'",
+  ).bind(projectId).all<{ id: string; pro_id: string; available_dates: string }>()
+  const revivedProIds: string[] = []
+  for (const q of revived ?? []) {
+    revivedProIds.push(q.pro_id)
+    const kept = parseAvailableDates(q.available_dates).filter((d) => d >= today)
+    if (kept.length !== parseAvailableDates(q.available_dates).length) {
+      await db.prepare('UPDATE quotes SET available_dates = ?, updated_at = ? WHERE id = ?')
+        .bind(JSON.stringify(kept), now, q.id).run()
+    }
+  }
+  return [...new Set(revivedProIds)]
 }
 
 export async function updateQuickJob(
@@ -1540,6 +1620,23 @@ export function zonedDateKeyOffset(dayOffset: number, timeZone = 'America/New_Yo
 }
 
 /** Bookings needing a day-before or day-of reminder (confirmed/in_progress, scheduled, not yet reminded). */
+export function bookingCivilDay(scheduledAt: string): string {
+  // p449 (audit C16/126): a date-only value IS its civil day. A timestamp
+  // is read in America/New_York (the product timezone the rest of the
+  // reminder system already uses) -- never by its UTC date, which put
+  // an 8pm Eastern job's reminder on the wrong day.
+  if (!scheduledAt.includes('T')) return scheduledAt.slice(0, 10)
+  const ms = Date.parse(scheduledAt)
+  if (!Number.isFinite(ms)) return scheduledAt.slice(0, 10)
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date(ms))
+  const y = parts.find((x) => x.type === 'year')?.value ?? ''
+  const m = parts.find((x) => x.type === 'month')?.value ?? ''
+  const d = parts.find((x) => x.type === 'day')?.value ?? ''
+  return y && m && d ? y + '-' + m + '-' + d : scheduledAt.slice(0, 10)
+}
+
 export async function listBookingsForJobReminder(
   db: D1Database, kind: 'day_before' | 'day_of',
 ): Promise<(BookingRow & { title: string; category: string | null })[]> {
@@ -1555,10 +1652,10 @@ export async function listBookingsForJobReminder(
      WHERE b.status IN ('confirmed', 'in_progress')
        AND b.scheduled_at IS NOT NULL
        AND b.${col} IS NULL
-       AND substr(b.scheduled_at, 1, 10) = ?
-     LIMIT 100`,
-  ).bind(targetDate).all<any>()
-  return results ?? []
+     ORDER BY b.scheduled_at ASC
+     LIMIT 500`,
+  ).all<any>()
+  return (results ?? []).filter((b: any) => bookingCivilDay(String(b.scheduled_at)) === targetDate).slice(0, 100)
 }
 
 export async function markBookingJobReminder(
@@ -1569,17 +1666,48 @@ export async function markBookingJobReminder(
   await db.prepare(`UPDATE bookings SET ${col} = ?, updated_at = ? WHERE id = ?`).bind(ts, ts, id).run()
 }
 
-export async function listBookingsForAutoClose(
+/** p449 (audit C1/110, Gabriel's rule): ONLY bookings the pro already
+ *  marked done can ever auto-close, and only after a warning. This list
+ *  is the warning step: marked done at least 7 days ago, never warned. */
+export async function listBookingsForAutoCloseWarning(
   db: D1Database, cutoffIso: string,
 ): Promise<BookingRow[]> {
   const { results } = await db.prepare(
     `SELECT *
      FROM bookings
      WHERE status IN ('confirmed', 'in_progress')
-       AND COALESCE(NULLIF(scheduled_at, ''), created_at) <= ?
-     ORDER BY COALESCE(NULLIF(scheduled_at, ''), created_at) ASC
+       AND pro_marked_done_at IS NOT NULL
+       AND pro_marked_done_at <= ?
+       AND auto_close_warned_at IS NULL
+     ORDER BY pro_marked_done_at ASC
      LIMIT 100`,
   ).bind(cutoffIso).all<BookingRow>()
+  return results ?? []
+}
+
+export async function markBookingAutoCloseWarned(db: D1Database, id: string): Promise<void> {
+  const ts = nowIso()
+  await db.prepare(
+    'UPDATE bookings SET auto_close_warned_at = ?, updated_at = ? WHERE id = ? AND auto_close_warned_at IS NULL',
+  ).bind(ts, ts, id).run()
+}
+
+/** p449: the close step -- marked done at least 14 days ago AND warned
+ *  at least 24 hours ago. A booking nobody marked done is never here. */
+export async function listBookingsForAutoClose(
+  db: D1Database, markedCutoffIso: string, warnedCutoffIso: string,
+): Promise<BookingRow[]> {
+  const { results } = await db.prepare(
+    `SELECT *
+     FROM bookings
+     WHERE status IN ('confirmed', 'in_progress')
+       AND pro_marked_done_at IS NOT NULL
+       AND pro_marked_done_at <= ?
+       AND auto_close_warned_at IS NOT NULL
+       AND auto_close_warned_at <= ?
+     ORDER BY pro_marked_done_at ASC
+     LIMIT 100`,
+  ).bind(markedCutoffIso, warnedCutoffIso).all<BookingRow>()
   return results ?? []
 }
 
@@ -1589,11 +1717,11 @@ export async function completeBookingAutomatically(db: D1Database, booking: Book
     `UPDATE bookings
      SET status = 'completed',
          completed_at = ?,
-         pro_marked_done_at = COALESCE(pro_marked_done_at, ?),
          updated_at = ?
      WHERE id = ?
-       AND status IN ('confirmed', 'in_progress')`,
-  ).bind(ts, ts, ts, booking.id).run()
+       AND status IN ('confirmed', 'in_progress')
+       AND pro_marked_done_at IS NOT NULL`,
+  ).bind(ts, ts, booking.id).run()
   const changed = Number(result.meta?.changes ?? 0) > 0
   if (changed && booking.project_id) {
     await db.prepare(
@@ -1638,6 +1766,24 @@ export async function getMediaByKey(db: D1Database, key: string) {
   return db.prepare('SELECT * FROM media WHERE key = ?').bind(key).first<{
     id: string; key: string; owner_id: string | null; mime: string | null; purpose: string | null
   }>()
+}
+
+/** p456 (audit 257): oldest unattached-upload candidates for the orphan
+ *  sweep. 'verification' rows are excluded here so identity documents are
+ *  never swept, whatever references exist. */
+export async function listOrphanMediaCandidates(
+  db: D1Database, cutoffIso: string, limit: number,
+): Promise<{ key: string; purpose: string | null; created_at: string }[]> {
+  const { results } = await db.prepare(
+    `SELECT key, purpose, created_at FROM media
+      WHERE created_at < ? AND (purpose IS NULL OR purpose <> 'verification')
+      ORDER BY created_at ASC LIMIT ?`,
+  ).bind(cutoffIso, limit).all<{ key: string; purpose: string | null; created_at: string }>()
+  return results ?? []
+}
+
+export async function deleteMediaRowByKey(db: D1Database, key: string): Promise<void> {
+  await db.prepare('DELETE FROM media WHERE key = ?').bind(key).run()
 }
 
 /** Ensure every media key exists, is owned by the caller, and (optionally) has an allowed purpose. */
@@ -1947,13 +2093,24 @@ export async function releaseDueReviews(db: D1Database): Promise<Array<{
   rating: number; author_name: string | null
 }>> {
   const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString().replace(/\.\d+Z$/, '.000Z')
+  // p449 (audit C33/144): the blind window runs from the FIRST review's
+  // own writing time, not the completion date. A first review written
+  // 8+ days after completion used to publish at once (completion + 7d
+  // had already passed) and the other side could read it before writing
+  // theirs. Now every first review stays blind until both sides wrote
+  // or 7 days passed since IT was written.
   const { results } = await db.prepare(
     `SELECT r.id, r.booking_id, b.pro_id, r.target_id, r.author_id, r.rating,
             au.full_name AS author_name
      FROM reviews r JOIN bookings b ON b.id = r.booking_id
      LEFT JOIN users au ON au.id = r.author_id
-     WHERE r.is_published = 0 AND b.completed_at IS NOT NULL AND b.completed_at <= ?`,
-  ).bind(cutoff).all<{
+     WHERE r.is_published = 0 AND b.completed_at IS NOT NULL
+       AND r.created_at <= ?
+       AND NOT EXISTS (
+         SELECT 1 FROM reviews r2
+         WHERE r2.booking_id = r.booking_id AND r2.created_at > ?
+       )`,
+  ).bind(cutoff, cutoff).all<{
     id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
     rating: number; author_name: string | null
   }>()
@@ -2372,7 +2529,7 @@ function proFlattenCtes() {
 
 export async function listDirectoryPros(
   db: D1Database, category?: string, q?: string,
-  opts: { stripeLive?: boolean; limit?: number; offset?: number } = {},
+  opts: { stripeLive?: boolean; limit?: number; offset?: number; zip?: string } = {},
 ) {
   // Directory is public trust surface: live + active + minimum profile depth.
   // Empty shells (no trades / name / service ZIP) stay out of Find a Pro.
@@ -2395,9 +2552,24 @@ export async function listDirectoryPros(
   // Anything else keeps the single-name filter the website already uses.
   const categoryNames = category ? directoryCategoryNames(category) : []
   if (categoryNames.length) {
+    // p455 (audit 82): match a WHOLE stored JSON element ('%"roofing"%'),
+    // never a bare substring — '%roofing%' also matched "Waterproofing"
+    // (…p-roofing), so a Roofing search showed waterproofing-only Pros.
+    // Stored categories are JSON arrays (JSON.stringify on save; legacy
+    // rows are healed to that shape), and SQLite LIKE is ASCII
+    // case-insensitive, so the quoted-element pattern is exact.
     where.push('(' + categoryNames.map(() => "pp.categories LIKE ? ESCAPE '\\'").join(' OR ') + ')')
-    args.push(...categoryNames.map((name) => sqlLikeContains(name)))
-  } else if (category) { where.push("pp.categories LIKE ? ESCAPE '\\'"); args.push(sqlLikeContains(category)) }
+    args.push(...categoryNames.map((name) => sqlLikeContains('"' + name + '"')))
+  } else if (category) { where.push("pp.categories LIKE ? ESCAPE '\\'"); args.push(sqlLikeContains('"' + category + '"')) }
+  // p455 (audit 86): no-center ZIP fallback. When the client's ZIP-center
+  // lookup failed it sends zip with no lat/lng; filtering same-ZIP in
+  // SQL (before the page cut) guarantees Pros in that ZIP can show,
+  // instead of same-ZIP rows having to survive the top-rated page first.
+  const zipOnly = String(opts.zip ?? '').trim()
+  if (/^\d{5}$/.test(zipOnly)) {
+    where.push('pp.service_area_zip = ?')
+    args.push(zipOnly)
+  }
   const runDirectoryQuery = async (needles?: string[]) => {
     // Tiebreak by newest so fresh (still-unrated) pros surface deterministically instead of
     // landing in arbitrary order at the very end — and a high LIMIT so they're never cut.
@@ -2716,10 +2888,18 @@ export async function deleteRealtorListing(db: D1Database, id: string, realtorId
     'SELECT id FROM realtor_listings WHERE id = ? AND realtor_id = ?',
   ).bind(id, realtorId).first<{ id: string }>()
   if (!owned) return false
-  await db.prepare('DELETE FROM realtor_listing_photos WHERE listing_id = ?').bind(id).run()
-  const res = await db.prepare('DELETE FROM realtor_listings WHERE id = ? AND realtor_id = ?')
-    .bind(id, realtorId).run()
-  return (res.meta?.changes ?? 0) > 0
+  // p455 (audit 183): ONE atomic batch, listing before photos. The old
+  // order deleted the photos first and then hit the FK from
+  // realtor_consult_requests.listing_id (0095, no cascade) — the delete
+  // failed and the listing stayed live with its photos already gone.
+  // Consult requests are the homeowner's record: unlink, never delete.
+  // A batch is transactional in D1, so a failed delete changes nothing.
+  const results = await db.batch([
+    db.prepare('UPDATE realtor_consult_requests SET listing_id = NULL WHERE listing_id = ?').bind(id),
+    db.prepare('DELETE FROM realtor_listings WHERE id = ? AND realtor_id = ?').bind(id, realtorId),
+    db.prepare('DELETE FROM realtor_listing_photos WHERE listing_id = ?').bind(id),
+  ])
+  return (results[1]?.meta?.changes ?? 0) > 0
 }
 
 export async function listRealtorListingPhotos(db: D1Database, listingId: string) {
@@ -2865,7 +3045,9 @@ export async function createRealtorConsultRequest(
 
 export async function listRealtorConsultRequests(db: D1Database, realtorId: string) {
   const { results } = await db.prepare(
-    `SELECT c.*, u.full_name AS homeowner_name, u.email AS homeowner_email, u.avatar_key AS homeowner_avatar_key,
+    `SELECT c.*, u.full_name AS homeowner_name,
+            CASE WHEN c.status = 'accepted' THEN u.email ELSE NULL END AS homeowner_email,
+            u.avatar_key AS homeowner_avatar_key,
             l.title AS listing_title, l.cover_key AS listing_photo_key, l.price_label AS listing_price_label
      FROM realtor_consult_requests c
      JOIN users u ON u.id = c.homeowner_id
@@ -3925,8 +4107,13 @@ export async function addChecklistItem(
   db: D1Database, txId: string, label: string, assignee?: string, kind?: string,
 ): Promise<string> {
   const id = uuid()
-  await db.prepare('INSERT INTO checklist_items (id, transaction_id, label, assignee, kind) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, txId, label, assignee ?? null, kind ?? null).run()
+  // p455 (audit 192): append at the END. sort was never set, so a
+  // hand-added item took the default and jumped to the top of a list
+  // that is read ORDER BY sort, created_at.
+  await db.prepare(
+    `INSERT INTO checklist_items (id, transaction_id, label, assignee, kind, sort)
+     SELECT ?, ?, ?, ?, ?, COALESCE((SELECT MAX(sort) FROM checklist_items WHERE transaction_id = ?), -1) + 1`,
+  ).bind(id, txId, label, assignee ?? null, kind ?? null, txId).run()
   return id
 }
 
@@ -5271,7 +5458,10 @@ export async function listActiveSubscriptionsForPlan(
 // Active (paying) subscriptions grouped by plan — used for real monthly-revenue (MRR).
 export async function activeSubscriptionsByPlan(db: D1Database): Promise<{ plan: string; n: number }[]> {
   const { results } = await db.prepare(
-    "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status IN ('active','trialing') GROUP BY plan",
+    // p453 (audit 242): MRR counts only rows that are actually in a
+    // paid period right now — no lapsed rows whose period already
+    // ended, and no stub/comp rows (free access is not revenue).
+    "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AND COALESCE(stripe_subscription_id, '') NOT LIKE 'sub_stub%' AND COALESCE(external_id, '') NOT LIKE 'sub_stub%' GROUP BY plan",
   ).all<{ plan: string; n: number }>()
   return results ?? []
 }
@@ -5686,6 +5876,38 @@ export async function usersShareConversation(db: D1Database, a: string, b: strin
   return !!row
 }
 
+/** p454 (audit 60): is this pro actually discoverable right now --
+ *  live visibility, a complete profile (name, trades, service ZIP),
+ *  an active account, and a membership that is not lapsed when one is
+ *  on file. Mirrors services/proVisibility.isProDirectoryListed for
+ *  the data a SQL-side caller can see; the directory route remains
+ *  the authority for search. */
+export async function proIsColdContactListed(db: D1Database, proId: string): Promise<boolean> {
+  const row = await db.prepare(
+    `SELECT pp.visibility, pp.categories, pp.business_name, pp.service_area_zip,
+            u.full_name, u.status AS account_status,
+            s.status AS sub_status, s.current_period_end AS sub_period_end
+     FROM pro_profiles pp
+     JOIN users u ON u.id = pp.user_id
+     LEFT JOIN subscriptions s ON s.user_id = pp.user_id
+     WHERE pp.user_id = ?`,
+  ).bind(proId).first<any>()
+  if (!row) return false
+  if (String(row.account_status || 'active') !== 'active') return false
+  if (row.visibility !== 'live') return false
+  const name = String(row.business_name || row.full_name || '').trim()
+  if (!name) return false
+  if (String(row.service_area_zip || '').trim().length < 5) return false
+  let cats: unknown = row.categories
+  if (typeof cats === 'string') { try { cats = JSON.parse(cats) } catch { cats = [] } }
+  if (!Array.isArray(cats) || !cats.length) return false
+  if (row.sub_status != null) {
+    if (row.sub_status !== 'active' && row.sub_status !== 'trialing') return false
+    if (row.sub_period_end && String(row.sub_period_end) <= new Date().toISOString()) return false
+  }
+  return true
+}
+
 /** True when the pair has a real job link (booking, quote, or Quick Job bid) — not just a cold DM. */
 export async function usersHaveJobRelationship(db: D1Database, a: string, b: string): Promise<boolean> {
   const booking = await db.prepare(
@@ -5694,15 +5916,21 @@ export async function usersHaveJobRelationship(db: D1Database, a: string, b: str
      LIMIT 1`,
   ).bind(a, b).first<any>()
   if (booking) return true
+  // p454 (audit 59): only a LIVE quote or bid counts. A withdrawn or
+  // declined quote used to keep the peer's email/phone/address
+  // revealed forever through every caller of this helper (peer card,
+  // payment handles, public pro page).
   const quote = await db.prepare(
     `SELECT 1 AS x FROM quotes q JOIN projects p ON p.id = q.project_id
-     WHERE (p.owner_id = ?1 AND q.pro_id = ?2) OR (p.owner_id = ?2 AND q.pro_id = ?1)
+     WHERE ((p.owner_id = ?1 AND q.pro_id = ?2) OR (p.owner_id = ?2 AND q.pro_id = ?1))
+       AND q.status IN ('sent', 'accepted')
      LIMIT 1`,
   ).bind(a, b).first<any>()
   if (quote) return true
   const bid = await db.prepare(
     `SELECT 1 AS x FROM quick_job_bids bd JOIN quick_jobs j ON j.id = bd.quick_job_id
-     WHERE (j.owner_id = ?1 AND bd.pro_id = ?2) OR (j.owner_id = ?2 AND bd.pro_id = ?1)
+     WHERE ((j.owner_id = ?1 AND bd.pro_id = ?2) OR (j.owner_id = ?2 AND bd.pro_id = ?1))
+       AND bd.status IN ('sent', 'accepted')
      LIMIT 1`,
   ).bind(a, b).first<any>()
   return !!bid
@@ -5721,7 +5949,12 @@ export async function canStartConversation(
 ): Promise<boolean> {
   if (fromRole === 'admin') return true
   if (await usersShareConversation(db, fromId, toId)) return true
-  if ((fromRole === 'homeowner' || fromRole === 'realtor') && toRole === 'pro') return true
+  // p454 (audit 60): the cold door to a pro only opens when that pro is
+  // actually listed (live, complete, not lapsed). A hidden or unpaid
+  // pro can still be reached through an existing thread or job above.
+  if ((fromRole === 'homeowner' || fromRole === 'realtor') && toRole === 'pro') {
+    return proIsColdContactListed(db, toId)
+  }
   // No blanket homeowner->realtor pass: realtors are reached through
   // Requests (an accepted request below), an inquiry, an existing
   // thread, or a job tie — anything else would bypass acceptance.
@@ -5737,12 +5970,20 @@ export async function canStartConversation(
   if (consult) return true
   // A realtor inquiry is a real relationship too: the realtor must be able
   // to answer it in Messages (and the person who asked to reply there).
+  // p454 (audit 185): the public lead form created a realtor_leads row
+  // that this check then treated as a full relationship BOTH ways --
+  // a signed-in homeowner could submit the form and immediately
+  // message the realtor, skipping Request accept/decline entirely
+  // (even after being declined). The lead now opens the door for the
+  // REALTOR to answer the inquiry; the homeowner's side still needs an
+  // accepted request, an existing thread (checked first, above), or a
+  // job relationship (checked below).
   const lead = await db.prepare(
-    `SELECT 1 AS x FROM realtor_leads
+    `SELECT realtor_id, user_id FROM realtor_leads
      WHERE (realtor_id = ?1 AND user_id = ?2) OR (realtor_id = ?2 AND user_id = ?1)
      LIMIT 1`,
   ).bind(fromId, toId).first<any>()
-  if (lead) return true
+  if (lead && lead.realtor_id === fromId) return true
   return usersHaveJobRelationship(db, fromId, toId)
 }
 
@@ -5849,7 +6090,13 @@ export type ProjectFanoutCandidate = {
 /** Live, active, geocoded pros with profiles — filtered further by the fan-out matcher. */
 export async function listProjectFanoutCandidates(
   db: D1Database, excludeProId?: string,
+  projectPoint?: { lat: number; lng: number } | null,
 ): Promise<ProjectFanoutCandidate[]> {
+  // p449 (audit C11/121): geography and blocks are filtered in SQL,
+  // BEFORE the 500-row cap -- the cap used to cut an arbitrary first
+  // 500 pros nationwide, so a nearby pro past the cut was never even
+  // considered, and blocked pros were alerted. The box is the widest
+  // legal radius (500 mi); the exact per-pro radius still runs in JS.
   const { results } = await db.prepare(
     `SELECT u.id AS pro_id, u.lat AS lat, u.lng AS lng,
             COALESCE(pp.service_radius_mi, 25) AS radius_mi,
@@ -5875,8 +6122,22 @@ export async function listProjectFanoutCandidates(
        AND u.lat IS NOT NULL AND u.lng IS NOT NULL
        AND COALESCE(pp.visibility, 'hidden') = 'live'
        AND u.id != ?
+       AND (? IS NULL OR (u.lat BETWEEN ? - ${'7.5'} AND ? + ${'7.5'} AND (u.lng BETWEEN ? - ${'9.0'} AND ? + ${'9.0'} OR u.lng BETWEEN ? - ${'9.0'} - 360 AND ? + ${'9.0'} - 360 OR u.lng BETWEEN ? - ${'9.0'} + 360 AND ? + ${'9.0'} + 360)))
+       AND NOT EXISTS (
+         SELECT 1 FROM blocked_users bu
+         WHERE (bu.blocker_id = u.id AND bu.blocked_id = ?)
+            OR (bu.blocker_id = ? AND bu.blocked_id = u.id)
+       )
      LIMIT 500`,
-  ).bind(excludeProId ?? '').all<ProjectFanoutCandidate>()
+  ).bind(
+    excludeProId ?? '',
+    projectPoint ? projectPoint.lat : null,
+    projectPoint?.lat ?? null, projectPoint?.lat ?? null,
+    projectPoint?.lng ?? null, projectPoint?.lng ?? null,
+    projectPoint?.lng ?? null, projectPoint?.lng ?? null,
+    projectPoint?.lng ?? null, projectPoint?.lng ?? null,
+    excludeProId ?? '', excludeProId ?? '',
+  ).all<ProjectFanoutCandidate>()
   return results ?? []
 }
 
@@ -6572,7 +6833,9 @@ export async function listAvailableJunkIt(
   const where = ["status = 'active'", 'expires_at > ?']
   const args: unknown[] = [now]
   if (bbox) {
-    where.push('(lat IS NULL OR lng IS NULL OR (lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?))')
+    // p449 (audit C31/142): no coordinates = distance cannot be proven,
+    // so the row fails an active radius filter instead of passing it.
+    where.push('(lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)')
     args.push(bbox.minLat, bbox.maxLat, bbox.minLng, bbox.maxLng)
   }
   const { results } = await db.prepare(
@@ -6942,10 +7205,24 @@ export async function createJunkItOffer(
 ): Promise<JunkItOfferRow> {
   const id = crypto.randomUUID()
   const now = nowIso()
-  await db.prepare(
+  // p449 (audit C32/143): the insert itself re-checks the request --
+  // an offer can no longer land on a job accepted or cancelled between
+  // the route's read and this write, and a second pending offer for
+  // the same chat + job cannot race past the supersede step.
+  const res = await db.prepare(
     `INSERT INTO junk_it_offers (id, junk_it_id, conversation_id, from_user_id, amount_cents, kind, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-  ).bind(id, input.junk_it_id, input.conversation_id, input.from_user_id, input.amount_cents, input.kind, now, now).run()
+     SELECT ?, ?, ?, ?, ?, ?, 'pending', ?, ?
+     WHERE EXISTS (
+       SELECT 1 FROM junk_it_requests
+       WHERE id = ? AND status IN ('active', 'accepted')
+     )
+       AND NOT EXISTS (
+         SELECT 1 FROM junk_it_offers
+         WHERE junk_it_id = ? AND conversation_id = ? AND status = 'pending'
+       )`,
+  ).bind(id, input.junk_it_id, input.conversation_id, input.from_user_id, input.amount_cents, input.kind, now, now,
+    input.junk_it_id, input.junk_it_id, input.conversation_id).run()
+  if (Number(res.meta?.changes ?? 0) !== 1) return null as unknown as JunkItOfferRow
   const row = await getJunkItOffer(db, id)
   return row!
 }
@@ -7066,15 +7343,50 @@ export async function updateJunkItAgreedPrice(
 }
 
 export async function cancelJunkItTx(
-  db: D1Database, id: string, ownerId: string, now = nowIso(),
+  db: D1Database, id: string, actorId: string, now = nowIso(),
+  opts: { admin?: boolean } = {},
 ): Promise<JunkItRequestRow | null> {
-  const res = await db.prepare(
-    `UPDATE junk_it_requests
-     SET status = 'cancelled', cancelled_at = ?, updated_at = ?
-     WHERE id = ? AND owner_id = ? AND status = 'active'`,
-  ).bind(now, now, id, ownerId).run()
-  if ((res.meta?.changes ?? 0) !== 1) return null
+  // p449 (audit C5/115): THE one Junk It cancel path. It cancels an
+  // active OR accepted request and its live booking in the same batch,
+  // so an accepted job can never be left stuck 'accepted' with the
+  // address still revealed. Caller must be the owner, the assigned
+  // pro, or an admin.
+  const before = await getJunkItById(db, id)
+  if (!before) return null
+  if (!opts.admin && before.owner_id !== actorId && before.pro_id !== actorId) return null
+  if (before.status !== 'active' && before.status !== 'accepted') return null
+  const res = await db.batch([
+    db.prepare(
+      `UPDATE junk_it_requests
+       SET status = 'cancelled', cancelled_at = ?, updated_at = ?
+       WHERE id = ? AND status IN ('active', 'accepted')`,
+    ).bind(now, now, id),
+    db.prepare(
+      `UPDATE bookings SET status = 'cancelled',
+         cancel_reason = 'Junk It request cancelled', updated_at = ?
+       WHERE junk_it_id = ? AND status IN ('confirmed', 'in_progress')`,
+    ).bind(now, id),
+    db.prepare(
+      `UPDATE junk_it_bids SET status = 'closed', updated_at = ?
+       WHERE junk_it_id = ? AND status = 'active'`,
+    ).bind(now, id),
+    db.prepare(
+      `UPDATE junk_it_offers SET status = 'declined', updated_at = ?
+       WHERE junk_it_id = ? AND status = 'pending'`,
+    ).bind(now, id),
+  ])
+  if (Number(res[0]?.meta?.changes ?? 0) !== 1) return null
   return getJunkItById(db, id)
+}
+
+/** Pros with a live stake in a Junk It request (bidders + interested),
+ *  for cancellation notices. */
+export async function listJunkItStakeholderProIds(db: D1Database, junkItId: string): Promise<string[]> {
+  const { results } = await db.prepare(
+    `SELECT pro_id FROM junk_it_bids WHERE junk_it_id = ?
+     UNION SELECT pro_id FROM junk_it_interests WHERE junk_it_id = ?`,
+  ).bind(junkItId, junkItId).all<{ pro_id: string }>()
+  return [...new Set((results ?? []).map((r) => r.pro_id))]
 }
 
 export async function completeJunkItTx(
@@ -7140,9 +7452,10 @@ export async function completeJunkItBooking(
   const now = nowIso()
   const res = await db.prepare(
     `UPDATE bookings SET status = 'completed', completed_at = ?,
-       pro_marked_done_at = COALESCE(pro_marked_done_at, ?), updated_at = ?
-     WHERE junk_it_id = ? AND status IN ('confirmed', 'in_progress')`,
-  ).bind(now, now, now, junkItId).run()
+       updated_at = ?
+     WHERE junk_it_id = ? AND status IN ('confirmed', 'in_progress')
+       AND pro_marked_done_at IS NOT NULL`,
+  ).bind(now, now, junkItId).run()
   if ((res.meta?.changes ?? 0) !== 1) return null
   return getJunkItBooking(db, junkItId)
 }
@@ -8118,6 +8431,21 @@ export async function getSubscriptionByExternalId(db: D1Database, source: string
     .bind(source, externalId).first<any>()
 }
 
+/** p453 (audit 222): the owner of a store subscription from the
+ *  payment-period ledger. The membership row can be re-railed by a
+ *  later purchase on another rail; ledger rows never move, so an Apple
+ *  renewal notice can still find its person after a switch to Stripe. */
+export async function getPaymentPeriodOwnerByExternalSubscriptionId(
+  db: D1Database, source: string, externalSubscriptionId: string,
+): Promise<string | null> {
+  const row = await db.prepare(
+    `SELECT user_id FROM subscription_payment_periods
+     WHERE source = ? AND external_subscription_id = ?
+     ORDER BY period_end DESC LIMIT 1`,
+  ).bind(source, externalSubscriptionId).first<any>()
+  return row?.user_id ? String(row.user_id) : null
+}
+
 /** p368: every account row an external subscription (e.g. an Apple
  *  original transaction) is tied to, from the membership rows and the
  *  payment-period ledger together — either one alone can be the only
@@ -8321,15 +8649,26 @@ export async function listTransactionPhotos(db: D1Database, transactionId: strin
   return results ?? []
 }
 
+export const TRANSACTION_PHOTO_LIMIT = 10
+
+/**
+ * Add one Buy & Sell photo, or null when the deal is already at the
+ * 10-photo cap. p455 (audit 193): the cap lives inside the INSERT
+ * itself (same shape as addRealtorListingPhoto) — the old route-level
+ * count-then-insert let two racing adds at 9 photos both pass and
+ * land 11. Sort appends last, as before.
+ */
 export async function addTransactionPhoto(
   db: D1Database, transactionId: string, key: string,
-): Promise<string> {
+): Promise<string | null> {
   const id = uuid()
-  const count = await db.prepare('SELECT COUNT(*) AS n FROM transaction_photos WHERE transaction_id = ?')
-    .bind(transactionId).first<{ n: number }>()
-  await db.prepare('INSERT INTO transaction_photos (id, transaction_id, key, sort) VALUES (?, ?, ?, ?)')
-    .bind(id, transactionId, key, count?.n ?? 0).run()
-  // Promote first photo to cover when none set.
+  const res = await db.prepare(
+    `INSERT INTO transaction_photos (id, transaction_id, key, sort)
+     SELECT ?, ?, ?, COALESCE((SELECT MAX(sort) FROM transaction_photos WHERE transaction_id = ?), -1) + 1
+     WHERE (SELECT COUNT(*) FROM transaction_photos WHERE transaction_id = ?) < ?`,
+  ).bind(id, transactionId, key, transactionId, transactionId, TRANSACTION_PHOTO_LIMIT).run()
+  if ((res.meta?.changes ?? 0) === 0) return null
+  // Promote first photo to cover when none set. Only on a real insert.
   await db.prepare('UPDATE transactions SET cover_key = COALESCE(cover_key, ?), updated_at = ? WHERE id = ?')
     .bind(key, nowIso(), transactionId).run()
   return id
@@ -8388,8 +8727,11 @@ export async function updateTransactionDetails(
 ): Promise<boolean> {
   const sets: string[] = []
   const vals: unknown[] = []
-  if (d.property_address !== undefined) {
-    if (!d.property_address) return false
+  if (d.property_address !== undefined && d.property_address !== '') {
+    // p455 (audit 186): an empty string means "no address given" (a
+    // deal created without one), NOT a failed save — the old
+    // return-false made every edit of a no-address deal fail. The
+    // field is left unchanged; there is no clear-address action.
     sets.push('property_address = ?'); vals.push(d.property_address)
   }
   if (d.side !== undefined) { sets.push('side = ?'); vals.push(d.side) }

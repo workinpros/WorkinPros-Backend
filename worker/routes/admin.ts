@@ -15,7 +15,7 @@ import {
   ensurePriceId, updateSubscriptionPrice, clearCachedStripePrices,
   stripeMode, stripeSecretKind, stripePublishableKind, stripeProductionBlockReason,
   probeStripeConnection, cancelSubscription, cancelSubscriptionNow, resumeSubscription,
-  extendStripeSubscription, getSubscriptionState,
+  extendStripeSubscription, getSubscriptionState, scheduleSubscriptionPriceChange,
 } from '../services/stripe'
 import {
   MANAGED_KEYS, configKey, isManagedKey, encryptSecret, decryptSecret, decryptOverlayValue,
@@ -28,7 +28,7 @@ import { getAppConfig, setAppConfig, deleteAppConfig } from '../db/queries'
 import { getSiteSettings, updateSiteSettings } from '../services/siteSettings'
 import {
   adminOverview, adminListUsers, getUserById, setUserStatus, banUserCascade, logAdminAction,
-  clearPendingPlanChange,
+  clearPendingPlanChange, setPendingPlanChange,
   adminSearchAccounts, adminAccountManagementDetail, retireAdminAccount, validAccountId,
   adminAccountUser, extendSubscriptionIfUnchanged, applySubscriptionTransitionIfUnchanged,
   syncExtendedSubscriptionIfUnchanged, grantSubscriptionIfUnchanged, revertSubscriptionGrantIfUnchanged,
@@ -114,11 +114,53 @@ function credentialsCode(): string {
 // projects, quick jobs, quotes, bids); this adds the cross-party pieces: cancel every booking
 // still in flight, refund any LEGACY escrow row if present, tell the innocent party, and —
 // when the banned user is the pro — put the job back on the market for its owner.
+/** p453 (audit 227): moderation must stop the money. Returns what
+ *  happened so the caller can say it plainly in the response/log:
+ *  'canceled' (Stripe closed, local row closed), 'period_end' (Stripe
+ *  will not renew), 'store' (Apple/Google own it — only the store can
+ *  cancel it), 'none' (no subscription), 'failed' (Stripe refused —
+ *  the person may still be charged; retry from the Subscriptions tab). */
+async function cancelBillingForModeration(
+  env: Env, userId: string, immediate: boolean,
+): Promise<'canceled' | 'period_end' | 'store' | 'none' | 'failed'> {
+  try {
+    const sub = await getSubscription(env.DB, userId)
+    if (!sub) return 'none'
+    if (storeManagedSubscription(sub)) return 'store'
+    if (isLive(env) && isRealStripeSubId(sub.stripe_subscription_id)) {
+      if (immediate) {
+        await cancelSubscriptionNow(env, sub.stripe_subscription_id, `admin-ban:${sub.stripe_subscription_id}`)
+      } else {
+        await cancelSubscription(env, sub.stripe_subscription_id, `admin-suspend:${sub.stripe_subscription_id}`)
+      }
+    }
+    if (immediate) {
+      await env.DB.prepare(
+        "UPDATE subscriptions SET status = 'canceled', cancel_at_period_end = 0, updated_at = ? WHERE user_id = ?",
+      ).bind(nowIso(), userId).run()
+      return 'canceled'
+    }
+    await env.DB.prepare(
+      'UPDATE subscriptions SET cancel_at_period_end = 1, updated_at = ? WHERE user_id = ?',
+    ).bind(nowIso(), userId).run()
+    return 'period_end'
+  } catch (e) {
+    console.error('[admin] moderation billing cancel failed', userId, e)
+    return 'failed'
+  }
+}
+
 async function banUserEverywhere(env: Env, userId: string): Promise<boolean> {
   const db = env.DB
   const active = await listActiveBookingsForUser(db, userId)
   const applied = await banUserCascade(db, userId)
   if (!applied) return false
+  // p453 (audit 227): a banned person must not keep paying for an
+  // account they can never open again.
+  const billing = await cancelBillingForModeration(env, userId, true)
+  if (billing === 'failed' || billing === 'store') {
+    console.warn('[admin] ban billing not closed', userId, billing)
+  }
   for (const b of active) {
     try {
       const cancelled = await db.prepare(
@@ -265,10 +307,15 @@ adminRouter.post('/plan-prices', requireAdminPerm('plan_prices'), async (c) => {
     return c.json({ error: 'Price must be between $1.00 and $1,000.00' }, 400)
   }
   const oldCents = await planPriceCents(c.env.DB, plan)
-  if (cents === oldCents) return c.json({ ok: true, changed: false })
+  // p453 (audit 225): re-saving the SAME price is the retry for a
+  // failed subscription roll — it used to short-circuit as "no
+  // change", so a missed roll could never be repaired the way the
+  // code claimed. The price write is skipped when unchanged, but the
+  // roll below still runs (idempotent at Stripe).
+  const priceChanged = cents !== oldCents
 
-  await setPlanPrice(c.env.DB, plan, cents) // stores override + clears the cached Stripe price id
-  await logAdminAction(c.env.DB, c.get('userId'), 'set_plan_price', 'plan', plan,
+  if (priceChanged) await setPlanPrice(c.env.DB, plan, cents) // stores override + clears the cached Stripe price id
+  if (priceChanged) await logAdminAction(c.env.DB, c.get('userId'), 'set_plan_price', 'plan', plan,
     `$${(oldCents / 100).toFixed(2)} → $${(cents / 100).toFixed(2)}`)
 
   // Roll every existing paying subscription onto a Price at the new amount (live mode only —
@@ -291,17 +338,29 @@ adminRouter.post('/plan-prices', requireAdminPerm('plan_prices'), async (c) => {
     }
   }
 
-  // Alert every affected subscriber: their next billing cycle charges the new amount.
-  for (const s of subs) {
-    await createNotification(c.env, s.user_id, 'price_change', {
-      plan, plan_label: PLANS[plan].label, interval: PLANS[plan].interval,
-      old_price_cents: oldCents, new_price_cents: cents,
-    })
+  // Alert every affected subscriber whose price actually moves and
+  // who pays through Stripe. p453 (audit 225): Apple/Google members
+  // are charged the STORE price — telling them "your card will be
+  // charged the new amount" was a lie; their price only changes when
+  // it is changed in the store, so they are counted, not notified.
+  let storeMembers = 0
+  let notified = 0
+  if (priceChanged) {
+    for (const s of subs) {
+      const row = await getSubscription(c.env.DB, s.user_id).catch(() => null)
+      if (row && (row as any).source && (row as any).source !== 'stripe') { storeMembers++; continue }
+      notified++
+      await createNotification(c.env, s.user_id, 'price_change', {
+        plan, plan_label: PLANS[plan].label, interval: PLANS[plan].interval,
+        old_price_cents: oldCents, new_price_cents: cents,
+      })
+    }
   }
 
   return c.json({
-    ok: true, changed: true, old_price_cents: oldCents, new_price_cents: cents,
-    subscribers_notified: subs.length, stripe_subscriptions_updated: updated,
+    ok: true, changed: priceChanged, old_price_cents: oldCents, new_price_cents: cents,
+    subscribers_notified: notified, store_members_skipped: storeMembers,
+    stripe_subscriptions_updated: updated,
     failed_subscription_ids: failures,
   })
 })
@@ -340,8 +399,11 @@ adminRouter.post('/users/:id/suspend', requireAdminPerm('users'), async (c) => {
   }
   await disableRepresentativeRecordIfActive(c.env.DB, target.id)
   await deleteSessionsForUser(c.env.DB, target.id)
+  // p453 (audit 227): a suspended member's subscription stops renewing
+  // (cancel at period end; reinstate undoes it below).
+  const billing = await cancelBillingForModeration(c.env, target.id, false)
   await logAdminAction(c.env.DB, c.get('userId'), 'suspend', 'user', target.id, reason)
-  return c.json({ ok: true })
+  return c.json({ ok: true, billing })
 })
 
 adminRouter.post('/users/:id/ban', requireAdminPerm('users'), async (c) => {
@@ -365,6 +427,20 @@ adminRouter.post('/users/:id/reinstate', requireAdminPerm('users'), async (c) =>
   const { reason } = await c.req.json().catch(() => ({})) as any
   const changed = await setUserStatus(c.env.DB, target.id, 'active', ['suspended', 'banned'])
   if (!changed) return c.json({ error: 'Account is not suspended or banned' }, 409)
+  // p453 (audit 227): if the suspend scheduled a billing cancel and the
+  // paid period is still running, unschedule it — the member paid for
+  // this period and is back. A ban's immediate cancel cannot be undone
+  // (the Stripe subscription is gone; they re-subscribe if wanted).
+  try {
+    const sub = await getSubscription(c.env.DB, target.id)
+    if (sub && sub.cancel_at_period_end && sub.status !== 'canceled'
+      && isLive(c.env) && isRealStripeSubId(sub.stripe_subscription_id)) {
+      await resumeSubscription(c.env, sub.stripe_subscription_id)
+      await c.env.DB.prepare(
+        'UPDATE subscriptions SET cancel_at_period_end = 0, updated_at = ? WHERE user_id = ?',
+      ).bind(nowIso(), target.id).run()
+    }
+  } catch (e) { console.error('[admin] reinstate billing resume failed', e) }
   await logAdminAction(c.env.DB, c.get('userId'), 'reinstate', 'user', target.id, reason)
   return c.json({ ok: true })
 })
@@ -674,7 +750,11 @@ adminRouter.post('/reports/:id/resolve', requireAdminPerm('reports'), async (c) 
   let punished = false
   if (report.target_type === 'user' && (resolution === 'suspend' || resolution === 'ban')) {
     if (resolution === 'ban') punished = await banUserEverywhere(c.env, report.target_id)
-    else punished = await setUserStatus(c.env.DB, report.target_id, 'suspended', ['active'], true)
+    else {
+      punished = await setUserStatus(c.env.DB, report.target_id, 'suspended', ['active'], true)
+      // p453 (audit 227): same billing stop as the direct suspend door.
+      if (punished) await cancelBillingForModeration(c.env, report.target_id, false)
+    }
     if (punished && resolution === 'suspend') {
       await disableRepresentativeRecordIfActive(c.env.DB, report.target_id)
       await deleteSessionsForUser(c.env.DB, report.target_id)
@@ -951,8 +1031,22 @@ adminRouter.post('/subscriptions/:userId/extend', requireAdminPerm('subscription
         else console.warn('[admin] extend stripe sync skipped; a newer subscription write won')
       }
     } catch (err: any) {
-      // D1 still grants access when Stripe trial_end is unavailable for this sub shape.
-      console.warn('[admin] extend stripe fallback to D1', err?.message)
+      // p453 (audit 226): Stripe refused the extension — the old code
+      // still answered success, and the next billing sync quietly
+      // restored Stripe's real period end, undoing the "extension".
+      // Roll the local row back to the end we read at the start and
+      // answer honestly so the admin can retry or investigate.
+      console.error('[admin] extend stripe failed; rolling back', err?.message)
+      const rolled = await syncExtendedSubscriptionIfUnchanged(c.env.DB, {
+        user_id: user.id,
+        expected_plan: plan,
+        expected_status: status,
+        expected_period_end: periodEnd,
+        status,
+        current_period_end: expectedEnd,
+      }).catch(() => false)
+      if (!rolled) console.error('[admin] extend rollback lost a race for', user.id)
+      return c.json({ error: 'Stripe refused the extension, so nothing was extended. Try again, or check the subscription in Stripe.' }, 502)
     }
   }
   await logAdminAction(c.env.DB, c.get('userId'), `subscription_extend:${days}d`, 'user', user.id, periodEnd)
@@ -981,6 +1075,31 @@ adminRouter.post('/subscriptions/:userId/change-plan', requireAdminPerm('subscri
     return c.json({ error: SUBSCRIPTION_CONFLICT }, 409)
   }
 
+  // p453 (audit 215): a monthly<->yearly switch must NEVER swap the
+  // Stripe price in place — Stripe resets the billing date on an
+  // interval change even with no proration, which is the p411
+  // free-months bug. Route it through the same deferred schedule the
+  // member door uses, and record the pending plan; the local plan
+  // flips when the renewal invoice pays. Same-interval changes keep
+  // the immediate amount-only swap below, which cannot move dates.
+  if (isLive(c.env) && isRealStripeSubId(sub.stripe_subscription_id)
+    && PLANS[seen.plan as PlanKey] && PLANS[plan].interval !== PLANS[seen.plan as PlanKey].interval) {
+    try {
+      const priceId = await ensurePriceId(c.env, c.env.DB, plan)
+      const scheduled = await scheduleSubscriptionPriceChange(
+        c.env, sub.stripe_subscription_id, priceId, PLANS[plan].interval,
+      )
+      await setPendingPlanChange(c.env.DB, user.id, plan, scheduled.effectiveAt)
+      await logAdminAction(c.env.DB, c.get('userId'), `subscription_change_plan_scheduled:${plan}`, 'user', user.id, scheduled.effectiveAt)
+      return c.json({
+        ok: true, pending_plan: plan, effective_at: scheduled.effectiveAt,
+        subscription: await getSubscription(c.env.DB, user.id),
+      })
+    } catch (err: any) {
+      console.error('[admin] change-plan schedule', err?.message)
+      return c.json({ error: err?.message || 'Could not schedule the plan change in Stripe.' }, 502)
+    }
+  }
   let nextStatus = seen.status === 'canceled' ? 'active' : seen.status
   let nextPeriod = seen.current_period_end
   let nextCancel = seen.cancel_at_period_end

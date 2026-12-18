@@ -483,7 +483,9 @@ test('GET /me/insights (pro, 7d): cards, period math, % change, New, quote succe
   assert.equal(card('quotes_sent').value, 3)
   assert.equal(card('quotes_sent').prev_value, 1)
   assert.equal(card('quotes_sent').change_pct, 200)
-  assert.equal(card('jobs_won').value, 3, 'jobs won in window stay won even if later cancelled; older excluded')
+  // p449 (audit 127): a job that was later cancelled no longer counts
+  // as 'Jobs won' -- 2 of the 3 window bookings survive as won.
+  assert.equal(card('jobs_won').value, 2, 'cancelled jobs do not count as won; older excluded')
 
   assert.equal(row('jobs_completed').value, 1)
   assert.equal(row('saves').value, 1)

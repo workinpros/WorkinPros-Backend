@@ -185,6 +185,10 @@ test('listOpenProjects excludes closed/cancelled/awarded/completed and honors th
     budget_min_cents INTEGER, budget_max_cents INTEGER, photo_keys TEXT DEFAULT '[]',
     status TEXT, lat REAL, lng REAL, created_at TEXT
   )`)
+  // p449 (audit 122): listOpenProjects only feeds jobs whose owner is a
+  // live account, so the mini-schema needs the users table it checks.
+  sqlite.exec("CREATE TABLE users (id TEXT PRIMARY KEY, status TEXT, deleted_at TEXT)")
+  sqlite.prepare("INSERT INTO users (id, status, deleted_at) VALUES ('owner1', 'active', NULL)").run()
   const ins = sqlite.prepare(
     'INSERT INTO projects (id, owner_id, title, description, category, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   )

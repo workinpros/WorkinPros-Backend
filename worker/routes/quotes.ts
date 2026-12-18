@@ -55,7 +55,7 @@ quotesRouter.post('/projects/:id/quotes', requireRole('pro'),
     // reached through the feed. Trade stays a feed filter, not a gate:
     // the app feed shows every trade inside the radius.
     const denied = await leadAccessDenied(c.env, c.get('userId'), project, { requireMatch: false })
-    if (denied) return c.json({ error: denied.error }, denied.status)
+    if (denied) return c.json(denied.code ? { error: denied.error, code: denied.code } : { error: denied.error }, denied.status)
     if (await isBlockedEitherDirection(c.env.DB, c.get('userId'), project.owner_id)) {
       return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
     }
@@ -63,10 +63,13 @@ quotesRouter.post('/projects/:id/quotes', requireRole('pro'),
     const amount = b.amount_cents != null
       ? Math.round(Number(b.amount_cents))
       : parseDollarAmountCents(b.amount)
-    // Align with payment send caps — block absurd / abusive quote figures.
-    const MAX_QUOTE_CENTS = 10_000_00
-    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_QUOTE_CENTS) {
-      return c.json({ error: 'Enter a quote between $0.01 and $10,000.00' }, 400)
+    // p449 (audit C2/111+112, Gabriel's rule): one shared cap with Junk
+    // It -- $100,000 max, $1.00 floor. A penny quote can no longer win
+    // 'Best value', and roofs/remodels can be quoted honestly.
+    const MAX_QUOTE_CENTS = 100_000_00
+    const MIN_QUOTE_CENTS = 100
+    if (!Number.isFinite(amount) || amount < MIN_QUOTE_CENTS || amount > MAX_QUOTE_CENTS) {
+      return c.json({ error: 'Enter a quote between $1.00 and $100,000.00' }, 400)
     }
 
     const { dates: availableDates, error: dateError } = normalizeQuoteDates(b.available_dates, quoteTodayKey())
@@ -92,6 +95,11 @@ quotesRouter.post('/projects/:id/quotes', requireRole('pro'),
         message: b.message ? String(b.message) : undefined,
         available_dates: availableDates,
       })
+      // p449 (audit C7/117): the project died between the read above and
+      // the insert -- no quote, and no 'new quote' notice on a dead job.
+      if (!quote) {
+        return c.json({ error: 'Project is no longer accepting quotes' }, 409)
+      }
       await createNotification(c.env, project.owner_id, 'quote_received',
         { project_id: project.id, quote_id: quote.id, amount_cents: amount })
       log.info('analytics.event', {
@@ -132,12 +140,24 @@ quotesRouter.post('/quotes/:id/accept', requireRole('homeowner', 'realtor'), asy
   if (project.status !== 'open' && project.status !== 'quoted') {
     return c.json({ error: 'Project already booked' }, 409)
   }
+  // p449 (audit C24/132): a blocked pair cannot reopen contact by
+  // accepting an old quote from before the block.
+  if (await isBlockedEitherDirection(c.env.DB, c.get('userId'), quote.pro_id)) {
+    return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+  }
 
-  const body = await c.req.json().catch(() => ({})) as { scheduled_at?: string }
+  const body = await c.req.json().catch(() => ({})) as { scheduled_at?: string | null; undated?: boolean }
   const scheduledAt = body.scheduled_at ? String(body.scheduled_at) : undefined
+  // 'Explicitly undated' must be said out loud: undated:true, or a
+  // scheduled_at key sent as null. A missing key alone is the old
+  // silent path and now gets the pick-a-date error when dates exist.
+  const explicitUndated = body.undated === true
+    || ('scheduled_at' in body && body.scheduled_at === null)
   let bookingId: string | null
   try {
-    bookingId = await acceptQuoteTx(c.env.DB, quote, c.get('userId'), scheduledAt)
+    bookingId = await acceptQuoteTx(c.env.DB, quote, c.get('userId'), scheduledAt, {
+      today: quoteTodayKey(), explicitUndated,
+    })
   } catch (err) {
     const msg = err instanceof Error ? err.message : ''
     if (msg === 'scheduled_at_required') {
@@ -145,6 +165,9 @@ quotesRouter.post('/quotes/:id/accept', requireRole('homeowner', 'realtor'), asy
     }
     if (msg === 'scheduled_at_not_offered') {
       return c.json({ error: 'That date is not one of the pro\'s offered times.' }, 400)
+    }
+    if (msg === 'scheduled_at_past') {
+      return c.json({ error: 'That date has already passed. Pick a future date the pro offered.' }, 400)
     }
     throw err
   }
@@ -165,6 +188,16 @@ quotesRouter.post('/quotes/:id/accept', requireRole('homeowner', 'realtor'), asy
     owner_name: ownerName,
   })
   await createNotification(c.env, c.get('userId'), 'booking_confirmed', { booking_id: bookingId })
+  // p449 (audit C36/149): the pros whose quotes this accept just
+  // auto-declined hear about it, same as a manual decline tells them.
+  try {
+    const siblings = await listQuotesForProject(c.env.DB, project.id)
+    for (const s of siblings) {
+      if (s.id !== quote.id && s.status === 'declined' && (s as any).declined_kind === 'auto') {
+        await createNotification(c.env, s.pro_id, 'quote_declined', { project_id: project.id, quote_id: s.id })
+      }
+    }
+  } catch (err) { console.error('[quotes] auto-decline notify failed', err) }
   return c.json({
     ok: true, booking_id: bookingId, pro_id: quote.pro_id, project_id: project.id,
     conversation_id: conversationId, payment,
@@ -202,5 +235,10 @@ quotesRouter.post('/quotes/:id/withdraw', requireRole('pro'), async (c) => {
   const withdrawn = await withdrawQuoteIfSent(c.env.DB, quote.id, c.get('userId'))
   if (!withdrawn) return c.json({ error: 'Only pending quotes can be withdrawn' }, 409)
   await reopenProjectIfOnlyWithdrawnQuotes(c.env.DB, quote.project_id)
+  // p449 (audit C36/149): the homeowner hears a quote was withdrawn.
+  const proj = await getProjectById(c.env.DB, quote.project_id)
+  if (proj) {
+    await createNotification(c.env, proj.owner_id, 'quote_withdrawn', { project_id: proj.id, quote_id: quote.id })
+  }
   return c.json({ ok: true })
 })

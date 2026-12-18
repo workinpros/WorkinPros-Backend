@@ -150,17 +150,50 @@ export function canAcceptJunkIt(status: string, expiresAt: string, now = Date.no
   return { ok: true }
 }
 
-/** Whether an owner can repost a request as a fresh one (expired only). */
+/** Whether an owner can repost a request as a fresh one.
+ *  p449 (audit C31/140): a CANCELLED request reposts exactly like an
+ *  expired one -- the owner changed their mind, the job still needs
+ *  doing, and nothing about a cancelled row is unsafe to copy. */
 export function canRepostJunkIt(status: string, expiresAt: string, now = Date.now()): { ok: true } | { ok: false; error: string } {
-  if (status === 'expired' || (status === 'active' && isPastExpiry(expiresAt, now))) return { ok: true }
-  return { ok: false, error: 'Only an expired Junk It request can be reposted.' }
+  if (status === 'expired' || status === 'cancelled' || (status === 'active' && isPastExpiry(expiresAt, now))) return { ok: true }
+  return { ok: false, error: 'Only an expired or cancelled Junk It request can be reposted.' }
 }
 
+/** p449 (audit C5/115): cancel is allowed while waiting AND after a pro
+ *  was chosen -- the accepted state is exactly the one that used to get
+ *  stuck forever. Completed is the only finished state that cannot. */
 export function canCancelJunkIt(status: string): { ok: true } | { ok: false; error: string } {
-  if (status !== 'active') {
-    return { ok: false, error: 'You can only cancel a Junk It request while it is still waiting for a pro.' }
+  if (status !== 'active' && status !== 'accepted') {
+    return { ok: false, error: 'This Junk It request can no longer be cancelled.' }
   }
   return { ok: true }
+}
+
+/** p449 (audit C31/142): a bid's 'today' availability is only honest on
+ *  the day it was written (America/New_York civil day, the product
+ *  timezone). After that it reads as no stated availability instead of
+ *  claiming 'today' forever. */
+export function freshBidAvailability(
+  availability: string | null, createdAt: string, now = new Date(),
+): string | null {
+  if (!availability) return null
+  if (availability !== 'today') return availability
+  // p458: BOTH sides are America/New_York civil days. Slicing the UTC
+  // date off createdAt disagreed with the ET day every evening from
+  // 7pm ET to midnight ET, so a bid written that ET day lost its
+  // 'today' on the day it was written.
+  const etDay = (when: Date) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(when)
+    const y = parts.find((x) => x.type === 'year')?.value ?? ''
+    const m = parts.find((x) => x.type === 'month')?.value ?? ''
+    const d = parts.find((x) => x.type === 'day')?.value ?? ''
+    return y + '-' + m + '-' + d
+  }
+  const written = new Date(createdAt)
+  if (Number.isNaN(written.getTime())) return null
+  return etDay(written) === etDay(now) ? 'today' : null
 }
 
 export function canCompleteJunkIt(status: string): { ok: true } | { ok: false; error: string } {

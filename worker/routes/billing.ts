@@ -15,6 +15,7 @@ import {
   listPaymentMethods, getSubscriptionDefaultPm, detachPaymentMethod, getPaymentMethodCustomer,
   resumeSubscription, createSubscriptionWithCard, cancelSubscriptionNow,
   lookupInvoiceIdForPaymentIntent, scheduleSubscriptionPriceChange, releaseSubscriptionSchedule,
+  getSubscriptionLatestInvoice,
 } from '../services/stripe'
 import { processPaidInvoiceForRepresentative, reverseCommissionForInvoice } from '../services/repCommission'
 import { createNotification } from '../services/notify'
@@ -113,7 +114,11 @@ function isRealStripeCustomerId(id?: string | null): boolean {
 // page shows prices before any session exists, so this deliberately sits outside the
 // /billing sessionGuard scope. Prices only; no keys.
 billingRouter.get('/plans', async (c) => {
-  return c.json({ plans: await getPlanPricing(c.env.DB) })
+  // p453 (audit 249): homeowners are free — the future-phase Plus plan
+  // is not a public offer and must not be listed for sale.
+  const pricing = await getPlanPricing(c.env.DB)
+  const { homeowner_plus: _plus, ...publicPlans } = pricing as any
+  return c.json({ plans: publicPlans })
 })
 
 // GET /api/billing/config — publishable key + plan pricing for the embedded card form.
@@ -418,6 +423,18 @@ billingRouter.post('/billing/subscribe', requireRole('pro', 'realtor'),
       // Checkout subscription can always attach (it used to be ignored
       // and the payer stayed locked).
       if (isLive(c.env)) {
+        // p453 (audit 212): a past_due/unpaid Stripe subscription still
+        // exists on Stripe's side and keeps retrying its card. Checkout
+        // must never mint a second live subscription beside it — close
+        // the old one first, fail closed exactly like /billing/restart.
+        if (sub && (!sub.source || sub.source === 'stripe') && isRealStripeSubId(sub.stripe_subscription_id)
+          && (sub.status === 'past_due' || sub.status === 'unpaid' || sub.status === 'incomplete')) {
+          try { await cancelSubscriptionNow(c.env, sub.stripe_subscription_id) }
+          catch (e) {
+            console.error('[billing] subscribe old-sub cancel', e)
+            return c.json({ error: 'We could not close your old subscription with Stripe. Nothing was charged — try again in a moment.' }, 502)
+          }
+        }
         await upsertSubscription(c.env.DB, {
           user_id: user.id, plan, status: 'incomplete', stripe_customer_id: customerId,
           clear_stripe_subscription_id: true, source: 'stripe', cancel_at_period_end: 0,
@@ -583,7 +600,10 @@ billingRouter.get('/billing/summary', async (c) => {
   const pendingPlan = (sub?.pending_plan && PLANS[sub.pending_plan as PlanKey])
     ? sub.pending_plan as PlanKey : undefined
   const pendingPriceCents = pendingPlan ? await planPriceCents(c.env.DB, pendingPlan) : null
-  const nextBaseCents = pendingPriceCents ?? priceCents
+  // p453 (audit 232): for an Apple/Google member the store sets the
+  // renewal price — never present our Stripe plan price as their next
+  // charge.
+  const nextBaseCents = storeManagedSubscription(sub) ? null : (pendingPriceCents ?? priceCents)
   // Live/production: hide generic stub rows as unpaid. Complimentary grants
   // (sub_stub_comp_*) stay visible/active so granted accounts are not trapped on Billing.
   // Judge the row by the rail that paid last (sub.source): an Apple/Google row
@@ -668,6 +688,24 @@ billingRouter.post('/billing/plan-change', requireRole('pro', 'realtor'),
     if (storeBlock) return storeBlock
     if (sub.cancel_at_period_end) {
       return c.json({ error: 'Your subscription is set to cancel at the end of this period. Restart it before switching plans.' }, 409)
+    }
+    // p453 (audit 248): a complimentary/stub row has no Stripe schedule
+    // and no renewal invoice will ever land a pending flip — it would
+    // show "switch scheduled" forever. Flip the plan label now and keep
+    // the granted period exactly as it is. (Store rows were refused
+    // above; real Stripe rows take the schedule path below.)
+    if (!isRealStripeSubId(sub.stripe_subscription_id)) {
+      await upsertSubscription(c.env.DB, {
+        user_id: user.id, plan, status: sub.status,
+        stripe_customer_id: sub.stripe_customer_id ?? undefined,
+        stripe_subscription_id: sub.stripe_subscription_id ?? undefined,
+        current_period_end: sub.current_period_end,
+        cancel_at_period_end: sub.cancel_at_period_end ? 1 : 0,
+        source: sub.source ?? undefined,
+      })
+      await clearPendingPlanChange(c.env.DB, user.id)
+      await recordBillingEvent(c.env.DB, { user_id: user.id, type: 'plan_change.applied', amount_cents: 0 })
+      return c.json({ ok: true, pending_plan: null, applied_plan: plan, effective_at: sub.current_period_end ?? null })
     }
     let effectiveAt: string | null = sub.current_period_end ?? null
     if (isRealStripeSubId(sub.stripe_subscription_id)) {
@@ -864,6 +902,11 @@ billingRouter.post('/billing/cancel', async (c) => {
 billingRouter.post('/billing/portal', async (c) => {
   const user = await getUserById(c.env.DB, c.get('userId'))
   if (!user) return c.json({ error: 'Not found' }, 404)
+  // p453 (audit 229): homeowners are never billed — opening a portal
+  // would mint them a Stripe customer and a billing record for nothing.
+  if (user.role !== 'pro' && user.role !== 'realtor') {
+    return c.json({ error: 'Property owners are not billed for WorkinPros.' }, 403)
+  }
   if (!isLive(c.env)) {
     return c.json({ url: `${baseUrl(c)}/billing?stub_portal=1`, live: false })
   }
@@ -1041,6 +1084,24 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
           await c.env.DB.prepare('UPDATE billing_events SET user_id = ? WHERE stripe_event_id = ?')
             .bind(sub.user_id, event.id).run().catch(() => {})
         }
+        // p453 (audit 221): the history row for a failed payment must
+        // show the amount that was actually due, not $0 — and one row
+        // per invoice, not one per Stripe retry. A retry's row is kept
+        // for audit under a type customer history never lists.
+        if (sub?.user_id && invoiceId) {
+          const due = Number(obj.amount_due ?? obj.amount_total ?? 0)
+          if (due > 0) {
+            await c.env.DB.prepare('UPDATE billing_events SET amount_cents = ? WHERE stripe_event_id = ?')
+              .bind(due, event.id).run().catch(() => {})
+          }
+          const prior = await c.env.DB.prepare(
+            "SELECT id FROM billing_events WHERE user_id = ? AND type = 'invoice.payment_failed' AND stripe_event_id != ? AND payload LIKE ? LIMIT 1",
+          ).bind(sub.user_id, event.id, '%"id":"' + invoiceId + '"%').first<any>().catch(() => null)
+          if (prior) {
+            await c.env.DB.prepare("UPDATE billing_events SET type = 'invoice.payment_failed.retry' WHERE stripe_event_id = ?")
+              .bind(event.id).run().catch(() => {})
+          }
+        }
         if (sub?.user_id && invoiceId) {
           const already = await notificationExistsWithPayloadValue(
             c.env.DB, sub.user_id, 'payment_failed', 'invoice_id', invoiceId,
@@ -1108,6 +1169,20 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
     await applyVerifiedSubscriptionState(
       c.env, String(subId), state.status, state.currentPeriodEnd, state.cancelAtPeriodEnd ? 1 : 0,
     )
+    // p453 (audit 214): webhooks are unordered — invoice.paid may have
+    // arrived BEFORE this session completed, when no local row carried
+    // this subscription id yet, so its history + commission landing was
+    // skipped and (the handler having succeeded) Stripe never retried.
+    // Replay the subscription's latest paid invoice through the same
+    // doorway now that the row is attached. Every step dedupes by
+    // invoice id, so the normal order (invoice second) is a no-op.
+    try {
+      const latest = await getSubscriptionLatestInvoice(c.env, String(subId))
+      if (latest && Number(latest.amount_paid ?? 0) > 0) {
+        await processPaidInvoiceForRepresentative(c.env, latest)
+        await recordStripePaidPeriod(c.env, latest, String(subId))
+      }
+    } catch (err) { console.warn('[webhook] checkout replay of first invoice failed', err) }
   } else if (event.type === 'account.updated') {
     const acctId = String(obj.id || '')
     // Phase 2: onboarding/status only. Must not transfer or pay out affiliate commissions.
@@ -1168,14 +1243,75 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
         })
       }
     }
+    // p453 (audit 220): a LOST dispute means the bank took the money
+    // back. The member must not keep the paid period it paid for, and
+    // history must not keep saying "Paid" with no trace of the loss.
+    if (obj.status === 'lost' && piId) {
+      try {
+        const invId = await lookupInvoiceIdForPaymentIntent(c.env, String(piId)).catch(() => null)
+        const period = invId
+          ? await getPaymentPeriodByExternalPaymentId(c.env.DB, invId).catch(() => null)
+          : null
+        if (period?.user_id) {
+          await recordBillingEvent(c.env.DB, {
+            user_id: period.user_id, type: 'charge.dispute_refunded',
+            amount_cents: Number(obj.amount ?? 0),
+            stripe_event_id: `history:stripe:dispute:${String(obj.id || '')}`,
+          }).catch(() => {})
+          await createNotification(c.env, period.user_id, 'payment_refunded', {
+            amount_cents: Number(obj.amount ?? 0), source: 'stripe', subscription_refund: true,
+          }).catch(() => {})
+          // Only the CURRENT period's loss ends the membership now; a
+          // dispute over an older, already-superseded period is history
+          // and commission only.
+          if (period.external_subscription_id && period.period_end
+            && String(period.period_end) >= new Date().toISOString()) {
+            if (isLive(c.env)) {
+              await cancelSubscriptionNow(c.env, String(period.external_subscription_id)).catch(() => {})
+            }
+            await setSubscriptionStatusByStripeId(
+              c.env.DB, String(period.external_subscription_id), 'canceled', String(period.period_end),
+            )
+          }
+        }
+      } catch (err) { console.warn('[webhook] dispute-lost membership landing failed', err) }
+    }
   } else if (event.type === 'charge.refunded' && chargeRefundReversesCommission(obj)) {
     const link = await resolveRefundCommissionLink(obj, (paymentIntentId) => (
       lookupInvoiceIdForPaymentIntent(c.env, paymentIntentId)
     ))
     // Charge.invoice (in_...) is enough. PaymentIntent is only required when the invoice is absent.
-    if (link.invoiceId || link.paymentIntentId) {
+    if (chargeRefundReversesCommission(obj) && (link.invoiceId || link.paymentIntentId)) {
       await reverseCommissionForInvoice(c.env, link.invoiceId, link.paymentIntentId)
     }
+    // p453 (audit 219): a refund is a customer money event, not only a
+    // commission event. EVERY refund (partial included) lands in the
+    // customer's history and tells the customer; a FULL refund also
+    // ends the membership and stops the subscription renewing — before
+    // this, a refunded member kept access and kept being charged.
+    try {
+      const period = link.invoiceId
+        ? await getPaymentPeriodByExternalPaymentId(c.env.DB, link.invoiceId).catch(() => null)
+        : null
+      if (period?.user_id) {
+        await recordBillingEvent(c.env.DB, {
+          user_id: period.user_id, type: 'charge.refunded',
+          amount_cents: Number(obj.amount_refunded ?? 0),
+          stripe_event_id: `history:stripe:refund:${String(obj.id || '')}:${Number(obj.amount_refunded ?? 0)}`,
+        }).catch(() => {})
+        await createNotification(c.env, period.user_id, 'payment_refunded', {
+          amount_cents: Number(obj.amount_refunded ?? 0), source: 'stripe', subscription_refund: true,
+        }).catch(() => {})
+        if (chargeRefundReversesCommission(obj) && period.external_subscription_id) {
+          if (isLive(c.env)) {
+            await cancelSubscriptionNow(c.env, String(period.external_subscription_id)).catch(() => {})
+          }
+          await setSubscriptionStatusByStripeId(
+            c.env.DB, String(period.external_subscription_id), 'canceled', period.period_end ?? null,
+          )
+        }
+      }
+    } catch (err) { console.warn('[webhook] refund customer landing failed', err) }
     const piId = link.paymentIntentId
     const bookingId = piId ? await getBookingIdByPaymentIntent(c.env.DB, piId) : null
     if (bookingId) {
@@ -1188,5 +1324,27 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
         })
       }
     }
+  } else if (event.type === 'charge.refunded') {
+    // p453 (audit 219): a PARTIAL refund does not reverse a commission
+    // or end the membership, but it is still the customer's money —
+    // it lands in their history and tells them it happened.
+    try {
+      const link = await resolveRefundCommissionLink(obj, (paymentIntentId) => (
+        lookupInvoiceIdForPaymentIntent(c.env, paymentIntentId)
+      ))
+      const period = link.invoiceId
+        ? await getPaymentPeriodByExternalPaymentId(c.env.DB, link.invoiceId).catch(() => null)
+        : null
+      if (period?.user_id) {
+        await recordBillingEvent(c.env.DB, {
+          user_id: period.user_id, type: 'charge.refunded',
+          amount_cents: Number(obj.amount_refunded ?? 0),
+          stripe_event_id: `history:stripe:refund:${String(obj.id || '')}:${Number(obj.amount_refunded ?? 0)}`,
+        }).catch(() => {})
+        await createNotification(c.env, period.user_id, 'payment_refunded', {
+          amount_cents: Number(obj.amount_refunded ?? 0), source: 'stripe', subscription_refund: true,
+        }).catch(() => {})
+      }
+    } catch (err) { console.warn('[webhook] partial refund landing failed', err) }
   }
 }

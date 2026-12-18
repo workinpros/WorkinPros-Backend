@@ -1,6 +1,13 @@
 // AI junk-item detection for Quick Junk It: looks at the first photo and lists
 // what needs hauling. Optional — needs OPENAI_API_KEY; fails soft everywhere.
 import type { Env } from '../types';
+import { fetchWithTimeout } from './fetchTimeout';
+
+// p456 (audit 255): the vision call gets a hard deadline; the existing
+// try/catch already turns a timeout into the soft empty result.
+const DETECT_TIMEOUT_MS = 20_000;
+const detectFetch = (input: string, init?: RequestInit): Promise<Response> =>
+  fetchWithTimeout(input, init, DETECT_TIMEOUT_MS);
 
 /** "Couch, mattress, boxes" -> ['Couch', 'mattress', 'boxes']; "Not sure" -> []. */
 export function parseDetectedItems(text: unknown): string[] {
@@ -35,7 +42,7 @@ export async function detectJunkItems(
   const mime = obj.httpMetadata?.contentType || 'image/jpeg';
   const dataUrl = `data:${mime};base64,${bytesToBase64(buf)}`;
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    const res = await detectFetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify({

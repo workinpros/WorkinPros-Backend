@@ -23,6 +23,7 @@ import {
   findRecentDuplicateProject, assertOwnedMediaKeys, recordProjectFanout,
 } from '../db/queries'
 import { checkPostThrottle, throttleMessage } from '../services/postThrottle'
+import { leadAccessDenied } from './leads'
 
 export const projectsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 projectsRouter.use('*', sessionGuard)
@@ -107,14 +108,31 @@ projectsRouter.post('/', requireRole('homeowner', 'realtor'), requireActiveSubsc
     }, 409)
   }
 
+  // p449 (audit C28/136): clients send only questionnaire.budget_band,
+  // so derive the cents server-side from the band label when no explicit
+  // cents arrived -- otherwise every budget filter/gate downstream is
+  // dead. An explicit min above its max is swapped straight, not stored
+  // backwards; zero/negative explicit values count as 'not sent'.
+  const bandCents = budgetCentsFromBand(questionnaire?.budget_band)
+  let budgetMin = numOrNull(b.budget_min_cents)
+  let budgetMax = numOrNull(b.budget_max_cents)
+  if (budgetMin === 0) budgetMin = null
+  if (budgetMax === 0) budgetMax = null
+  if (budgetMin == null && budgetMax == null && bandCents) {
+    budgetMin = bandCents.min
+    budgetMax = bandCents.max
+  }
+  if (budgetMin != null && budgetMax != null && budgetMin > budgetMax) {
+    const tmp = budgetMin; budgetMin = budgetMax; budgetMax = tmp
+  }
   const project = await createProject(c.env.DB, {
     owner_id: c.get('userId'),
     on_behalf_of_client_id: onBehalfClientId,
     title: String(b.title).trim().slice(0, 160),
     description: String(b.description ?? '').slice(0, 5000),
     category,
-    budget_min_cents: numOrNull(b.budget_min_cents),
-    budget_max_cents: numOrNull(b.budget_max_cents),
+    budget_min_cents: budgetMin,
+    budget_max_cents: budgetMax,
     timeline: b.timeline ? String(b.timeline).slice(0, 80) : null,
     address,
     lat: point.lat,
@@ -203,6 +221,12 @@ projectsRouter.post('/', requireRole('homeowner', 'realtor'), requireActiveSubsc
         for (let i = 0; i < preferredIds.length; i += 8) {
           await Promise.all(preferredIds.slice(i, i + 8).map(async (proId) => {
             try {
+              // p449 (audit C11/121): never alert an invited/preferred
+              // pro to a lead they cannot open (blocked, out of area,
+              // or below their budget floor). The full project row is
+              // re-read so the gate sees the stored budget/coords.
+              const fresh = await getProjectById(env.DB, projectId)
+              if (fresh && await leadAccessDenied(env, proId, fresh, { requireMatch: false })) return
               await recordProjectFanout(env.DB, projectId, proId)
               await createNotification(env, proId, realtorId ? 'preferred_project' : 'new_project', {
                 project_id: projectId,
@@ -315,16 +339,37 @@ projectsRouter.post('/:id/cancel', async (c) => {
     return c.json({ error: 'Project is already finished' }, 409)
   }
 
-  const booking = await c.env.DB.prepare(
-    "SELECT id, pro_id FROM bookings WHERE project_id = ? AND status IN ('confirmed','in_progress')",
-  ).bind(p.id).first<{ id: string; pro_id: string }>()
-  if (booking) {
+  // p449 (audit C8/118 + C36/149): collect the quoting pros BEFORE the
+  // cancel so they can be told, then close their sent quotes in the
+  // same batch -- a cancelled project must not keep handing out the
+  // home address through a still-'sent' quote.
+  const sentQuotes = await c.env.DB.prepare(
+    "SELECT id, pro_id FROM quotes WHERE project_id = ? AND status = 'sent'",
+  ).bind(p.id).all<{ id: string; pro_id: string }>()
+  const quotingProIds = [...new Set((sentQuotes.results ?? []).map((q) => q.pro_id))]
+  for (const q of sentQuotes.results ?? []) {
     await c.env.DB.prepare(
-      "UPDATE bookings SET status = 'cancelled', cancel_reason = 'Project cancelled by owner', updated_at = ? WHERE id = ?",
+      "UPDATE quotes SET status = 'withdrawn', updated_at = ? WHERE id = ? AND status = 'sent'",
+    ).bind(nowIso(), q.id).run()
+  }
+  const bookings = await c.env.DB.prepare(
+    "SELECT id, pro_id FROM bookings WHERE project_id = ? AND status IN ('confirmed','in_progress')",
+  ).bind(p.id).all<{ id: string; pro_id: string }>()
+  for (const booking of bookings.results ?? []) {
+    // Status-guarded: a completion landing in the same moment wins --
+    // the cancel can no longer erase a just-finished job.
+    const upd = await c.env.DB.prepare(
+      `UPDATE bookings SET status = 'cancelled', cancel_reason = 'Project cancelled by owner', updated_at = ?
+       WHERE id = ? AND status IN ('confirmed','in_progress')`,
     ).bind(nowIso(), booking.id).run()
-    await createNotification(c.env, booking.pro_id, 'booking_cancelled', {
-      booking_id: booking.id, reason: 'Project cancelled by owner',
-    })
+    if (Number(upd.meta?.changes ?? 0) === 1) {
+      await createNotification(c.env, booking.pro_id, 'booking_cancelled', {
+        booking_id: booking.id, reason: 'Project cancelled by owner',
+      })
+    }
+  }
+  for (const proId of quotingProIds) {
+    await createNotification(c.env, proId, 'project_cancelled', { project_id: p.id })
   }
   return c.json({ ok: true })
 })
@@ -339,8 +384,23 @@ projectsRouter.get('/:id/quotes', async (c) => {
 })
 
 function numOrNull(v: unknown): number | null {
+  if (v == null) return null
   const n = Number(v)
   return Number.isFinite(n) && n >= 0 && n <= 100_000_000_00 ? Math.round(n) : null
+}
+
+/** p449: the questionnaire budget band is a dollar range in words
+ *  ('Under $250', '$250-$500', '$500-$1,500', '$1,500-$5,000', '$5,000+',
+ *  'Not sure yet'). Parse the numbers out of the label itself; a band
+ *  with no numbers ('Not sure yet') honestly maps to no cents. */
+export function budgetCentsFromBand(band: unknown): { min: number | null; max: number | null } | null {
+  const s = String(band ?? '')
+  const nums = (s.replace(/,/g, '').match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
+  if (!nums.length) return null
+  if (/under/i.test(s)) return { min: null, max: Math.round(nums[0] * 100) }
+  if (s.includes('+')) return { min: Math.round(nums[0] * 100), max: null }
+  if (nums.length >= 2) return { min: Math.round(nums[0] * 100), max: Math.round(nums[1] * 100) }
+  return { min: Math.round(nums[0] * 100), max: Math.round(nums[0] * 100) }
 }
 
 function shape(p: any) {

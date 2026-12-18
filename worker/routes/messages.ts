@@ -208,7 +208,7 @@ messagesRouter.get('/conversations/:id/appointment-proposals', requireProSignupP
 
 // Accept an appointment proposal.
 messagesRouter.post('/conversations/:id/appointment-proposals/:proposalId/accept',
-  requireProSignupPayment, async (c) => {
+  requireProSignupPayment, rateLimit({ max: 30, windowMs: 60_000, key: 'appt-accept' }), async (c) => {
     const conv = await getConversation(c.env.DB, c.req.param('id'))
     if (!conv) return c.json({ error: 'Conversation not found' }, 404)
 
@@ -230,6 +230,18 @@ messagesRouter.post('/conversations/:id/appointment-proposals/:proposalId/accept
     if (!proposal) return c.json({ error: 'Proposal not found' }, 404)
     if (proposal.proposed_to !== userId) return c.json({ error: 'Forbidden' }, 403)
     if (proposal.status !== 'pending') return c.json({ error: 'Proposal no longer pending' }, 409)
+
+    // p454 (audit 151): accepting is contact too -- a block either way
+    // closes this door, exactly like propose and counter already do.
+    const acceptBlocked = await blockedDenied(
+      c.env.DB, conv.participant_a, conv.participant_b)
+    if (acceptBlocked) return c.json(acceptBlocked, 403)
+
+    // p454 (audit 152): a proposal whose time has already passed can no
+    // longer be accepted into a live booking's calendar slot.
+    if (Date.parse(proposal.starts_at) <= Date.now()) {
+      return c.json({ error: 'That time has already passed. Ask for a new time instead.' }, 409)
+    }
 
     if (!proposal.booking_id) {
       // The proposal was sent before the job was booked (allowed — Gabriel,
@@ -445,6 +457,14 @@ messagesRouter.get('/conversations/:id/peer', requireProSignupPayment, async (c)
     card.user.email = null
     card.user.phone = null
     card.user.address = null
+    // p454 (audit 150): the attached booking carried the job address
+    // and notes (the project description) past the block. Strip both;
+    // the booking's existence, status and times stay so the thread
+    // still makes sense.
+    if ((card as any).booking) {
+      ;(card as any).booking.address = null
+      ;(card as any).booking.notes = null
+    }
     return c.json({ ...card, blocked: true })
   }
   return c.json({ ...card, blocked: false })
@@ -517,6 +537,8 @@ messagesRouter.post('/conversations/:id/messages', rateLimit({ max: 60, windowMs
     if (dupe) return c.json({ id: dupe.id, message: dupe, deduped: true }, 200)
   }
 
+  // p454 (audit 78): one shared long-text cap, same as project posts.
+  if (body.trim().length > 5000) return c.json({ error: 'Message is too long (5,000 characters max).' }, 400)
   if (!body.trim() && !attachmentKey) return c.json({ error: 'Message is empty' }, 400)
 
   let id: string

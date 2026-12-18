@@ -656,8 +656,13 @@ test('subscription stripe calls stay ahead of the conditional local write', () =
   assert.equal(cancel.indexOf('if (!applied)') < cancel.indexOf('logAdminAction'), true)
   assert.equal(resume.indexOf('resumeSubscription') < resume.indexOf('applySubscriptionTransitionIfUnchanged'), true)
   assert.equal(resume.indexOf('if (!applied)') < resume.indexOf('logAdminAction'), true)
-  assert.equal(plan.indexOf('updateSubscriptionPrice') < plan.indexOf('applySubscriptionTransitionIfUnchanged'), true)
-  assert.equal(plan.indexOf('if (!applied)') < plan.indexOf('logAdminAction'), true)
+  // p453 (audit 215): change-plan gained an early deferred-schedule
+  // branch for interval switches, which logs its own action. The
+  // ordering guard below covers the immediate-swap path it falls
+  // through to, which is what it was written for.
+  const planSwap = plan.slice(plan.indexOf('let nextStatus'))
+  assert.equal(planSwap.indexOf('updateSubscriptionPrice') < planSwap.indexOf('applySubscriptionTransitionIfUnchanged'), true)
+  assert.equal(planSwap.indexOf('if (!applied)') < planSwap.indexOf('logAdminAction'), true)
   assert.match(cancel, /admin-cancel-now:/)
   assert.match(cancel, /admin-cancel-eop:/)
   assert.match(resume, /admin-resume:/)

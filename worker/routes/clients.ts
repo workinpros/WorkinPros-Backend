@@ -62,6 +62,11 @@ clientsRouter.get('/realtor/dashboard', async (c) => {
     active_projects: projects.filter((p: any) => ['open', 'quoted', 'booked', 'in_progress'].includes(p.status)).length,
     leads: leads.length,
     transactions: transactions.length,
-    recent_leads: leads.filter((l: any) => !l.responded_at).slice(0, 5),
+    // p455 (audit 191): was slice(0, 5) — a 6th unanswered inquiry was
+    // invisible in the Requests screens until a newer one was answered.
+    // 50 is a page size, not a wall; the total rides along so counts
+    // elsewhere can agree with what the screens can actually show.
+    recent_leads: leads.filter((l: any) => !l.responded_at).slice(0, 50),
+    unanswered_lead_total: leads.filter((l: any) => !l.responded_at).length,
   })
 })

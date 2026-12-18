@@ -168,7 +168,7 @@ test('p371 insights pro: same numbers, reads overlap', async () => {
   assert.equal(queries, 28)
   assert.ok(maxConcurrent >= 10, 'maxConcurrent ' + maxConcurrent)
   assert.deepEqual(body.cards.map((c: any) => [c.key, c.value, c.prev_value, c.change_pct]),
-    [['views', 115, 119, -3], ['leads', 36, 24, 50], ['quotes_sent', 19, 12, 58], ['jobs_won', 18, 12, 50]])
+    [['views', 115, 119, -3], ['leads', 36, 24, 50], ['quotes_sent', 19, 12, 58], ['jobs_won', 16, 11, 45]])
   assert.deepEqual(body.rows.map((c: any) => [c.key, c.value, c.prev_value]),
     [['jobs_completed', 5, 3], ['saves', 8, 7], ['messages', 18, 12], ['phone_taps', 30, 30],
      ['reviews_new', 18, 12], ['rating_avg', 4.7, null], ['response_rate', 67, null], ['quote_success', 32, 33]])
@@ -192,7 +192,7 @@ test('p371 leads feed: 120 leads, privacy intact, batch reads overlap', async ()
   const { res, body, queries, maxConcurrent } = await call(() =>
     leadsRouter.request('http://x/', auth('pro'), env))
   assert.equal(res.status, 200)
-  assert.equal(queries, 15)
+  assert.equal(queries, 16) // p449: +1 blocked-ids read (audit 132)
   assert.ok(maxConcurrent >= 6, 'maxConcurrent ' + maxConcurrent)
   assert.equal(body.total, 120)
   assert.equal(body.leads[0].id, 'proj0') // preferred-by-realtor still first
@@ -210,13 +210,13 @@ test('p371 leads feed: 120 leads, privacy intact, batch reads overlap', async ()
 test('p371 lead detail + saved: same payloads, reads overlap', async () => {
   const detail = await call(() => leadsRouter.request('http://x/proj5', auth('pro'), env))
   assert.equal(detail.res.status, 200)
-  assert.equal(detail.queries, 11)
+  assert.equal(detail.queries, 12) // p449: +1 blocked check (audit 132)
   assert.ok(detail.maxConcurrent >= 4, 'maxConcurrent ' + detail.maxConcurrent)
   assert.equal(detail.body.lead.id, 'proj5')
   assert.equal(detail.body.lead.i_quoted, true)
   const saved = await call(() => leadsRouter.request('http://x/saved', auth('pro'), env))
   assert.equal(saved.res.status, 200)
-  assert.equal(saved.queries, 8)
+  assert.equal(saved.queries, 9) // p449: saved leads re-checked incl. blocks (audit 132/133)
   assert.ok(saved.maxConcurrent >= 3, 'maxConcurrent ' + saved.maxConcurrent)
   assert.equal(saved.body.leads.length, 12)
 })

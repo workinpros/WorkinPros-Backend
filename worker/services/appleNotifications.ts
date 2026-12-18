@@ -9,7 +9,7 @@
 // WorkinPros user id so purchases link to accounts), and sandbox testing.
 
 import type { Env } from '../types'
-import { getSubscriptionByExternalId, getUserById, notificationExistsWithPayloadValue, setMembershipCancelFlagByExternalId } from '../db/queries'
+import { getPaymentPeriodOwnerByExternalSubscriptionId, getSubscriptionByExternalId, getUserById, notificationExistsWithPayloadValue, setMembershipCancelFlagByExternalId, setPendingPlanChange } from '../db/queries'
 import { verifyJwsEs256Chain } from './jws'
 import { applyPaidPeriod, applyRailRefund, applyRailStatus } from './subscriptionEvents'
 import { createNotification } from './notify'
@@ -80,6 +80,11 @@ async function resolveUserId(env: Env, txn: any): Promise<string | null> {
   if (originalId) {
     const sub = await getSubscriptionByExternalId(env.DB, 'apple', originalId).catch(() => null)
     if (sub) return sub.user_id as string
+    // p453 (audit 222): the membership row may have been re-railed by a
+    // later web purchase — the payment-period ledger still names the
+    // Apple subscription's owner, so the notice can land.
+    const owner = await getPaymentPeriodOwnerByExternalSubscriptionId(env.DB, 'apple', originalId).catch(() => null)
+    if (owner) return owner
   }
   return null
 }
@@ -205,8 +210,55 @@ export async function applyAppleEvent(
       })
       return { handled: true, actions: [applied ? 'revoked' : 'stale_period'] }
     }
+    case 'REFUND_REVERSED': {
+      // p453 (audit 237): Apple undid a refund — the payment is good
+      // again. Clear the refund tombstone first (it would block the
+      // re-landing forever), then land the period through the doorway.
+      if (!transactionId || !originalId) return { handled: false, reason: 'missing_transaction_ids' }
+      try {
+        await env.DB.prepare(
+          'DELETE FROM billing_refund_tombstones WHERE source = ? AND external_payment_id = ?',
+        ).bind('apple', transactionId).run()
+      } catch { /* pre-0104 schema */ }
+      const userId = await resolveUserId(env, txn)
+      if (!userId) return { handled: false, reason: 'unknown_user' }
+      const plan = planForProduct(txn?.productId, cfg)
+      if (!plan) return { handled: false, reason: 'unknown_product' }
+      const res = await applyPaidPeriod(env, {
+        userId,
+        source: 'apple',
+        externalSubscriptionId: originalId,
+        externalPaymentId: transactionId,
+        plan,
+        amountCents: applePriceToCents(txn?.price),
+        periodStart: msToIso(txn?.purchaseDate),
+        periodEnd: msToIso(txn?.expiresDate),
+        environment: typeof txn?.environment === 'string' ? txn.environment : null,
+      })
+      return { handled: true, actions: ['refund_reversed', res.commission.created ? 'commission_created' : 'commission_skipped'] }
+    }
+    case 'RENEWAL_EXTENDED': {
+      // p453 (audit 237): Apple extended the current period (e.g. a
+      // support-granted extension) — the membership end moves with it.
+      const applied = await applyRailStatus(env, {
+        source: 'apple', externalSubscriptionId: originalId, status: 'active',
+        periodEnd: msToIso(txn?.expiresDate),
+      })
+      return { handled: true, actions: [applied ? 'renewal_extended' : 'stale_period'] }
+    }
+    case 'DID_CHANGE_RENEWAL_PREF': {
+      // p453 (audit 237): the member chose a different plan for the
+      // next renewal in Apple settings — show it as the pending switch,
+      // the same display a web-scheduled switch gets.
+      const plan = planForProduct(renewal?.autoRenewPlanId, cfg)
+      const userId = await resolveUserId(env, txn)
+      if (plan && userId) {
+        await setPendingPlanChange(env.DB, userId, plan, msToIso(txn?.expiresDate))
+      }
+      return { handled: true, actions: ['renewal_pref'] }
+    }
     default:
-      // TEST, CONSUMPTION_REQUEST, DID_CHANGE_RENEWAL_PREF, PRICE_INCREASE, …
+      // TEST, CONSUMPTION_REQUEST, PRICE_INCREASE, …
       // Acknowledged without action.
       return { handled: true, actions: ['ignored'] }
   }

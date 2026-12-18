@@ -6,10 +6,11 @@ import { sessionGuard } from '../middleware/sessionGuard'
 import { rateLimit } from '../middleware/rateLimit'
 import { hasPaidAccess } from '../middleware/requireSubscription'
 import { leadAccessDenied } from './leads'
-import { readSessionToken, hashToken } from '../auth/session'
+import { readSessionToken, hashToken, sessionAbsoluteExpiry } from '../auth/session'
 import { storeFile, getObject, type UploadPurpose } from '../services/storage'
 import {
   recordMedia, getMediaByKey, getSessionByTokenHash, nowIso, getUserById, getProjectById, proOffersJunkRemoval,
+  getProProfile, getRealtorProfile,
 } from '../db/queries'
 
 export const filesRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
@@ -22,6 +23,13 @@ async function optionalUserId(c: any): Promise<string | null> {
   const tokenHash = await hashToken(token)
   const session = await getSessionByTokenHash(c.env.DB, tokenHash)
   if (!session || session.expires_at < nowIso()) return null
+  // p454 (audit 73): the side doors must not be weaker than
+  // sessionGuard -- same absolute-lifetime cap and same account-status
+  // refusal, or a banned/suspended account keeps reading private files.
+  const absCap = sessionAbsoluteExpiry(session.created_at)
+  if (absCap !== null && absCap <= nowIso()) return null
+  const user = await getUserById(c.env.DB, session.user_id)
+  if (!user || user.status === 'banned' || user.status === 'suspended' || user.status === 'deactivated') return null
   return session.user_id
 }
 
@@ -157,6 +165,21 @@ filesRouter.get('/:key{.+}', async (c) => {
   const meta = await getMediaByKey(c.env.DB, key)
   const isPublic = meta && PUBLIC_PURPOSES.has(meta.purpose || '')
   const userId = await optionalUserId(c)
+  // p454 (audit 74): a public-purpose photo is public only while its
+  // owner is. A hidden or lapsed pro/realtor (or a gone account) must
+  // not keep a live photo CDN just because the key leaked earlier.
+  // The owner always keeps access to their own files.
+  if (isPublic && meta && meta.owner_id && meta.owner_id !== userId) {
+    const owner = await getUserById(c.env.DB, meta.owner_id)
+    if (!owner || owner.status !== 'active') return c.json({ error: 'Not found' }, 404)
+    if (owner.role === 'pro') {
+      const prof = await getProProfile(c.env.DB, owner.id)
+      if (!prof || prof.visibility !== 'live') return c.json({ error: 'Not found' }, 404)
+    } else if (owner.role === 'realtor') {
+      const prof = await getRealtorProfile(c.env.DB, owner.id)
+      if (!prof || prof.visibility !== 'live') return c.json({ error: 'Not found' }, 404)
+    }
+  }
   if (!isPublic) {
     if (!userId) return c.json({ error: 'Not authenticated' }, 401)
     if (!meta) return c.json({ error: 'Not found' }, 404)

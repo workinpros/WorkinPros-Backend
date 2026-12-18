@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { hashToken } from './auth/session'
+import { hashPassword } from './auth/password'
 import { authRouter } from './routes/auth'
 import { adminRouter } from './routes/admin'
 import { realtorsRouter } from './routes/realtors'
@@ -171,6 +172,10 @@ test('deletion: whole person erased, other party intact, ledger detached', async
   const stripeCancelled: string[] = []
   const done = await deletePersonAccount(env, 'pat-p', {
     acknowledgeSubscription: true,
+    // p453 (audit 244): this person carries an available affiliate
+    // commission (cm1) — deleting now needs the explicit balance
+    // acknowledgement too.
+    acknowledgeAffiliateBalance: true,
     cancelStripe: async (id) => { stripeCancelled.push(id) },
   })
   assert.equal(done.ok, true)
@@ -264,6 +269,7 @@ test('deletion: whole person erased, other party intact, ledger detached', async
 
 test('deletion route: confirm, 409 store shape, acknowledgement, session gone', async () => {
   await user('rt-p', 'pro')
+  // p458: Dec 16 contract — confirm only, no re-auth (see p458a note).
   sub('sub-rt', 'rt-p', 'pro_monthly', 'apple', future, 'external_id=orig-rt')
   assert.equal((await authRouter.request('http://x/me', req('rt-p', 'DELETE', {}), env)).status, 400)
   const denied = await authRouter.request('http://x/me', req('rt-p', 'DELETE', { confirm: 'DELETE' }), env)

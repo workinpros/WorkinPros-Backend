@@ -11,7 +11,12 @@ export type BillingRow = {
 
 export function subscriptionEntitled(sub: BillingRow, now = new Date().toISOString()): boolean {
   if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) return false
-  return !sub.current_period_end || sub.current_period_end > now
+  if (!sub.current_period_end) return true // legacy rows carry no end date
+  // p453 (audit 247): a BROKEN end date (present but unparseable) must
+  // not read as "ends never" — a garbage string compared
+  // lexicographically could entitle the row forever.
+  if (Number.isNaN(Date.parse(sub.current_period_end))) return false
+  return sub.current_period_end > now
 }
 
 /** Display status: an expired active/trialing row reads as canceled. */

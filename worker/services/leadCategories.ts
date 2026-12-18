@@ -106,6 +106,14 @@ export function directoryCategoryNames(category: string): string[] {
   for (const [parent, exact] of Object.entries(EXACT_SERVICES_BY_PARENT)) {
     if (exact.includes(key)) out.add(parent)
   }
+  // p455 (audit 84): directory-only snow crosswalk. People use "Snow
+  // plow" and "Snow removal" interchangeably, and the clients carry the
+  // pair in searchServiceNames — but a one-category directory fetch
+  // never applied it, so about half the snow Pros never showed. This
+  // helper feeds ONLY the directory; lead matching and notifications
+  // (resolveMatchCategories) keep the two trades separate.
+  if (key === 'snow plow') out.add('snow removal')
+  if (key === 'snow removal') out.add('snow plow')
   return [...out]
 }
 

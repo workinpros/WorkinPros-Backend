@@ -123,6 +123,53 @@ async function certSignedBy(certDer: Uint8Array, issuerSpkiDer: Uint8Array): Pro
   return verifyEcdsa(issuerSpkiDer, ecdsaDerToRaw(parts.signatureDer, curveOfSpki(issuerSpkiDer).size), parts.tbs)
 }
 
+/** p453 (audit 236): validity window (notBefore/notAfter) of one cert.
+ *  tbsCertificate children: [0] version (optional), serial, algorithm,
+ *  issuer, validity — validity holds two Time values (UTCTime 0x17 or
+ *  GeneralizedTime 0x18). Returns null when the shape is not parseable. */
+function certValidityMs(der: Uint8Array): { from: number; to: number } | null {
+  try {
+    const cert = readTlv(der, 0)
+    const parts = childrenOf(der, cert)
+    const tbsKids = childrenOf(der, parts[0])
+    const hasVersion = tbsKids[0] && tbsKids[0].tag === 0xa0
+    const validity = tbsKids[hasVersion ? 4 : 3]
+    if (!validity) return null
+    const times = childrenOf(der, validity)
+    if (times.length !== 2) return null
+    const parse = (t: Tlv): number | null => {
+      const s = bytesToText(der.slice(t.start + t.headerLen, t.end)).trim()
+      if (t.tag === 0x17) {
+        const m = /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/.exec(s)
+        if (!m) return null
+        const yy = Number(m[1])
+        return Date.UTC(yy < 50 ? 2000 + yy : 1900 + yy, Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]))
+      }
+      const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/.exec(s)
+      if (!m) return null
+      return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]))
+    }
+    const from = parse(times[0])
+    const to = parse(times[1])
+    if (from === null || to === null) return null
+    return { from, to }
+  } catch { return null }
+}
+
+function derContains(der: Uint8Array, needle: number[]): boolean {
+  outer: for (let i = 0; i + needle.length <= der.length; i++) {
+    for (let j = 0; j < needle.length; j++) if (der[i + j] !== needle[j]) continue outer
+    return true
+  }
+  return false
+}
+
+// Apple OID arc 1.2.840.113635.100.6 (DER value bytes), the WWDR
+// intermediate mark .2.1, and the App Store leaf mark .11.1.
+const APPLE_ARC = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x06]
+const APPLE_LEAF_OID = [...APPLE_ARC, 0x0b, 0x01]
+const APPLE_INTERMEDIATE_OID = [...APPLE_ARC, 0x02, 0x01]
+
 export type VerifiedJws = { header: any; payload: any }
 
 /**
@@ -153,6 +200,25 @@ export async function verifyJwsEs256Chain(
   for (let i = 0; i < certs.length - 1; i++) {
     const issuerSpki = certParts(certs[i + 1]).spki
     if (!(await certSignedBy(certs[i], issuerSpki))) throw new Error('chain signature invalid')
+  }
+
+  // p453 (audit 236): every certificate must be inside its validity
+  // window TODAY — an expired leaf or intermediate fails, exactly as
+  // Apple's own verification requires. The trusted root itself is the
+  // anchor configured by the operator and is exempt.
+  const nowMs = Date.now()
+  for (let i = 0; i < certs.length - 1; i++) {
+    const v = certValidityMs(certs[i])
+    if (!v) throw new Error('certificate validity unparseable')
+    if (nowMs < v.from || nowMs > v.to) throw new Error('certificate expired or not yet valid')
+  }
+  // Apple's required certificate marks: when a chain carries Apple's
+  // OID arc at all (real App Store chains do), the leaf must carry the
+  // App Store leaf mark and the intermediate the WWDR mark. Test-CA
+  // chains without the arc stay governed by the root anchor alone.
+  if (certs.length >= 3 && derContains(certs[0], APPLE_ARC)) {
+    if (!derContains(certs[0], APPLE_LEAF_OID)) throw new Error('leaf missing Apple App Store OID')
+    if (!derContains(certs[1], APPLE_INTERMEDIATE_OID)) throw new Error('intermediate missing Apple WWDR OID')
   }
 
   // Anchor: the chain's last certificate IS a trusted root (same public

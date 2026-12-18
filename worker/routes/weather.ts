@@ -5,6 +5,10 @@ import type { Env, Vars } from '../types'
 import { sessionGuard } from '../middleware/sessionGuard'
 import { getUserById } from '../db/queries'
 import { geocode } from '../services/geocode'
+import { fetchWithTimeout } from '../services/fetchTimeout'
+
+// p456 (audit 255): a hung weather call must fail clean, not spin.
+const WEATHER_TIMEOUT_MS = 8_000
 
 export const weatherRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 
@@ -47,7 +51,7 @@ weatherRouter.get('/weather/week', sessionGuard, async (c) => {
 
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lng}` +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&timezone=auto&forecast_days=5'
-  const res = await fetch(url)
+  const res = await fetchWithTimeout(url, undefined, WEATHER_TIMEOUT_MS)
   if (!res.ok) return c.json({ error: 'Weather service unavailable' }, 502)
   const data = await res.json() as any
   const daily = data.daily

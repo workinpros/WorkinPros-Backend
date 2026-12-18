@@ -11,9 +11,10 @@ import { rateLimit } from '../middleware/rateLimit'
 import {
   hasStripe, ensureCustomer,
   createSetupIntent, listPaymentMethods, setDefaultPaymentMethod,
-  detachPaymentMethod, getPaymentMethodCustomer,
+  detachPaymentMethod, getPaymentMethodCustomer, getSubscriptionDefaultPm,
 } from '../services/stripe'
 import { createNotification } from '../services/notify'
+import { isBlockedEitherDirection } from '../services/blocks'
 import {
   uuid, getUserById, getSubscription, setUserStripeCustomerId,
   listPaymentLinks, upsertPaymentLink, deletePaymentLink, usersShareConversation,
@@ -73,6 +74,20 @@ async function announcePayment(
     console.error('[chat-payment announce]', err)
     return null
   }
+}
+
+/** p454 (audit 57): every handle-revealing door (send, request, and the
+ *  peer link list) uses ONE rule -- a real job relationship between the
+ *  pair and no block either way. A bare conversation is not enough:
+ *  handles are contact info (often an email or phone number). */
+async function paymentDoorDenied(db: D1Database, a: string, b: string) {
+  if (await isBlockedEitherDirection(db, a, b)) {
+    return { error: 'You cannot contact this person.', code: 'blocked' }
+  }
+  if (!(await usersHaveJobRelationship(db, a, b))) {
+    return { error: 'Payments are only available once you have a job together.' }
+  }
+  return null
 }
 
 /** Stripe customer for subscription card management only — not job money. */
@@ -138,9 +153,8 @@ paymentsRouter.get('/users/:id/payment-links', async (c) => {
   if (targetId === c.get('userId')) return c.json({ error: 'That is you' }, 400)
   const target = await getUserById(c.env.DB, targetId)
   if (!target || target.status !== 'active') return c.json({ error: 'Not found' }, 404)
-  if (!(await usersHaveJobRelationship(c.env.DB, c.get('userId'), targetId))) {
-    return c.json({ error: 'Forbidden' }, 403)
-  }
+  const linksDenied = await paymentDoorDenied(c.env.DB, c.get('userId'), targetId)
+  if (linksDenied) return c.json(linksDenied, 403)
   const links = await listPaymentLinks(c.env.DB, targetId)
   return c.json({
     links: links.map((l) => ({ method: l.method, handle: l.handle })),
@@ -166,6 +180,11 @@ paymentsRouter.post('/payments/setup-card', rateLimit({ max: 10, windowMs: 60_00
   if (!hasStripe(c.env)) return c.json({ live: false })
   const user = await getUserById(c.env.DB, c.get('userId'))
   if (!user) return c.json({ error: 'Not found' }, 404)
+  // p453 (audit 230): subscription cards belong to paying roles only —
+  // the main billing doors already refuse everyone else.
+  if (user.role !== 'pro' && user.role !== 'realtor') {
+    return c.json({ error: 'Only Pros and Realtors store a subscription card.' }, 403)
+  }
   const customerId = await ensureUserCustomer(c.env, c.env.DB, user)
   const si = await createSetupIntent(c.env, customerId)
   return c.json({ live: true, client_secret: si.clientSecret, publishable_key: c.env.STRIPE_PUBLISHABLE_KEY ?? null })
@@ -191,9 +210,25 @@ paymentsRouter.delete('/payments/cards/:pm', async (c) => {
   if (!hasStripe(c.env)) return c.json({ live: false })
   const user = await getUserById(c.env.DB, c.get('userId'))
   if (!user) return c.json({ error: 'Not found' }, 404)
+  if (user.role !== 'pro' && user.role !== 'realtor') {
+    return c.json({ error: 'Only Pros and Realtors store a subscription card.' }, 403)
+  }
   const pm = c.req.param('pm')
   const customerId = await ensureUserCustomer(c.env, c.env.DB, user)
   if ((await getPaymentMethodCustomer(c.env, pm)) !== customerId) return c.json({ error: 'Card not found' }, 404)
+  // p453 (audit 230): the card an active subscription charges is not
+  // removable through this door either — same rule as /billing/
+  // remove-card. Make another card the default first.
+  const sub = await getSubscription(c.env.DB, user.id)
+  const subId = sub?.stripe_subscription_id && !sub.stripe_subscription_id.startsWith('sub_stub')
+    ? sub.stripe_subscription_id : null
+  if (subId && (sub.status === 'active' || sub.status === 'trialing' || sub.status === 'past_due')) {
+    const subDefault = await getSubscriptionDefaultPm(c.env, subId).catch(() => null)
+    const cards = await listPaymentMethods(c.env, customerId, subDefault)
+    if (cards.find((card) => card.id === pm)?.default) {
+      return c.json({ error: 'This card is your active payment method. Add or choose another card as default first.' }, 409)
+    }
+  }
   await detachPaymentMethod(c.env, pm)
   return c.json({ ok: true })
 })
@@ -216,9 +251,8 @@ paymentsRouter.post('/payments/send', rateLimit({ max: 10, windowMs: 60_000, key
   if (!METHODS.includes(method as any)) return c.json({ error: 'Unknown payment method' }, 400)
   const recipient = await getUserById(c.env.DB, toId)
   if (!recipient || recipient.status !== 'active') return c.json({ error: 'Recipient not found' }, 404)
-  if (!(await usersShareConversation(c.env.DB, c.get('userId'), toId))) {
-    return c.json({ error: 'You can only send money to someone you have a conversation with' }, 403)
-  }
+  const sendDenied = await paymentDoorDenied(c.env.DB, c.get('userId'), toId)
+  if (sendDenied) return c.json(sendDenied, 403)
 
   const links = await listPaymentLinks(c.env.DB, toId)
   const link = links.find((l) => l.method === method)
@@ -256,9 +290,8 @@ paymentsRouter.post('/payments/request', requireActiveSubscription, rateLimit({ 
   if (!METHODS.includes(method as any)) return c.json({ error: 'Unknown payment method' }, 400)
   const payer = await getUserById(c.env.DB, payerId)
   if (!payer || payer.status !== 'active') return c.json({ error: 'Client not found' }, 404)
-  if (!(await usersShareConversation(c.env.DB, c.get('userId'), payerId))) {
-    return c.json({ error: 'You can only request money from someone you have a conversation with' }, 403)
-  }
+  const requestDenied = await paymentDoorDenied(c.env.DB, c.get('userId'), payerId)
+  if (requestDenied) return c.json(requestDenied, 403)
   // Request uses the pro's own linked handles (client pays the pro).
   const links = await listPaymentLinks(c.env.DB, c.get('userId'))
   const link = links.find((l) => l.method === method)

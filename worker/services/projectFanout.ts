@@ -11,6 +11,7 @@ import { isLive } from './stripe'
 import { subscriptionEntitled } from './billingState'
 import { createNotification } from './notify'
 import { log } from './log'
+import { isBlockedEitherDirection } from './blocks'
 import {
   listProjectFanoutCandidates,
   recordProjectFanout,
@@ -82,7 +83,8 @@ export async function matchProsForProject(
     .replace(/\.\d+Z$/, '.000Z')
 
   const [candidates, cooled] = await Promise.all([
-    listProjectFanoutCandidates(env.DB, project.owner_id),
+    listProjectFanoutCandidates(env.DB, project.owner_id,
+      project.lat != null && project.lng != null ? { lat: project.lat, lng: project.lng } : null),
     listProsAtFanoutCooldown(env.DB, cooldownSince, PRO_COOLDOWN_MAX),
   ])
   const exclude = opts.excludeProIds ?? new Set<string>()
@@ -90,6 +92,8 @@ export async function matchProsForProject(
 
   for (const p of candidates) {
     if (exclude.has(p.pro_id) || cooled.has(p.pro_id)) continue
+    // p449: belt-and-braces block check (SQL already excludes them).
+    if (await isBlockedEitherDirection(env.DB, p.pro_id, project.owner_id)) continue
     // Dec 16: an active row whose paid period has ended (a missed
     // Apple lapse notice) is not entitled and gets no lead alerts.
     if (requireLiveSub && !subscriptionEntitled({ status: p.sub_status, current_period_end: p.sub_period_end })) continue
@@ -103,8 +107,11 @@ export async function matchProsForProject(
     if (!matchCats.length || !matchCats.includes(cat)) continue
 
     // p385: notifications use the same one distance as Leads.
-    const radiusMi = Number(p.radius_mi) || 25
-    if (!(radiusMi < 1000)) continue
+    // p449 (audit C11/121): ONE radius rule everywhere -- the profile
+    // radius clamped to the same 500-mile ceiling the Leads feed uses.
+    // A stored radius of 1000+ used to silently exclude the pro here
+    // while the feed treated it differently again.
+    const radiusMi = Math.min(500, Number(p.radius_mi) || 25)
 
     const distanceMi = distanceMiles(
       { lat: p.lat, lng: p.lng },

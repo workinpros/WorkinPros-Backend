@@ -99,6 +99,9 @@ transactionsRouter.post('/transactions', async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
   // Property address is optional: a transaction can be started before the
   // property is known (the title carries the client + type until then).
+  // p458 (deploy copy): p135 client-required gate stripped — production
+  // keeps the optional-client contract (a client is validated only when
+  // one is sent). Mac source keeps the held gate; see p458b_p135_strip.py.
   if (b.client_id) {
     const client = await getClient(c.env.DB, String(b.client_id))
     if (!client || client.realtor_id !== c.get('userId')) return c.json({ error: 'Invalid client' }, 400)
@@ -420,11 +423,19 @@ transactionsRouter.post('/transactions/:id/photos', async (c) => {
   if (!(media.mime || '').startsWith('image/')) {
     return c.json({ error: 'Transaction photos must be images' }, 415)
   }
-  const existing = await listTransactionPhotos(c.env.DB, tx.id)
-  if (existing.length >= 10) {
+  // p455 (audit 194): kind check. Deal photos are private; only a
+  // 'transaction'-purpose upload may attach. A public-purpose photo
+  // (profile/portfolio) attached here would be readable by anyone
+  // holding the file link, outside the deal's privacy.
+  if ((media.purpose || '') !== 'transaction') {
+    return c.json({ error: 'That photo was uploaded for a different use. Upload it again here.' }, 400)
+  }
+  // p455 (audit 193): no route-level count — the cap is enforced
+  // atomically inside addTransactionPhoto; null means the deal is full.
+  const id = await addTransactionPhoto(c.env.DB, tx.id, String(key))
+  if (!id) {
     return c.json({ error: 'A purchase or sale can have up to 10 photos' }, 400)
   }
-  const id = await addTransactionPhoto(c.env.DB, tx.id, String(key))
   const fresh = await getTransaction(c.env.DB, tx.id)
   return c.json({ ok: true, id, cover_key: fresh?.cover_key ?? null })
 })

@@ -163,7 +163,9 @@ test('cancelled request cannot be accepted', () => {
     assert.match(gate.error, /cancelled/i)
   }
   assert.equal(canCancelJunkIt('active').ok, true)
-  assert.equal(canCancelJunkIt('accepted').ok, false)
+  // p449 (audit 115): an accepted job must have an honest way out --
+  // cancelling it is allowed instead of leaving it stuck forever.
+  assert.equal(canCancelJunkIt('accepted').ok, true)
 })
 
 test('expired request cannot be accepted even if status is still active', () => {

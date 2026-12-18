@@ -82,6 +82,7 @@ export type NotificationType =
   | 'junk_it_offer' | 'junk_it_offer_accepted' | 'junk_it_offer_declined' | 'junk_it_price_updated'
   | 'junk_it_new_job'
   | 'invoice_received' | 'invoice_payment_reported' | 'invoice_paid' | 'invoice_reminder' | 'invoice_cancelled'
+  | 'job_reminder' | 'booking_auto_close_warning' | 'quote_withdrawn' | 'project_cancelled' | 'project_reopened'
   | 'estimate_received' | 'estimate_accepted' | 'estimate_declined'
 
 // Human-readable summaries for the email/SMS channels.
@@ -96,6 +97,11 @@ const SUMMARY: Record<string, string> = {
   new_project: 'A new project matching your trades was just posted in your service area.',
   lead_response_reminder: 'A matched lead is still open — quote soon before another pro wins it.',
   booking_confirmed: 'Your booking is confirmed.',
+  job_reminder: 'Reminder: you have a job coming up.',
+  booking_auto_close_warning: 'Your pro marked this job finished a while ago. If the work is done, please confirm it -- otherwise this booking will close on its own soon.',
+  quote_withdrawn: 'A pro withdrew their quote on your project.',
+  project_cancelled: 'A project you quoted was cancelled by the homeowner.',
+  project_reopened: 'A project you quoted is open again after a cancellation.',
   booking_rescheduled: 'A booking was rescheduled.',
   job_marked_finished: 'Your pro marked the job finished — confirm to close it out.',
   booking_completed: 'A job was marked complete.',
@@ -156,6 +162,15 @@ const SUMMARY: Record<string, string> = {
 }
 
 export function summaryFor(type: string, payload: Record<string, unknown> = {}): string {
+  if (type === 'job_reminder') {
+    // p449 (audit C16/126): a reminder must read like a reminder on
+    // email, SMS, and push alike -- never 'Booking confirmed'.
+    const when = typeof payload.scheduled_at === 'string' ? payload.scheduled_at.slice(0, 10) : ''
+    const title = typeof payload.title === 'string' && payload.title.trim() ? payload.title.trim() : 'your job'
+    return payload.reason === 'day_of_reminder'
+      ? `Reminder: ${title} is scheduled for today${when ? ` (${when})` : ''}.`
+      : `Reminder: ${title} is coming up${when ? ` on ${when}` : ''}.`
+  }
   if (type === 'message_received') {
     const sender = typeof payload.sender_name === 'string' ? payload.sender_name.trim() : ''
     return sender ? `${sender} sent you a message.` : 'You have a new message.'
@@ -225,9 +240,25 @@ export function summaryFor(type: string, payload: Record<string, unknown> = {}):
   }
   if (type === 'affiliate_commission_earned') {
     const amount = fmtMoney(payload.amount_cents)
+    if (!amount) return SUMMARY.affiliate_commission_earned
+    // p453 (audit 234): an annual referral earns $36 of commissions
+    // that free up $3 at a time, one month at a time — never present
+    // the year's total as one amount available after a single hold.
+    // A single month's $3 keeps the plain sentence.
+    return Number(payload.amount_cents ?? 0) > 300
+      ? `You earned a ${amount} affiliate commission. It becomes available $3 at a time, one month at a time, after each month's 30-day hold.`
+      : `You earned a ${amount} affiliate commission. It becomes available to withdraw after the 30-day hold.`
+  }
+  if (type === 'payment_failed' && payload.source === 'apple') {
+    // p453 (audit 246): Apple members can only fix a card in Apple
+    // settings — Billing cannot help them.
+    return 'Your WorkinPros subscription payment failed in Apple. Update your payment method in your Apple subscriptions to keep your plan active.'
+  }
+  if (type === 'payment_refunded' && payload.subscription_refund) {
+    const amount = fmtMoney(payload.amount_cents)
     return amount
-      ? `You earned a ${amount} affiliate commission. It becomes available to withdraw after the 30-day hold.`
-      : SUMMARY.affiliate_commission_earned
+      ? `Your WorkinPros subscription payment of ${amount} was refunded. Your membership for that payment has ended.`
+      : 'Your WorkinPros subscription payment was refunded. Your membership for that payment has ended.'
   }
   if (type === 'affiliate_commission_available') {
     const amount = fmtMoney(payload.amount_cents)
@@ -421,6 +452,11 @@ const TYPE_TOGGLES: Partial<Record<string, string[]>> = {
   lead_response_reminder: ['t_new_lead_alerts', 't_new_lead', 't_new_project_near_you'],
   quick_job_awarded: ['t_job_booked_confirmation'],
   booking_confirmed: ['t_job_booked_confirmation'],
+  job_reminder: ['t_job_scheduled_reminder'],
+  booking_auto_close_warning: ['t_job_scheduled_reminder'],
+  quote_withdrawn: ['t_new_quote_received', 't_new_quote_on_your_project'],
+  project_cancelled: ['t_new_lead_alerts', 't_new_lead'],
+  project_reopened: ['t_new_lead_alerts', 't_new_lead'],
   booking_rescheduled: ['t_job_scheduled_reminder'],
   booking_cancelled: ['t_job_scheduled_reminder'],
   review_request: ['t_review_notifications', 't_review_reminder'],
@@ -431,7 +467,9 @@ const TYPE_TOGGLES: Partial<Record<string, string[]>> = {
   deadline_reminder: ['t_deadline_reminder', 't_closing_reminders'],
   payout_captured: ['t_payout_notifications'],
   payout_needs_onboarding: ['t_payout_notifications'],
-  payment_failed: ['t_payout_notifications'],
+  // p453 (audit 168): payment_failed is deliberately NOT mapped to the
+  // payout toggle — turning off "Payments/payout" alerts must never
+  // silence the warning that your subscription payment failed.
   affiliate_commission_earned: ['t_payout_notifications'],
   affiliate_commission_available: ['t_payout_notifications'],
 }
@@ -452,12 +490,17 @@ const PREF_GROUP_FOR_TYPE: Record<string, string> = {
   appointment_accepted: 'message_received',
   appointment_countered: 'message_received',
   booking_confirmed: 'booking_confirmed',
+  job_reminder: 'booking_confirmed',
+  booking_auto_close_warning: 'booking_confirmed',
+  quote_withdrawn: 'quote_received',
+  project_cancelled: 'preferred_project',
+  project_reopened: 'preferred_project',
   booking_rescheduled: 'booking_confirmed',
   booking_cancelled: 'booking_confirmed',
   quick_job_awarded: 'booking_confirmed',
   payout_captured: 'payout_captured',
   payout_needs_onboarding: 'payout_captured',
-  payment_failed: 'payout_captured',
+  // payment_failed: no pref group (p453, audit 168) — always delivered.
   affiliate_commission_earned: 'payout_captured',
   affiliate_commission_available: 'payout_captured',
   chat_payment_received: 'payout_captured',
@@ -713,8 +756,10 @@ async function buildEmailContent(
       }
       return {
         subject: `Cancelled — "${title}"`, heading: 'Booking cancelled',
-        body: `The booking for "${title}" was cancelled${p.reason ? `: “${firstLine(p.reason)}”` : '.'}` +
-          (role !== 'pro' ? ' Any payment held through WorkinPros is refunded automatically.' : ''),
+        // p455 (audit 171): no refund sentence. WorkinPros never holds
+        // job money (homeowner–pro payment is off-platform by design),
+        // so the old copy promised a refund that does not exist.
+        body: `The booking for "${title}" was cancelled${p.reason ? `: “${firstLine(p.reason)}”` : '.'}`,
         ctaLabel: 'Open WorkinPros', ctaUrl: url,
       }
     }
@@ -1077,6 +1122,27 @@ export async function createNotification(
   // read as spam). Push below still fires per message; read rows are
   // history and are never grouped into.
   const notifId = uuid()
+  // p455 (audit 167, decision-free part): burst throttle for chat
+  // messages. If this conversation already has an unread message
+  // notification from the last 15 minutes, the in-app row still bumps
+  // below, but the repeat PUSH and EMAIL are suppressed — one burst,
+  // one alert per channel. Read the previous bump time BEFORE the
+  // grouping update overwrites it.
+  let messageBurstThrottled = false
+  if (type === 'message_received' && typeof enrichedPayload.conversation_id === 'string') {
+    try {
+      const prev = await env.DB.prepare(
+        `SELECT created_at FROM notifications
+         WHERE user_id = ? AND type = 'message_received' AND read_at IS NULL
+           AND json_extract(payload, '$.conversation_id') = ?
+         ORDER BY created_at DESC LIMIT 1`,
+      ).bind(userId, enrichedPayload.conversation_id).first<{ created_at: string }>()
+      if (prev?.created_at) {
+        const ageMs = Date.now() - Date.parse(prev.created_at)
+        if (Number.isFinite(ageMs) && ageMs >= 0 && ageMs < 15 * 60_000) messageBurstThrottled = true
+      }
+    } catch { /* throttle is best-effort; a lookup failure never blocks the alert */ }
+  }
   if (channels.in_app) {
     let grouped = false
     if (type === 'message_received' && typeof enrichedPayload.conversation_id === 'string') {
@@ -1103,7 +1169,7 @@ export async function createNotification(
   // waitUntil keeps the worker alive until Expo accepts the send
   // (CC-03). A push failure is logged and contained — it must never
   // fail whatever action caused the notification.
-  if (channels.browser) {
+  if (channels.browser && !messageBurstThrottled) {
     const deep = pushDeepLinkData(type, enrichedPayload)
     try {
       // CC-15: the push carries the live unread-notification count as
@@ -1123,7 +1189,11 @@ export async function createNotification(
   if (type === 'junk_it_new_job') return
 
   // 3) Email channel. price_change is a billing notice — it always emails.
-  if (type !== 'price_change' && type !== 'junk_it_expired' && !channels.email) return
+  // p455 (audit 169): junk_it_expired used to be excepted here too, so
+  // expired-Junk-It emails sent even with email alerts off. It now
+  // follows the person's email choice like every other notice kind.
+  if (type !== 'price_change' && !channels.email) return
+  if (messageBurstThrottled) return
 
   const user = await getUserById(env.DB, userId)
   if (!user || !user.email) return

@@ -14,12 +14,13 @@ import { createNotification, notifyInBackground } from '../services/notify'
 import { sendEmailBestEffort, brandShell, escapeHtml } from '../services/email'
 import { uuid } from '../db/queries'
 import {
-  computeTotals, displayStatus, docLabel, getDocumentRow, getDocumentItems,
+  computeTotals, displayStatus, docLabel, getDocumentRow, getDocumentItems, todayCivil,
   getProPaymentLinks, shapeDocument,
   assignNumber, sha256Hex, newPublicToken, generateDocumentPdf, money, fmtDate,
   todayUtc, addDays, type DocItemInput,
 } from '../services/documents'
 import { readDocumentPdfLink, signDocumentPdfLink } from '../services/documentPdfLink'
+import { isBlockedEitherDirection } from '../services/blocks'
 
 export const documentsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 
@@ -29,14 +30,23 @@ documentsRouter.use('/conversations/:id/documents', sessionGuard)
 
 // ---------- helpers ----------
 
+export const DOC_MAX_ITEMS = 100
+export const DOC_MAX_QUANTITY = 10_000
+export const DOC_MAX_UNIT_PRICE_CENTS = 100_000_000 // $1,000,000 per line
+
 function cleanItems(raw: any): DocItemInput[] | null {
   if (!Array.isArray(raw)) return null
+  // p449 (audit C34/146): count, quantity, and price are bounded, and
+  // non-finite numbers (Infinity used to sail through) are rejected.
+  if (raw.length > DOC_MAX_ITEMS) return null
   const items: DocItemInput[] = []
   for (const it of raw) {
     const description = String(it?.description ?? '').trim()
     const quantity = Number(it?.quantity)
     const unit = Number(it?.unit_price_cents)
-    if (!description || !(quantity > 0) || !(unit >= 0)) return null
+    if (!description) return null
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > DOC_MAX_QUANTITY) return null
+    if (!Number.isFinite(unit) || unit < 0 || unit > DOC_MAX_UNIT_PRICE_CENTS) return null
     items.push({ description: description.slice(0, 200), quantity, unit_price_cents: Math.round(unit) })
   }
   return items
@@ -50,6 +60,29 @@ async function replaceItems(db: D1Database, documentId: string, items: DocItemIn
       .bind(uuid(), documentId, items[i].description, items[i].quantity, items[i].unit_price_cents, i)
       .run()
   }
+}
+
+/** p449 (audit C14/123): item replacement for the PATCH path, as ONE
+ *  batch, every statement guarded on the document still being a draft.
+ *  A send landing mid-edit can no longer have its items swapped out
+ *  from under the customer, and a mid-way failure cannot leave a
+ *  document with partial items but old totals. Returns false when the
+ *  document stopped being a draft before the batch ran. */
+async function replaceItemsIfDraft(db: D1Database, documentId: string, items: DocItemInput[]): Promise<boolean> {
+  const guard = `EXISTS (SELECT 1 FROM documents WHERE id = ? AND status = 'draft')`
+  const stmts: D1PreparedStatement[] = [
+    db.prepare(`DELETE FROM document_items WHERE document_id = ? AND ${guard}`).bind(documentId, documentId),
+  ]
+  items.forEach((it, i) => {
+    stmts.push(
+      db.prepare(
+        `INSERT INTO document_items (id, document_id, description, quantity, unit_price_cents, position)
+         SELECT ?, ?, ?, ?, ?, ? WHERE ${guard}`,
+      ).bind(uuid(), documentId, it.description, it.quantity, it.unit_price_cents, i, documentId),
+    )
+  })
+  const res = await db.batch(stmts)
+  return Number(res[0]?.meta?.changes ?? 0) >= 0 && items.every((_, i) => Number(res[i + 1]?.meta?.changes ?? 0) === 1 || items.length === 0)
 }
 
 async function loadOwned(c: any, id: string): Promise<any | null> {
@@ -216,6 +249,11 @@ documentsRouter.post('/documents', requireRole('pro'), requireActiveSubscription
   })
   if ('error' in links) return c.json({ error: links.error }, 404)
   customerUserId = links.customerUserId
+  // p454 (audit 154): a brand-new invoice/estimate aimed at an in-app
+  // customer is new contact -- a block either way closes the door.
+  if (customerUserId && await isBlockedEitherDirection(c.env.DB, proId, customerUserId)) {
+    return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+  }
 
   let taxRateBp = Math.min(10000, Math.max(0, Math.round(Number(b.tax_rate_bp) || 0)))
   if (b.tax_rate_bp === undefined) {
@@ -325,7 +363,10 @@ documentsRouter.patch('/documents/:id', requireRole('pro'), async (c) => {
     )
     .run()
   if ((edited.meta?.changes ?? 0) !== 1) return c.json({ error: 'Only drafts can be edited.' }, 409)
-  if (items) await replaceItems(c.env.DB, doc.id, items)
+  if (items) {
+    const replaced = await replaceItemsIfDraft(c.env.DB, doc.id, items)
+    if (!replaced) return c.json({ error: 'Only drafts can be edited.' }, 409)
+  }
   const fresh = await getDocumentRow(c.env.DB, doc.id)
   return c.json({ document: await shapeDocument(c.env.DB, fresh) })
 })
@@ -335,14 +376,21 @@ documentsRouter.delete('/documents/:id', requireRole('pro'), async (c) => {
   if (!doc) return c.json({ error: 'Document not found' }, 404)
   if (doc.pro_id !== c.get('userId')) return c.json({ error: 'Forbidden' }, 403)
   if (doc.status !== 'draft') return c.json({ error: 'Only drafts can be deleted. Cancel a sent document instead.' }, 409)
-  await c.env.DB.prepare('DELETE FROM document_items WHERE document_id = ?').bind(doc.id).run()
-  // Conversion links are self-FKs (migration 0079): a converted estimate
-  // points at this draft (converted_to_id) and this draft may point back
-  // (converted_from_id). Clear both directions first, or the DELETE
-  // violates the FK and 500s (found in website invoice testing, Nov 18).
-  await c.env.DB.prepare('UPDATE documents SET converted_to_id = NULL WHERE converted_to_id = ?').bind(doc.id).run()
-  await c.env.DB.prepare('UPDATE documents SET converted_from_id = NULL WHERE converted_from_id = ?').bind(doc.id).run()
-  await c.env.DB.prepare('DELETE FROM documents WHERE id = ?').bind(doc.id).run()
+  // p449 (audit C14/123): ONE batch, every statement guarded on the row
+  // still being THIS draft -- a send landing between the read and the
+  // delete can no longer be destroyed.
+  // Conversion links are self-FKs (migration 0079): clear both
+  // directions first or the DELETE violates the FK and 500s.
+  const guard = `EXISTS (SELECT 1 FROM documents WHERE id = ? AND status = 'draft' AND pro_id = ?)`
+  const del = await c.env.DB.batch([
+    c.env.DB.prepare(`DELETE FROM document_items WHERE document_id = ? AND ${guard}`).bind(doc.id, doc.id, doc.pro_id),
+    c.env.DB.prepare(`UPDATE documents SET converted_to_id = NULL WHERE converted_to_id = ? AND ${guard}`).bind(doc.id, doc.id, doc.pro_id),
+    c.env.DB.prepare(`UPDATE documents SET converted_from_id = NULL WHERE converted_from_id = ? AND ${guard}`).bind(doc.id, doc.id, doc.pro_id),
+    c.env.DB.prepare(`DELETE FROM documents WHERE id = ? AND status = 'draft' AND pro_id = ?`).bind(doc.id, doc.pro_id),
+  ])
+  if (Number(del[3]?.meta?.changes ?? 0) !== 1) {
+    return c.json({ error: 'Only drafts can be deleted. Cancel a sent document instead.' }, 409)
+  }
   return c.json({ ok: true })
 })
 
@@ -354,24 +402,41 @@ documentsRouter.get('/documents', async (c) => {
   const kind = c.req.query('kind')
   const status = c.req.query('status')
   const q = (c.req.query('q') || '').trim().toLowerCase()
+  // p449 (audit C34/145 + list item 16): kind, status, and search run
+  // in SQL, the page is bounded by limit/offset, and `total` is a real
+  // COUNT over the same filters -- the old shape cut to the newest 200
+  // first, so older unpaid invoices vanished from search and overdue.
   let sql = 'SELECT * FROM documents WHERE '
+  let countSql = 'SELECT COUNT(*) AS n FROM documents WHERE '
   const binds: any[] = []
-  if (role === 'pro') { sql += 'pro_id = ?'; binds.push(me) }
-  else { sql += 'customer_user_id = ? AND status != ?'; binds.push(me, 'draft') }
-  if (kind === 'invoice' || kind === 'estimate') { sql += ' AND kind = ?'; binds.push(kind) }
-  sql += ' ORDER BY updated_at DESC LIMIT 200'
-  const res = await c.env.DB.prepare(sql).bind(...binds).all<any>()
-  let docs = res.results ?? []
-  if (status) docs = docs.filter((d: any) => displayStatus(d) === status || d.status === status)
-  if (q) {
-    docs = docs.filter((d: any) =>
-      (d.customer_name || '').toLowerCase().includes(q) ||
-      (d.title || '').toLowerCase().includes(q) ||
-      docLabel(d).toLowerCase().includes(q))
+  if (role === 'pro') { sql += 'pro_id = ?'; countSql += 'pro_id = ?'; binds.push(me) }
+  else { sql += 'customer_user_id = ? AND status != ?'; countSql += 'customer_user_id = ? AND status != ?'; binds.push(me, 'draft') }
+  if (kind === 'invoice' || kind === 'estimate') { sql += ' AND kind = ?'; countSql += ' AND kind = ?'; binds.push(kind) }
+  if (status === 'overdue') {
+    const clause = " AND kind = 'invoice' AND status = 'sent' AND due_date IS NOT NULL AND due_date < ?"
+    sql += clause; countSql += clause; binds.push(todayCivil())
+  } else if (status) {
+    sql += ' AND status = ?'; countSql += ' AND status = ?'; binds.push(status)
   }
+  if (q) {
+    const clause = " AND (LOWER(COALESCE(customer_name, '')) LIKE ? OR LOWER(COALESCE(title, '')) LIKE ? OR CAST(number AS TEXT) LIKE ?)"
+    sql += clause; countSql += clause
+    const like = '%' + q + '%'
+    binds.push(like, like, like)
+  }
+  const limitRaw = parseInt(c.req.query('limit') || '', 10)
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(200, limitRaw) : 100
+  const offsetRaw = parseInt(c.req.query('offset') || '', 10)
+  const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? offsetRaw : 0
+  sql += ' ORDER BY updated_at DESC LIMIT ? OFFSET ?'
+  const [res, countRow] = await Promise.all([
+    c.env.DB.prepare(sql).bind(...binds, limit, offset).all<any>(),
+    c.env.DB.prepare(countSql).bind(...binds).first<{ n: number }>(),
+  ])
+  const docs = res.results ?? []
   const shaped = []
-  for (const d of docs.slice(0, 100)) shaped.push(await shapeDocument(c.env.DB, d, { withItems: false }))
-  return c.json({ documents: shaped })
+  for (const d of docs) shaped.push(await shapeDocument(c.env.DB, d, { withItems: false }))
+  return c.json({ documents: shaped, total: Number(countRow?.n ?? docs.length), limit, offset })
 })
 
 documentsRouter.get('/documents/customers', requireRole('pro'), async (c) => {
@@ -450,11 +515,15 @@ documentsRouter.get('/conversations/:id/documents', async (c) => {
 
 // ---------- status transitions ----------
 
-documentsRouter.post('/documents/:id/send', requireRole('pro'), requireActiveSubscription, async (c) => {
+documentsRouter.post('/documents/:id/send', requireRole('pro'), requireActiveSubscription, rateLimit({ max: 20, windowMs: 60_000, key: 'doc-send' }), async (c) => {
   const doc = await loadOwned(c, c.req.param('id'))
   if (!doc) return c.json({ error: 'Document not found' }, 404)
   if (doc.pro_id !== c.get('userId')) return c.json({ error: 'Forbidden' }, 403)
   if (doc.status !== 'draft') return c.json({ error: 'This document was already sent.' }, 409)
+  // p454 (audit 154): sending to an in-app customer is new contact.
+  if (doc.customer_user_id && await isBlockedEitherDirection(c.env.DB, doc.pro_id, doc.customer_user_id)) {
+    return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+  }
 
   const items = await getDocumentItems(c.env.DB, doc.id)
   if (!items.length) return c.json({ error: 'Add at least one charge before sending.' }, 400)
@@ -478,10 +547,10 @@ documentsRouter.post('/documents/:id/send', requireRole('pro'), requireActiveSub
   const sentClaim = await c.env.DB
     .prepare(
       `UPDATE documents SET number = ?, status = 'sent', due_date = ?, sent_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
-         public_token_hash = ?, public_token_expires_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+         public_token_hash = ?, public_token_expires_at = ?, public_token_plain = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
        WHERE id = ? AND status = 'draft'`,
     )
-    .bind(number, dueDate, tokenHash, tokenHash ? publicTokenExpiry() : null, doc.id)
+    .bind(number, dueDate, tokenHash, tokenHash ? publicTokenExpiry() : null, token, doc.id)
     .run()
   if ((sentClaim.meta?.changes ?? 0) !== 1) return c.json({ error: 'This document was already sent.' }, 409)
 
@@ -501,7 +570,16 @@ documentsRouter.post('/documents/:id/send', requireRole('pro'), requireActiveSub
     notifyInBackground(c, emailOutsideCustomer(c, fresh, token))
   }
   const shaped = await shapeDocument(c.env.DB, fresh)
-  return c.json({ document: shaped, share_url: token ? publicUrl(c, token) : null })
+  // p449 (audit C15/124): phone-only outside customers get NO delivery
+  // from us -- say so on the response instead of implying it sent.
+  const delivery = doc.customer_user_id
+    ? 'in_app'
+    : doc.customer_email
+      ? 'email'
+      : token
+        ? 'link_only_copy_it_yourself'
+        : null
+  return c.json({ document: shaped, share_url: token ? publicUrl(c, token) : null, delivery })
 })
 
 documentsRouter.post('/documents/:id/share-link', async (c) => {
@@ -511,12 +589,22 @@ documentsRouter.post('/documents/:id/share-link', async (c) => {
   if (doc.status === 'draft' || doc.status === 'cancelled') {
     return c.json({ error: 'Send the document before sharing a link.' }, 409)
   }
+  // p449 (audit C15/124): Share returns the EXISTING live link -- the
+  // stable-link rule. Rotation happens only when there is no live link
+  // to return (never issued, expired, or a pre-p449 row whose raw token
+  // was never stored); the response says when that one-time rotation
+  // happened so the client can warn.
+  const livePlain = (doc as any).public_token_plain as string | null
+  const liveUntil = (doc as any).public_token_expires_at as string | null
+  if (livePlain && liveUntil && liveUntil > new Date().toISOString()) {
+    return c.json({ share_url: publicUrl(c, livePlain), rotated: false })
+  }
   const token = newPublicToken()
   await c.env.DB
-    .prepare("UPDATE documents SET public_token_hash = ?, public_token_expires_at = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND status NOT IN ('draft','cancelled')")
-    .bind(await sha256Hex(token), publicTokenExpiry(), doc.id)
+    .prepare("UPDATE documents SET public_token_hash = ?, public_token_expires_at = ?, public_token_plain = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ? AND status NOT IN ('draft','cancelled')")
+    .bind(await sha256Hex(token), publicTokenExpiry(), token, doc.id)
     .run()
-  return c.json({ share_url: publicUrl(c, token) })
+  return c.json({ share_url: publicUrl(c, token), rotated: true })
 })
 
 documentsRouter.post('/documents/:id/report-paid', async (c) => {
@@ -605,6 +693,19 @@ documentsRouter.post('/documents/:id/cancel', requireRole('pro'), async (c) => {
   if (wasSent && doc.customer_user_id) {
     notifyInBackground(c, createNotification(c.env, doc.customer_user_id, 'invoice_cancelled',
       { document_id: doc.id, conversation_id: doc.conversation_id || undefined, label: docLabel(doc) }))
+  } else if (wasSent && doc.customer_email) {
+    // p449 (audit C34/147): an outside customer whose document is
+    // cancelled -- including one they already reported paying -- is
+    // told by email; before, only in-app customers ever heard.
+    notifyInBackground(c, (async () => {
+      const heading = `${docLabel(doc)} was cancelled`
+      await sendEmailBestEffort(c.env, {
+        to: doc.customer_email,
+        subject: heading,
+        text: `${heading}\n\nThe ${doc.kind} ${docLabel(doc)} was cancelled by the pro. If you already paid it, contact the pro directly -- WorkinPros does not process or verify payments.`,
+        html: brandShell(`<h2 style="margin:0 0 8px">${escapeHtml(heading)}</h2><p style="margin:0">The ${escapeHtml(doc.kind)} ${escapeHtml(docLabel(doc))} was cancelled by the pro. If you already paid it, contact the pro directly -- WorkinPros does not process or verify payments.</p>`),
+      })
+    })())
   }
   return touchAndRefetch(c, doc.id)
 })
@@ -615,6 +716,10 @@ documentsRouter.post('/documents/:id/remind', requireRole('pro'), rateLimit({ ma
   if (doc.pro_id !== c.get('userId')) return c.json({ error: 'Forbidden' }, 403)
   if (doc.kind !== 'invoice' || doc.status !== 'sent') {
     return c.json({ error: 'Reminders can only be sent on an unpaid invoice.' }, 409)
+  }
+  // p454 (audit 154): a reminder is new contact too.
+  if (doc.customer_user_id && await isBlockedEitherDirection(c.env.DB, doc.pro_id, doc.customer_user_id)) {
+    return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
   }
   const last = doc.last_reminded_at
   if (last && Date.now() - Date.parse(last) < 20 * 60 * 60 * 1000) {
@@ -630,15 +735,22 @@ documentsRouter.post('/documents/:id/remind', requireRole('pro'), rateLimit({ ma
   if (doc.customer_user_id) {
     notifyInBackground(c, createNotification(c.env, doc.customer_user_id, 'invoice_reminder',
       { document_id: doc.id, conversation_id: doc.conversation_id || undefined, amount_cents: doc.total_cents, label: docLabel(doc) }))
-  } else if (doc.public_token_hash) {
-    // Outside customer: re-email the link as the reminder (token stays the same;
-    // we cannot recover the raw token, so only nudge when we can rebuild one).
-    // Simplest correct behavior: rotate the token and email the fresh link.
-    const token = newPublicToken()
-    await c.env.DB.prepare("UPDATE documents SET public_token_hash = ?, public_token_expires_at = ? WHERE id = ? AND status = 'sent'")
-      .bind(await sha256Hex(token), publicTokenExpiry(), doc.id).run()
+  } else if (doc.customer_email && (doc as any).public_token_plain) {
+    // p449 (audit C15/124): re-email the EXISTING link. The old code
+    // rotated the token first -- for a phone-only customer (no email)
+    // that killed their only link while telling the pro it worked.
+    // No email on file: nothing is rotated and nothing is sent; the
+    // response below says the reminder did not go out.
     const fresh = await getDocumentRow(c.env.DB, doc.id)
-    notifyInBackground(c, emailOutsideCustomer(c, fresh, token))
+    notifyInBackground(c, emailOutsideCustomer(c, fresh, (doc as any).public_token_plain))
+    return touchAndRefetch(c, doc.id)
+  } else if (!doc.customer_user_id) {
+    const fresh = await getDocumentRow(c.env.DB, doc.id)
+    return c.json({
+      document: await shapeDocument(c.env.DB, fresh),
+      reminder_sent: false,
+      message: 'No email on file for this customer, so no reminder was sent. Share the invoice link with them yourself.',
+    })
   }
   return touchAndRefetch(c, doc.id)
 })

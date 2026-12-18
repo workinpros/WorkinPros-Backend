@@ -296,10 +296,38 @@ export async function syncAffiliatePayoutFromTransfer(
   const payout = await getRepresentativePayout(env.DB, payoutId, representativeId)
     || await getRepresentativePayoutByTransferId(env.DB, transferId)
   if (!payout || payout.representative_id !== representativeId) return { handled: false }
-  if (payout.status === 'paid') return { handled: true }
 
   const status = String(transferObj?.status || '').toLowerCase()
   const reversed = transferObj?.reversed === true || status === 'failed' || status === 'canceled' || status === 'cancelled'
+  // p453 (audit 243): the reversal check must run BEFORE the paid
+  // early-return — a transfer reversed after it was marked paid used
+  // to be ignored, leaving the books saying "paid" for money that came
+  // back. Record the reversal: payout failed with the reason, its
+  // commissions reversed, and a ledger event for the audit trail.
+  if (reversed && payout.status === 'paid') {
+    const rows = await listCommissionsForPayout(env.DB, payout.representative_id, payout.id)
+    for (const row of rows) {
+      if (row.status === 'paid') {
+        await env.DB.prepare("UPDATE representative_commissions SET status = 'reversed' WHERE id = ?")
+          .bind(row.id).run().catch(() => {})
+      }
+    }
+    await updateRepresentativePayout(env.DB, payout.id, payout.representative_id, {
+      status: 'failed',
+      failure_reason: 'stripe_transfer_reversed_after_paid',
+    }, 'paid')
+    await insertLedgerEvent(env.DB, {
+      action: 'payout_reversed_after_paid',
+      representativeId: payout.representative_id,
+      payoutId: payout.id,
+      amountCents: cents(payout.amount_cents),
+      idempotencyKey: `payout-reversed:${transferId}:${payout.id}`,
+      detail: `transfer=${transferId} reversed after paid`,
+    }).catch(() => false)
+    return { handled: true }
+  }
+  if (payout.status === 'paid') return { handled: true }
+
   if (reversed) {
     if (payout.status === 'processing') {
       await failPayoutAndRestore(env, {

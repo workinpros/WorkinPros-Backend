@@ -9,13 +9,15 @@ import { rateLimit } from '../middleware/rateLimit'
 import { geocode, boundingBox, distanceMiles } from '../services/geocode'
 import { createNotification, notifyInBackground } from '../services/notify'
 import { fanoutJunkItToPros } from '../services/junkItFanout'
-import { isBlockedEitherDirection } from '../services/blocks'
+import { isBlockedEitherDirection, listBlockedCounterpartIds } from '../services/blocks'
 import { detectJunkItems } from '../services/junkDetect'
 import {
   canAcceptJunkIt,
+  isPastExpiry,
   canCancelJunkIt,
   canCompleteJunkIt,
   canRepostJunkIt,
+  freshBidAvailability,
   flag01,
   normalizeBidAmountCents,
   normalizeBidNote,
@@ -60,6 +62,9 @@ import {
   getJunkItInterest,
   listJunkItInterests,
   cancelJunkItTx,
+  listJunkItStakeholderProIds,
+  getJunkItBooking,
+  getBookingById,
   completeJunkItTx,
   createJunkItRequest,
   findOrCreateConversation,
@@ -145,6 +150,8 @@ async function extrasFor(
 }
 
 function bidShape(bid: Awaited<ReturnType<typeof getJunkItBid>> & object) {
+  // p449 (audit C31/142): 'today' ages out at midnight (see freshBidAvailability).
+  ;(bid as any).availability = freshBidAvailability((bid as any).availability ?? null, String((bid as any).created_at ?? ''))
   return {
     amount_cents: bid.amount_cents,
     availability: bid.availability,
@@ -278,7 +285,7 @@ junkItRouter.post(
 )
 
 // GET /api/junk-it — owner: own list. Pro: available ACTIVE requests in service radius.
-junkItRouter.post('/junk-it/detect', async (c) => {
+junkItRouter.post('/junk-it/detect', rateLimit({ max: 20, windowMs: 60_000, key: 'junk-it-detect' }), async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { photo_key?: unknown }
   const photoKey = String(b?.photo_key || '').trim()
   if (!photoKey) return c.json({ error: 'photo_key is required' }, 400)
@@ -325,8 +332,15 @@ junkItRouter.get('/junk-it', async (c) => {
   }
   if (radiusActive && center) {
     const bidSet = new Set(myBidIds)
-    rows = rows.filter((j) => j.lat == null || j.lng == null || bidSet.has(j.id)
-      || distanceMiles(center!, { lat: j.lat, lng: j.lng }) <= distance!)
+    // p449 (audit C31/142): no coordinates = distance unprovable = the
+    // row fails the radius filter (it used to sail through).
+    rows = rows.filter((j) => (j.lat != null && j.lng != null
+      && distanceMiles(center!, { lat: j.lat, lng: j.lng }) <= distance!) || bidSet.has(j.id))
+  }
+  // p449 (audit C24/132): blocked owners never reach the Junk It board.
+  {
+    const blocked = await listBlockedCounterpartIds(c.env.DB, userId)
+    if (blocked.size) rows = rows.filter((j) => !blocked.has(j.owner_id))
   }
   const myBids = await listJunkItBidsByProForRequests(c.env.DB, userId, rows.map((r) => r.id))
   const bidByRequest = new Map(myBids.map((b) => [b.junk_it_id, b]))
@@ -425,6 +439,16 @@ junkItRouter.get('/junk-it/:id', async (c) => {
   const role = c.get('role')
   const isOwner = row.owner_id === userId
   const isAssigned = row.pro_id === userId
+  // p449 (audit C31/139): an expired request is closed in detail too --
+  // the feed already hides it; a stale link must not reopen it.
+  if (!isOwner && !isAssigned && row.status === 'active' && isPastExpiry(row.expires_at)) {
+    return c.json({ error: 'Not found' }, 404)
+  }
+  // p449 (audit C24/132): a blocked pair sees nothing of each other here.
+  if (!isOwner && !isAssigned
+    && await isBlockedEitherDirection(c.env.DB, userId, row.owner_id)) {
+    return c.json({ error: 'Not found' }, 404)
+  }
   const available = row.status === 'active' && role === 'pro'
   if (!isOwner && !isAssigned && !available) return c.json({ error: 'Not found' }, 404)
   if (available && !isOwner && !isAssigned && !(await proOffersJunkRemoval(c.env.DB, userId))) {
@@ -658,6 +682,11 @@ junkItRouter.post(
     if (!existing || existing.owner_id !== ownerId) return c.json({ error: 'Not found' }, 404)
     const gate = canAcceptJunkIt(existing.status, existing.expires_at)
     if (!gate.ok) return c.json({ error: gate.error, code: gate.code }, acceptErrorStatus(gate.code))
+    // p449 (audit C24/132): choosing a blocked pro reopens contact the
+    // block was meant to close.
+    if (await isBlockedEitherDirection(c.env.DB, ownerId, proId)) {
+      return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+    }
     const interest = await getJunkItInterest(c.env.DB, id, proId)
     if (!interest) return c.json({ error: 'That pro has not asked for this job.' }, 409)
 
@@ -792,7 +821,10 @@ junkItRouter.post(
   },
 )
 
-// POST /api/junk-it/:id/cancel — owner cancels an ACTIVE request.
+// POST /api/junk-it/:id/cancel — owner cancels an active OR accepted
+// request. p449 (audit C5/115): cancelJunkItTx cancels the booking in
+// the same batch, and bidders / interested pros / the assigned pro are
+// told (audit C36/149).
 junkItRouter.post('/junk-it/:id/cancel', requireRole('homeowner'), async (c) => {
   const id = c.req.param('id')
   const existing = await getJunkItById(c.env.DB, id)
@@ -800,18 +832,27 @@ junkItRouter.post('/junk-it/:id/cancel', requireRole('homeowner'), async (c) => 
   if (existing.owner_id !== c.get('userId')) return c.json({ error: 'Forbidden' }, 403)
   const gate = canCancelJunkIt(existing.status)
   if (!gate.ok) return c.json({ error: gate.error }, 409)
+  const stakeholders = await listJunkItStakeholderProIds(c.env.DB, id)
+  if (existing.pro_id) stakeholders.push(existing.pro_id)
   const cancelled = await cancelJunkItTx(c.env.DB, id, c.get('userId'))
-  if (!cancelled) return c.json({ error: 'This Junk It request is no longer active.' }, 409)
+  if (!cancelled) return c.json({ error: 'This Junk It request can no longer be cancelled.' }, 409)
   void recordAnalyticsEvent(c.env.DB, {
     event: 'junk_it_request_cancelled',
     path: 'app',
     role: 'homeowner',
     props: { junk_it_id: cancelled.id },
   })
+  for (const proId of [...new Set(stakeholders)]) {
+    await createNotification(c.env, proId, 'junk_it_cancelled', { junk_it_id: id })
+  }
   return c.json({ ok: true, junk_it: await shaped(c.env, cancelled, { id: c.get('userId'), role: 'homeowner' }) })
 })
 
-// POST /api/junk-it/:id/complete — owner or assigned pro marks the job done.
+// POST /api/junk-it/:id/complete — p449 (audit C6/116): the SAME two
+// steps as a normal job. The pro marks the work done (booking gets its
+// pro_marked_done_at, homeowner is told); only then can the homeowner
+// confirm, which is what actually completes the request + booking.
+// Either side finishing alone is no longer possible.
 junkItRouter.post('/junk-it/:id/complete', async (c) => {
   const id = c.req.param('id')
   const existing = await getJunkItById(c.env.DB, id)
@@ -820,6 +861,27 @@ junkItRouter.post('/junk-it/:id/complete', async (c) => {
   if (existing.owner_id !== userId && existing.pro_id !== userId) return c.json({ error: 'Forbidden' }, 403)
   const gate = canCompleteJunkIt(existing.status)
   if (!gate.ok) return c.json({ error: gate.error }, 409)
+  const linkedBooking = await getJunkItBooking(c.env.DB, id)
+  if (linkedBooking && existing.pro_id === userId) {
+    // Pro step: mark done only. Idempotent like /bookings/:id/finish.
+    if (!linkedBooking.pro_marked_done_at) {
+      const marked = await c.env.DB.prepare(
+        `UPDATE bookings SET status = 'in_progress', pro_marked_done_at = ?, updated_at = ?
+         WHERE id = ? AND pro_id = ? AND pro_marked_done_at IS NULL
+           AND status IN ('confirmed', 'in_progress')`,
+      ).bind(new Date().toISOString(), linkedBooking.id, userId).run()
+      if (Number(marked.meta?.changes ?? 0) !== 1) {
+        return c.json({ error: 'This Junk It request could not be completed.' }, 409)
+      }
+      await createNotification(c.env, existing.owner_id, 'job_marked_finished', {
+        booking_id: linkedBooking.id, junk_it_id: id,
+      })
+    }
+    return c.json({ ok: true, pending_confirmation: true, junk_it: await shaped(c.env, existing, { id: userId, role: c.get('role') }) })
+  }
+  if (linkedBooking && existing.owner_id === userId && !linkedBooking.pro_marked_done_at) {
+    return c.json({ error: "Your pro hasn't marked this job finished yet. You can confirm and close it once they do." }, 409)
+  }
   const done = await completeJunkItTx(c.env.DB, id, userId)
   if (!done) return c.json({ error: 'This Junk It request could not be completed.' }, 409)
   void recordAnalyticsEvent(c.env.DB, {
@@ -886,6 +948,11 @@ junkItRouter.post(
       return c.json({ error: 'This chat is not part of this Junk It request.' }, 403)
     }
 
+    // p449 (audit C24/132): no negotiating across a block.
+    if (await isBlockedEitherDirection(c.env.DB, callerId, isOwner ? proId! : row.owner_id)) {
+      return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+    }
+
     let kind: 'counter' | 'increase' = 'counter'
     if (row.status === 'accepted') {
       if (isOwner || row.pro_id !== callerId) {
@@ -911,6 +978,11 @@ junkItRouter.post(
       amount_cents: amount,
       kind,
     })
+    // p449 (audit C32/143): the conditional insert refused -- the job
+    // closed (or a twin offer landed) between the read and the write.
+    if (!offer) {
+      return c.json({ error: 'This Junk It request is no longer available.' }, 409)
+    }
     const me = await getUserById(c.env.DB, callerId)
     const myProf = isOwner ? null : await getProProfile(c.env.DB, callerId)
     void recordAnalyticsEvent(c.env.DB, {
@@ -949,14 +1021,23 @@ junkItRouter.post(
     const isParty = callerId === row.owner_id || callerId === proId
     if (!isParty || callerId === offer.from_user_id) return c.json({ error: 'Forbidden' }, 403)
     if (offer.status !== 'pending') return c.json({ error: 'This offer was already answered.' }, 409)
+    // p454 (audit 153): offer create checked blocks (p449); accepting
+    // one locks the price and the job, so it checks them too.
+    if (await isBlockedEitherDirection(c.env.DB, row.owner_id, proId)) {
+      return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+    }
 
     if (offer.kind === 'increase') {
       if (callerId !== row.owner_id || row.status !== 'accepted' || row.pro_id !== proId) {
         return c.json({ error: 'This price change can no longer be approved.' }, 409)
       }
+      // p449 (audit C32/143): move the price FIRST and check it --
+      // the old order flipped the offer, then silently reported ok
+      // with the price unchanged when the job had completed meanwhile.
+      const priced = await updateJunkItAgreedPrice(c.env.DB, row.id, offer.amount_cents)
+      if (!priced) return c.json({ error: 'This price change can no longer be approved.' }, 409)
       const flipped = await setJunkItOfferStatus(c.env.DB, offer.id, 'accepted')
       if (!flipped) return c.json({ error: 'This offer was already answered.' }, 409)
-      await updateJunkItAgreedPrice(c.env.DB, row.id, offer.amount_cents)
       await updateJunkItBookingAmount(c.env.DB, row.id, offer.amount_cents)
       await supersedePendingJunkItOffersForRequest(c.env.DB, row.id, offer.id)
       void recordAnalyticsEvent(c.env.DB, {
@@ -1032,6 +1113,11 @@ junkItRouter.post(
     if (!proId) return c.json({ error: 'Not found' }, 404)
     if (callerId !== row.owner_id && callerId !== proId) return c.json({ error: 'Forbidden' }, 403)
     if (offer.status !== 'pending') return c.json({ error: 'This offer was already answered.' }, 409)
+    // p454 (audit 153): declining notifies the other side -- no new
+    // contact across a block either.
+    if (await isBlockedEitherDirection(c.env.DB, row.owner_id, proId)) {
+      return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
+    }
     const flipped = await setJunkItOfferStatus(c.env.DB, offer.id, 'declined')
     if (!flipped) return c.json({ error: 'This offer was already answered.' }, 409)
     const me = await getUserById(c.env.DB, callerId)

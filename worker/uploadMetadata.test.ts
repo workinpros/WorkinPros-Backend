@@ -210,6 +210,7 @@ test('PDF: a signed contract stays exact; password-protected and unreadable file
     const sig = context.register(context.obj({
       Type: 'Sig', ByteRange: context.obj([0, 100, 200, 100]),
       Contents: PDFString.of('signature'),
+      SubFilter: PDFName.of('adbe.pkcs7.detached'),
     }))
     doc.catalog.set(PDFName.of('WPTestSig'), sig)
   })

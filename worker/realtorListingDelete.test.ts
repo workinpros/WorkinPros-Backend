@@ -12,6 +12,7 @@ function fakeDb(owned: boolean): { db: D1Database; calls: Call[] } {
       return {
         bind(...args: unknown[]) {
           return {
+            sql, args,
             async first() {
               calls.push({ sql, args })
               return owned ? { id: args[0] } : null
@@ -24,6 +25,15 @@ function fakeDb(owned: boolean): { db: D1Database; calls: Call[] } {
           }
         },
       }
+    },
+    // p455 (audit 183): the delete is one atomic batch — record each
+    // statement in order and report the listing delete's change count.
+    async batch(stmts: any[]) {
+      return stmts.map((s: any) => {
+        calls.push({ sql: s.sql, args: s.args })
+        const changes = s.sql.includes('DELETE FROM realtor_listings') && owned ? 1 : 0
+        return { meta: { changes } }
+      })
     },
   }
   return { db: db as unknown as D1Database, calls }
@@ -43,10 +53,14 @@ test('deleteRealtorListing removes photos only after the listing is owned', asyn
   const { db, calls } = fakeDb(true)
   const ok = await deleteRealtorListing(db, 'listing-a', 'realtor-a')
   assert.equal(ok, true)
-  assert.equal(calls.length, 3)
+  // Ownership SELECT first, then ONE atomic batch: unlink the consult
+  // requests, delete the listing, and only then its photos (183).
+  assert.equal(calls.length, 4)
   assert.match(calls[0].sql, /SELECT id FROM realtor_listings/)
-  assert.match(calls[1].sql, /DELETE FROM realtor_listing_photos WHERE listing_id = \?/)
+  assert.match(calls[1].sql, /UPDATE realtor_consult_requests SET listing_id = NULL/)
   assert.deepEqual(calls[1].args, ['listing-a'])
   assert.match(calls[2].sql, /DELETE FROM realtor_listings WHERE id = \? AND realtor_id = \?/)
   assert.deepEqual(calls[2].args, ['listing-a', 'realtor-a'])
+  assert.match(calls[3].sql, /DELETE FROM realtor_listing_photos WHERE listing_id = \?/)
+  assert.deepEqual(calls[3].args, ['listing-a'])
 })

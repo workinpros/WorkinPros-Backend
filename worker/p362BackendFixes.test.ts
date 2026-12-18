@@ -55,6 +55,10 @@ function d1(sqlite: DatabaseSync) {
 }
 
 const SCHEMA = `
+CREATE TABLE blocked_users (
+  blocker_id TEXT NOT NULL, blocked_id TEXT NOT NULL, created_at TEXT NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id)
+);
 CREATE TABLE users (
   id TEXT PRIMARY KEY, role TEXT NOT NULL, email TEXT NOT NULL, full_name TEXT,
   phone TEXT, address TEXT, avatar_key TEXT, lat REAL, lng REAL,
@@ -587,8 +591,18 @@ test('p362 junk it: auto-closing a Junk It booking completes its request too', a
      VALUES ('bk-1', 'junk_it', 'j-1', 'h-1', 'pro-1', 'confirmed')`,
   ).run()
   const booking = sqlite.prepare('SELECT * FROM bookings WHERE id = ?').get('bk-1') as any
-  assert.equal(await completeBookingAutomatically(db, booking), true)
-  const row = sqlite.prepare('SELECT status, completed_at FROM junk_it_requests WHERE id = ?').get('j-1') as any
+  // p449 (audit 110/116, Gabriel's rule): a job NOBODY marked done never
+  // finishes itself -- the unmarked booking stays put and so does its
+  // Junk It request.
+  assert.equal(await completeBookingAutomatically(db, booking), false)
+  let row = sqlite.prepare('SELECT status, completed_at FROM junk_it_requests WHERE id = ?').get('j-1') as any
+  assert.equal(row.status, 'accepted')
+  // Once the pro has marked it done, the auto-close path completes the
+  // booking and its Junk It request together (the p362 agreement).
+  sqlite.prepare("UPDATE bookings SET pro_marked_done_at = '2026-12-01T00:00:00.000Z' WHERE id = 'bk-1'").run()
+  const marked = sqlite.prepare('SELECT * FROM bookings WHERE id = ?').get('bk-1') as any
+  assert.equal(await completeBookingAutomatically(db, marked), true)
+  row = sqlite.prepare('SELECT status, completed_at FROM junk_it_requests WHERE id = ?').get('j-1') as any
   assert.equal(row.status, 'completed')
   assert.ok(row.completed_at)
   sqlite.close()

@@ -285,7 +285,12 @@ export async function stripPdfMetadata(
       if (value instanceof PDFStream) { stack.push(value.dict); continue }
       if (value instanceof PDFArray) { stack.push(...value.asArray()); continue }
       if (!(value instanceof PDFDict)) continue
-      if (value.has(name('ByteRange'))) signed = true
+      // p454 (audit 76): a bare /ByteRange key used to mark the whole
+      // file 'signed' and skip cleaning -- anyone could fake the mark.
+      // A real signature dictionary also carries its /Contents bytes
+      // and a /SubFilter naming the encoding.
+      const br = value.get(name('ByteRange'))
+      if (br instanceof PDFArray && br.size() === 4 && value.has(name('Contents')) && value.has(name('SubFilter'))) signed = true
       value.delete(name('Metadata'))
       value.delete(name('PieceInfo'))
       stack.push(...value.values())

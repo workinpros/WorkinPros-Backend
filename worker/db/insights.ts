@@ -221,7 +221,10 @@ function percentStat(
  *  sent in the window — Gabriel's cohort rule. Bookings never enter this. */
 async function quoteSuccessPct(db: D1Database, proId: string, w: DayWin): Promise<number | null> {
   const { startTs, endTs } = tsBounds(w)
-  let sql = 'SELECT COUNT(*) AS sent, SUM(CASE WHEN status = \'accepted\' THEN 1 ELSE 0 END) AS accepted FROM quotes WHERE pro_id = ?'
+  // p449 (audit C18/127): withdrawn quotes (incl. corrected re-quotes,
+  // whose old row is withdrawn) leave the denominator entirely --
+  // fixing a price must not drag the success rate down.
+  let sql = 'SELECT COUNT(*) AS sent, SUM(CASE WHEN status = \'accepted\' THEN 1 ELSE 0 END) AS accepted FROM quotes WHERE pro_id = ? AND status != \'withdrawn\''
   const args: unknown[] = [proId]
   if (startTs) { sql += ' AND created_at >= ?'; args.push(startTs) }
   sql += ' AND created_at < ?'
@@ -299,7 +302,9 @@ export async function getInsights(
           AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.sender_id <> ?)
           AND (SELECT sender_id FROM messages m2 WHERE m2.conversation_id = c.id
                 ORDER BY m2.created_at ASC, m2.rowid ASC LIMIT 1) <> ?`,
-      [userId, userId, userId, userId], 'c.created_at', w)),
+      // p449 (audit C18/127): dated by the FIRST message, not by when
+      // the (possibly empty, earlier) conversation row was created.
+      [userId, userId, userId, userId], '(SELECT MIN(m3.created_at) FROM messages m3 WHERE m3.conversation_id = c.id)', w)),
     both((w) => sumDaily(db, 'phone_tap_days', 'profile_user_id', 'taps', userId, w)),
     viewsSeries(db, userId, period, cur, today),
     // When honest view counting began for this profile: the first day a view
@@ -334,7 +339,8 @@ export async function getInsights(
       }),
       both((w) => countTs(db, 'SELECT COUNT(*) AS n FROM quotes WHERE pro_id = ?', [userId], 'created_at', w)),
       both((w) => countTs(
-        db, 'SELECT COUNT(*) AS n FROM bookings WHERE pro_id = ?', [userId], 'created_at', w)),
+        // p449 (audit C18/127): cancelled bookings are not jobs won.
+        db, "SELECT COUNT(*) AS n FROM bookings WHERE pro_id = ? AND status != 'cancelled'", [userId], 'created_at', w)),
       both((w) => countTs(
         db, "SELECT COUNT(*) AS n FROM bookings WHERE pro_id = ? AND status = 'completed'", [userId],
         'COALESCE(completed_at, updated_at)', w)),

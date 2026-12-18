@@ -252,9 +252,18 @@ prosRouter.get('/directory/pros', async (c) => {
   const hasCenter = c.req.query('lat') !== undefined && c.req.query('lng') !== undefined
     && Number.isFinite(centerLat) && Number.isFinite(centerLng)
   const radiusMi = Number(c.req.query('radius_mi'))
+  // p455 (audit 86): a zip with no center (the client's ZIP-center
+  // lookup failed) still gets the wide net, filtered to that ZIP in SQL.
+  const zipParam = String(c.req.query('zip') || '').trim()
+  const zipOnly = !hasCenter && /^\d{5}$/.test(zipParam)
   let rows = await listDirectoryPros(
     c.env.DB, c.req.query('category') || undefined, c.req.query('q') || undefined,
-    { stripeLive, limit: hasCenter ? 2000 : pageLimit + 1, offset: hasCenter ? 0 : pageOffset },
+    {
+      stripeLive,
+      limit: hasCenter || zipOnly ? 2000 : pageLimit + 1,
+      offset: hasCenter || zipOnly ? 0 : pageOffset,
+      ...(zipOnly ? { zip: zipParam } : {}),
+    },
   )
   const sqlCount = rows.length
   if (!hasCenter) rows = rows.slice(0, pageLimit)

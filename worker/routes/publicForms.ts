@@ -83,6 +83,24 @@ publicFormsRouter.post('/reports', sessionGuard, rateLimit({ max: 15, windowMs: 
   if (!allowed.includes(target_type)) return c.json({ error: 'Invalid target type' }, 400)
   const target_id = String(b.target_id ?? '').trim().slice(0, 120) || (target_type === 'other' ? 'general' : '')
   if (!target_id || !reason) return c.json({ error: 'target_id and reason required' }, 400)
+  // p454 (audit 177): the target must exist, and one open report per
+  // reporter+target is enough -- repeats used to mint a row AND an
+  // admin email every time, for targets that were never real.
+  if (target_type !== 'other') {
+    const TARGET_TABLE: Record<string, string> = {
+      user: 'users', review: 'reviews', project: 'projects', message: 'messages',
+      quick_job: 'quick_jobs', booking: 'bookings', invoice: 'documents', estimate: 'documents',
+    }
+    const table = TARGET_TABLE[target_type]
+    const exists = table
+      ? await c.env.DB.prepare(`SELECT 1 AS x FROM ${table} WHERE id = ?`).bind(target_id).first()
+      : null
+    if (!exists) return c.json({ error: 'That item could not be found.' }, 404)
+    const dupe = await c.env.DB.prepare(
+      "SELECT id FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND status = 'open' LIMIT 1",
+    ).bind(c.get('userId'), target_type, target_id).first<{ id: string }>()
+    if (dupe) return c.json({ id: dupe.id, deduped: true }, 200)
+  }
   const id = await createReport(c.env.DB, {
     reporter_id: c.get('userId'), target_type, target_id, reason,
   })

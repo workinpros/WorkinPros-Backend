@@ -30,6 +30,11 @@ import { resolveAffiliateCommissionCents } from './affiliateCommissionSetting'
 import { createNotification } from './notify'
 
 export type CommissionPaymentInput = {
+  /** Stripe billing_reason for invoice payments ('subscription_create'
+   *  | 'subscription_cycle' | 'subscription_update' | 'manual' | …).
+   *  Store rails pass null — their payments are subscriptions by
+   *  construction. */
+  billingReason?: string | null
   /** The referred user who paid (the Pro). */
   providerId: string
   plan: string | null
@@ -79,6 +84,13 @@ export async function createCommissionForPaidSubscription(
   env: Env, input: CommissionPaymentInput,
 ): Promise<{ created: boolean; reason?: string; commissionId?: string }> {
   if (!input.paymentKey) return { created: false, reason: 'no_payment' }
+  // p453 (audit 233): a MANUAL invoice (an admin- or API-created charge
+  // that merely sits on the subscription) is not a subscription payment
+  // — a $1 manual invoice must not earn the full $3 commission. Only
+  // invoices Stripe raised for the subscription itself earn.
+  if (input.billingReason && !['subscription_create', 'subscription_cycle', 'subscription_update'].includes(input.billingReason)) {
+    return { created: false, reason: 'not_subscription_invoice' }
+  }
 
   const months = monthsCoveredForPeriod(input.periodStart, input.periodEnd)
   if (months <= 1) {
@@ -141,7 +153,9 @@ export async function createCommissionForPaidSubscription(
           blocked = true; break
         }
         if (blocked) {
-          if (m === 0) return { created: false, reason: 'duplicate_period' }
+          // p453 (audit 234): month 1 overlapping an existing
+          // commission skips MONTH 1 only — it used to return here and
+          // kill months 2–12 of a yearly payment with it.
           continue
         }
       } catch { /* cross-rail guard is best-effort against older schemas */ }
@@ -196,6 +210,7 @@ export async function processPaidInvoiceForRepresentative(env: Env, invoiceObj: 
   if (!sub) return { created: false, reason: 'unknown_subscription' }
 
   const result = await createCommissionForPaidSubscription(env, {
+    billingReason: invoice.billingReason,
     providerId: sub.user_id,
     plan: sub.plan,
     amountPaidCents: invoice.amountPaid,

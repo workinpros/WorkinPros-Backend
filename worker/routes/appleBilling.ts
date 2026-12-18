@@ -21,5 +21,19 @@ appleBillingRouter.post('/webhooks/apple', async (c) => {
   ) {
     return c.json({ error: result.reason }, 400)
   }
+  // p453 (audit 222): an unhandled-but-retryable reason (unknown user,
+  // unknown product, missing ids) must NOT be acknowledged — a 200
+  // tells Apple the notice landed and it never redelivers, so the
+  // payment is lost for good. A 500 makes Apple retry, by which time
+  // the account link usually exists.
+  if (
+    !result.handled
+    && (result.reason === 'unknown_user'
+      || result.reason === 'unknown_product'
+      || result.reason === 'missing_transaction_ids'
+      || result.reason === 'no_transaction')
+  ) {
+    return c.json({ received: false, ...result }, 500)
+  }
   return c.json({ received: true, ...result })
 })

@@ -46,6 +46,7 @@ import {
   bumpTwofaAttempts, markTwofaUsed, updateTwofaCodeHash, upsertSubscription,
   listUsersByEmail, getUserByEmailAndRole, latestSessionUserId,
   createSignupCode, claimSignupCodeSend, releaseSignupCodeClaim, activateSignupCode,
+  getVerifiedSignupProofForHeldSignup,
   claimRateLimitBucket, getLatestSignupCode, bumpSignupAttempts, markSignupVerified,
   getVerifiedSignupByTokenHash, consumeSignupCode, getSubscriptionByStripeId,
   getProProfile, logSecurityEvent, upsertAdminPermissions,
@@ -57,6 +58,7 @@ import { mergeCategoryLists } from '../services/leadCategories'
 import {
   PLANS, type PlanKey, isLive, isProductionEnv,
   createCheckout, ensurePriceId, getSignupCheckoutResult, stripePriceMatchesPlan,
+  expireCheckoutSession,
 } from '../services/stripe'
 import { markNewProSignupPaymentRequired, releaseProSignupPaymentIfEntitled, shouldMintDevSubscription, unpaidNewProBillingPath } from '../services/proSignupPayment'
 import { APPLE_OTHER_ACCOUNT_ERROR, appleSubscriptionBelongsToAnother, resolveAppleTransaction, type AppleTxn } from '../services/appleTransactions'
@@ -258,7 +260,7 @@ authRouter.post('/register', rateLimit({ max: 5, windowMs: 60_000, key: 'registe
       hash, salt, heldAddress, heldPoint?.lat ?? null, heldPoint?.lng ?? null,
       body.referral_code ? String(body.referral_code) : null,
       body.representative_code ? String(body.representative_code) : null,
-      new Date().toISOString(), proof.expires_at, appleLinkToken,
+      new Date().toISOString(), expiryIso(1), appleLinkToken,
       role === 'realtor' ? 1 : 0, legalVersion,
     ).run()
     return c.json({ pending_payment: true, role, apple_link_token: appleLinkToken }, 200)
@@ -363,8 +365,10 @@ authRouter.post('/signup-checkout', rateLimit({ max: 5, windowMs: 60_000, key: '
     return c.json({ error: 'This signup session expired — start again.', code_required: true }, 410)
   }
   // Social/add-role holds already proved the identity; email holds
-  // still need the verified-code proof.
-  const proof = pending.origin ? null : await getVerifiedSignupByTokenHash(c.env.DB, tokenHash)
+  // still need the verified-code proof. p453 (audit 216): the proof is
+  // the verified token — the code's 10-minute expiry gated verifying,
+  // not finishing, so a slow payer is not locked out of paying.
+  const proof = pending.origin ? null : await getVerifiedSignupProofForHeldSignup(c.env.DB, tokenHash)
   if (!pending.origin && (!proof || proof.email !== pending.email)) {
     return c.json({ error: 'This signup session expired — start again.', code_required: true }, 410)
   }
@@ -396,6 +400,20 @@ authRouter.post('/signup-checkout', rateLimit({ max: 5, windowMs: 60_000, key: '
     return c.json({ url: checkout.url, live: false })
   }
   try {
+    // p453 (audit 217): a re-start (e.g. the payer switched plan) must
+    // kill the previous Checkout session first — a still-payable old
+    // session that gets paid mints a renewing subscription attached to
+    // nobody. If the old session turns out to be already PAID, refuse:
+    // that payment completes THIS signup, it is never sold twice.
+    if (pending.stripe_checkout_session_id) {
+      const old = await expireCheckoutSession(c.env, String(pending.stripe_checkout_session_id))
+      if (old.paymentStatus === 'paid') {
+        return c.json({ error: 'That earlier payment already went through — finish creating your account instead of paying again.', code: 'already_paid' }, 409)
+      }
+      if (!old.expired) {
+        return c.json({ error: 'We could not close your earlier checkout. Nothing was charged — try again in a moment.' }, 502)
+      }
+    }
     const priceId = await ensurePriceId(c.env, c.env.DB, plan)
     const checkout = await createCheckout(c.env, {
       plan, priceId, email: pending.email, successUrl, cancelUrl, trial,
@@ -462,7 +480,10 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
       return c.json({ error: 'This signup session expired — start again.', code_required: true }, 410)
     }
     if (!pending.origin) {
-      proof = await getVerifiedSignupByTokenHash(c.env.DB, tokenHash)
+      // p453 (audit 216): verified token is the credential (see
+      // getVerifiedSignupProofForHeldSignup) — the hold's own 24-hour
+      // expiry above is the clock that matters for finishing.
+      proof = await getVerifiedSignupProofForHeldSignup(c.env.DB, tokenHash)
       if (!proof || proof.email !== pending.email) {
         return c.json({ error: 'This signup session expired — start again.', code_required: true }, 410)
       }
@@ -572,6 +593,7 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
     await c.env.DB.prepare('UPDATE signup_codes SET consumed_at = ? WHERE email = ? AND consumed_at IS NULL')
       .bind(new Date().toISOString(), pending.email).run()
   }
+  let landingFailed = false
   const role = pending.role as Role
   const email = pending.email as string
   const user = pending.created_user_id
@@ -654,10 +676,15 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
       current_period_end: stripeSignup.periodEnd, source: 'stripe',
     })
     if (stripeSignup.latestInvoice) {
+      // p453 (audit 218): a failed landing must stay retryable. The
+      // hold is NOT deleted below when a landing failed: the account
+      // exists (created_user_id is set), so a retry — or the recovery
+      // email — resumes the SAME account and re-lands both writes,
+      // which dedupe by invoice id.
       try { await processPaidInvoiceForRepresentative(c.env, stripeSignup.latestInvoice) }
-      catch (e) { console.warn('[complete-signup] commission landing failed', e) }
+      catch (e) { landingFailed = true; console.warn('[complete-signup] commission landing failed', e) }
       try { await recordStripePaidPeriod(c.env, stripeSignup.latestInvoice, stripeSignup.subscriptionId) }
-      catch (e) { console.warn('[complete-signup] period landing failed', e) }
+      catch (e) { landingFailed = true; console.warn('[complete-signup] period landing failed', e) }
     }
   } else {
     // The payment step just succeeded (stub): activate the plan and release
@@ -674,7 +701,14 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
   }
   await releaseProSignupPaymentIfEntitled(c.env, user.id)
 
-  await c.env.DB.prepare('DELETE FROM pending_signups WHERE id = ?').bind(pending.id).run()
+  // p453 (audit 218): only a fully-landed completion retires the hold.
+  if (!landingFailed) {
+    await c.env.DB.prepare('DELETE FROM pending_signups WHERE id = ?').bind(pending.id).run()
+  } else {
+    await c.env.DB.prepare('UPDATE pending_signups SET completion_claim = NULL, completion_claim_expires_at = NULL WHERE id = ?')
+      .bind(pending.id).run().catch(() => {})
+    console.warn('[complete-signup] hold kept for landing retry', pending.id)
+  }
 
   const session = generateToken()
   const expiresAt = expiryIso()
@@ -706,7 +740,15 @@ authRouter.post('/signup-recovery', rateLimit({ max: 5, windowMs: 60_000, key: '
       const pending = await c.env.DB.prepare(
         'SELECT * FROM pending_signups WHERE email = ? ORDER BY created_at DESC LIMIT 1',
       ).bind(email).first<any>()
-      const hasAccount = (await listUsersByEmail(c.env.DB, email)).length > 0
+      // p453 (audit 218): "has an account" must mean a COMPLETED
+      // account for this role. An add-a-role hold always has a sibling
+      // account (that is its purpose), and a half-finished completion
+      // has created_user_id set — both must still be able to recover.
+      const hasAccount = pending?.created_user_id
+        ? false
+        : pending?.origin
+          ? !!(await getUserByEmailAndRole(c.env.DB, email, pending.role))
+          : (await listUsersByEmail(c.env.DB, email)).length > 0
       if (pending && !hasAccount) {
         const heldPlan = pending.requested_plan as PlanKey | null
         const expectedPlan: PlanKey = heldPlan && PLANS[heldPlan] ? heldPlan : planForRole(pending.role)
@@ -874,8 +916,17 @@ authRouter.delete('/me', sessionGuard, rateLimit({ max: 3, windowMs: 60_000, key
   const b = await c.req.json().catch(() => ({})) as any
   const confirm = String(b.confirm ?? '')
   if (confirm !== 'DELETE') return c.json({ error: 'Type DELETE to confirm deleting your account' }, 400)
+  // p458: Dec 16 contract restored. p454's re-auth gate (audit 63) was
+  // reverted after the Dec 17 production smoke: no app/site client
+  // sends a password or emailed code with this call, so the gate made
+  // EVERY deletion fail 403 and broke the whole Dec 16 flow. Re-auth
+  // returns only alongside client UI that collects the proof.
   const result = await deletePersonAccount(c.env, c.get('userId'), {
     acknowledgeSubscription: b.acknowledge_subscription === true,
+    // p453 (audit 244): deleting with an un-withdrawn affiliate balance
+    // needs its own explicit acknowledgement (409 code
+    // 'affiliate_balance' from the service).
+    acknowledgeAffiliateBalance: b.acknowledge_affiliate_balance === true,
   })
   if (!result.ok) {
     return c.json(
@@ -1247,6 +1298,12 @@ authRouter.post('/forgot-password', rateLimit({ max: 5, windowMs: 60_000, key: '
     ? candidates.find((u) => u.role === 'admin')
     : (candidates.find((u) => u.role !== 'admin') ?? candidates[0])
   if (user) {
+    // p454 (audit 64): per-account cap (3/hour, durable D1 bucket) on
+    // top of the per-IP limit. When the cap is hit we answer ok and
+    // send nothing -- crucially the live reset link is NOT invalidated,
+    // so bombing the form can no longer kill a real reset email.
+    const claim = await claimRateLimitBucket(c.env.DB, `forgot-email:${user.id}`, 3, 60 * 60 * 1000, Date.now())
+    if (!claim.ok) return c.json({ ok: true })
     // Only the newest reset link stays valid — a stale forwarded email can't reset later.
     await invalidateEmailTokens(c.env.DB, user.id, 'reset')
     const token = generateToken()
@@ -1425,6 +1482,19 @@ authRouter.post('/switch', sessionGuard,
     if (!target) return c.json({ error: `You don't have a ${role} account yet` }, 404)
     if (target.status !== 'active') {
       return c.json({ error: `That account is ${target.status}.` }, 403)
+    }
+    // p454 (audit 56): two-step login protects the TARGET account, not
+    // just the one the person happened to sign into first. Switching
+    // into a sibling that has 2FA on earns the same emailed-code ticket
+    // a fresh login would -- the current session is NOT rotated until
+    // /2fa/verify completes for the target.
+    if (target.twofa_enabled) {
+      const ticket = generateToken()
+      await createTwofaCode(c.env.DB, {
+        user_id: target.id, code_hash: await pendingCodeHash(), token_hash: await hashToken(ticket),
+        purpose: 'login', expires_at: expiryIso(TWOFA_TTL_DAYS),
+      })
+      return c.json({ twofa_required: true, twofa_token: ticket, email_hint: maskEmail(target.email) })
     }
     const token = readSessionToken(c)
     const session = generateToken()
