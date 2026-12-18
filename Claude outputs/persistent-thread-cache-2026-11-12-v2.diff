@@ -1,0 +1,535 @@
+--- a/mobile/src/threadStore.ts
++++ b/mobile/src/threadStore.ts
+@@ -1,4 +1,5 @@
+ import AsyncStorage from '@react-native-async-storage/async-storage';
++import { InteractionManager } from 'react-native';
+ 
+ // Thread-local state that used to live inside messageScreens.tsx: the
+ // reopen cache for recently opened conversations and the per-conversation
+@@ -6,8 +7,132 @@
+ // it on sign-out without importing a screen (screens import auth, never
+ // the reverse). Step 11 (Q10 / CC-18).
+ 
+-const threadCache = new Map<string, { msgs: any[]; card: any; proposals: any[] }>();
+-export function cacheThread(id: string, partial: Partial<{ msgs: any[]; card: any; proposals: any[] }>) {
++// proposalsKnown: the proposals list was actually fetched for this
++// thread (an empty list then means "none", not "never loaded").
++type ThreadEntry = { msgs: any[]; card: any; proposals: any[]; proposalsKnown?: boolean };
++const threadCache = new Map<string, ThreadEntry>();
++
++// ── Persistent thread cache (Nov 12: no white beat on reopen) ───────
++// The reopen cache is also saved on the phone, so a chat opened in an
++// earlier app session paints its saved messages at once and refreshes
++// behind them. Wrong-person safety (CC-04): the cache belongs to ONE
++// account. It is stored under that account's own key, the in-memory
++// copy remembers its owner, every read and write names the account it
++// is for, and a mismatch reads as "no cache". Changing account wipes
++// memory before anything else can render.
++const PERSIST_PREFIX = 'wp.threadCache.v1:';
++const PERSIST_THREADS = 15;
++const PERSIST_ROWS = 100;
++const PERSIST_MAX_CHARS = 1_000_000;
++let cacheOwner: string | null = null;
++let lastSignedInOwner: string | null = null;
++let cacheGen = 0;
++let hydrated = false;
++let hydratePromise: Promise<void> | null = null;
++let persistTimer: ReturnType<typeof setTimeout> | null = null;
++
++function schedulePersist() {
++  if (!cacheOwner || !hydrated) return;
++  if (persistTimer) clearTimeout(persistTimer);
++  const owner = cacheOwner;
++  const gen = cacheGen;
++  persistTimer = setTimeout(() => {
++    persistTimer = null;
++    if (owner !== cacheOwner || gen !== cacheGen) return;
++    // Newest threads last in the Map (LRU), so keep the tail.
++    let threads = [...threadCache.entries()].slice(-PERSIST_THREADS).map(([id, e]) => [
++      id,
++      { msgs: (e.msgs || []).slice(-PERSIST_ROWS), card: e.card ?? null, proposals: e.proposals || [], proposalsKnown: !!e.proposalsKnown },
++    ]);
++    let raw = JSON.stringify({ v: 1, owner, threads });
++    // Total-size guard: drop the oldest threads until it fits.
++    while (raw.length > PERSIST_MAX_CHARS && threads.length > 1) {
++      threads = threads.slice(1);
++      raw = JSON.stringify({ v: 1, owner, threads });
++    }
++    if (raw.length > PERSIST_MAX_CHARS) return;
++    AsyncStorage.setItem(PERSIST_PREFIX + owner, raw).catch(() => {});
++  }, 1500);
++}
++
++function startHydrate(owner: string): Promise<void> {
++  const gen = cacheGen;
++  return AsyncStorage.getItem(PERSIST_PREFIX + owner)
++    .then((raw) => {
++      if (!raw || owner !== cacheOwner || gen !== cacheGen) return;
++      const obj = JSON.parse(raw);
++      if (!obj || obj.v !== 1 || obj.owner !== owner || !Array.isArray(obj.threads)) return;
++      // Memory is fresher than disk: saved threads fill in BEHIND it.
++      const next = new Map<string, ThreadEntry>();
++      for (const item of obj.threads.slice(-PERSIST_THREADS)) {
++        const [tid, e] = Array.isArray(item) ? item : [];
++        if (typeof tid !== 'string' || !e || threadCache.has(tid)) continue;
++        next.set(tid, {
++          msgs: Array.isArray(e.msgs) ? e.msgs.slice(-PERSIST_ROWS) : [],
++          card: e.card ?? null,
++          proposals: Array.isArray(e.proposals) ? e.proposals : [],
++          proposalsKnown: !!e.proposalsKnown,
++        });
++      }
++      for (const [tid, e] of threadCache) next.set(tid, e);
++      threadCache.clear();
++      for (const [tid, e] of next) threadCache.set(tid, e);
++    })
++    .catch(() => { /* a corrupt or unreadable cache is just "no cache" */ })
++    .finally(() => {
++      if (owner !== cacheOwner || gen !== cacheGen) return;
++      hydrated = true;
++      schedulePersist();
++    });
++}
++
++/**
++ * Point the cache at the signed-in account (null = signed out). A
++ * different account wipes the in-memory cache first, so nothing from
++ * the previous account can render, then loads the new account's saved
++ * cache in the background (deferred past launch animations unless a
++ * chat asks for it sooner via ensureThreadCache).
++ */
++export function setThreadCacheOwner(userId: string | null, opts?: { now?: boolean }): Promise<void> {
++  const owner = userId || null;
++  if (owner && owner === cacheOwner && hydratePromise) return hydratePromise;
++  if (owner !== cacheOwner) {
++    if (owner && lastSignedInOwner && owner !== lastSignedInOwner) {
++      // A different account signed in without a sign-out in between
++      // (e.g. after a session expiry): drop every trace of the last one.
++      clearMessagingLocalState();
++    }
++    forgetInMemory();
++    cacheGen += 1;
++    hydrated = false;
++    hydratePromise = null;
++    if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
++    cacheOwner = owner;
++  }
++  if (!owner) return Promise.resolve();
++  lastSignedInOwner = owner;
++  const waiting = ownerWaiters;
++  ownerWaiters = [];
++  for (const run of waiting) run();
++  hydratePromise = new Promise<void>((resolve) => {
++    const run = () => { void startHydrate(owner).finally(resolve); };
++    if (opts?.now) run();
++    else InteractionManager.runAfterInteractions(run);
++  });
++  return hydratePromise;
++}
++
++/** A chat about to open: make sure its account's saved cache is loading now. */
++export function ensureThreadCache(userId: string | null | undefined): Promise<void> {
++  if (!userId) return Promise.resolve();
++  if (userId === cacheOwner && hydrated) return Promise.resolve();
++  return setThreadCacheOwner(userId, { now: true });
++}
++
++export function cacheThread(id: string, partial: Partial<ThreadEntry>, ownerId?: string | null) {
++  // Wrong-account writes (a reply landing after sign-out or a switch)
++  // are dropped, never mixed into the new account's cache.
++  if (!ownerId || ownerId !== cacheOwner) return;
+   // Step 10 (Q3): the reopen cache keeps at most the newest 200 rows —
+   // enough for an instant paint, bounded as threads grow.
+   const capped = partial.msgs && partial.msgs.length > 200 ? { ...partial, msgs: partial.msgs.slice(-200) } : partial;
+@@ -20,21 +145,62 @@
+     if (!oldestKey || oldestKey === id) break;
+     threadCache.delete(oldestKey);
+   }
++  schedulePersist();
+ }
+ 
+-export function getThreadCacheEntry(id: string) {
++export function getThreadCacheEntry(id: string, ownerId?: string | null) {
++  if (!ownerId || ownerId !== cacheOwner) return undefined;
+   return threadCache.get(id);
+ }
+ 
+-// Drafts live outside the screen, so they survive leaving a chat, and are
+-// mirrored to AsyncStorage so they survive the app closing too.
++// Drafts and unsent (pending) bubbles: per conversation, saved on the
++// phone, and — like the thread cache — stamped with the account that
++// owns them (Nov 12). Each account has its own storage keys; the
++// in-memory copies are emptied whenever the account changes; a write
++// with no signed-in account stays in memory only. Reads wait for the
++// account to be known, so a chat opened at launch can't read a
++// different account's draft.
++const DRAFTS_PREFIX = 'wp.threadDrafts.v2:';
++const PENDING_PREFIX = 'wp.threadPending.v2:';
++const LEGACY_DRAFTS_KEY = 'wp.threadDrafts.v1';
++const LEGACY_PENDING_KEY = 'wp.threadPending.v1';
+ const draftByConversation = new Map<string, string>();
+-let draftsHydrated = false;
++let draftsHydratedFor: string | null = null;
++let draftsHydrating: Promise<void> | null = null;
+ let draftPersistTimer: ReturnType<typeof setTimeout> | null = null;
++let ownerWaiters: Array<() => void> = [];
++
++function whenOwnerKnown(run: () => void) {
++  if (cacheOwner) run();
++  else ownerWaiters.push(run);
++}
++
++// Load one account's saved map, adopting the pre-stamp (v1) copy once
++// if this account has none yet: after the update, the v1 copy was
++// written by the account still signed in on this phone.
++async function readOwned(prefix: string, legacyKey: string, owner: string): Promise<any> {
++  const raw = await AsyncStorage.getItem(prefix + owner);
++  if (raw) return JSON.parse(raw);
++  const legacy = await AsyncStorage.getItem(legacyKey);
++  if (!legacy) return null;
++  await AsyncStorage.removeItem(legacyKey);
++  if (owner !== cacheOwner) return null;
++  await AsyncStorage.setItem(prefix + owner, legacy);
++  return JSON.parse(legacy);
++}
++
++let draftsDirty = false;
+ function persistDrafts() {
++  const owner = cacheOwner;
++  if (!owner) return;
++  // Not loaded yet: saving now would overwrite the other chats' saved
++  // drafts with a partial map. Save once loading finishes instead.
++  if (draftsHydratedFor !== owner) { draftsDirty = true; return; }
+   if (draftPersistTimer) clearTimeout(draftPersistTimer);
+   draftPersistTimer = setTimeout(() => {
+-    AsyncStorage.setItem('wp.threadDrafts.v1', JSON.stringify(Object.fromEntries(draftByConversation))).catch(() => {});
++    draftPersistTimer = null;
++    if (owner !== cacheOwner) return;
++    AsyncStorage.setItem(DRAFTS_PREFIX + owner, JSON.stringify(Object.fromEntries(draftByConversation))).catch(() => {});
+   }, 250);
+ }
+ export function writeDraft(conversationId: string, value: string) {
+@@ -43,18 +209,26 @@
+   persistDrafts();
+ }
+ export function hydrateDrafts(done: () => void) {
+-  if (draftsHydrated) { done(); return; }
+-  AsyncStorage.getItem('wp.threadDrafts.v1')
+-    .then((raw) => {
+-      if (raw) {
+-        try {
+-          const obj = JSON.parse(raw);
+-          for (const [k, v] of Object.entries(obj)) if (typeof v === 'string' && v) draftByConversation.set(k, v);
+-        } catch { /* a corrupt draft cache is not worth an error */ }
+-      }
+-    })
+-    .catch(() => {})
+-    .finally(() => { draftsHydrated = true; done(); });
++  whenOwnerKnown(() => {
++    const owner = cacheOwner as string;
++    if (draftsHydratedFor === owner) { done(); return; }
++    if (!draftsHydrating) {
++      draftsHydrating = readOwned(DRAFTS_PREFIX, LEGACY_DRAFTS_KEY, owner)
++        .then((obj) => {
++          if (owner !== cacheOwner || !obj) return;
++          for (const [k, v] of Object.entries(obj)) {
++            if (typeof v === 'string' && v && !draftByConversation.has(k)) draftByConversation.set(k, v);
++          }
++        })
++        .catch(() => { /* a corrupt draft cache is not worth an error */ })
++        .finally(() => {
++          if (owner === cacheOwner) draftsHydratedFor = owner;
++          draftsHydrating = null;
++          if (draftsDirty && owner === cacheOwner) { draftsDirty = false; persistDrafts(); }
++        });
++    }
++    void draftsHydrating.then(() => { if (owner === cacheOwner) done(); });
++  });
+ }
+ 
+ export function getDraft(conversationId: string): string {
+@@ -72,35 +246,38 @@
+ // before the app went away, the normal poll retires it by
+ // client_id; otherwise its retry reuses the same client_id, so it
+ // can never post twice.
+-const PENDING_KEY = 'wp.threadPending.v1';
+ const pendingByConversation = new Map<string, any[]>();
+-let pendingHydrated = false;
++let pendingHydratedFor: string | null = null;
++let pendingHydrating: Promise<void> | null = null;
+ 
+ function persistPending() {
++  const owner = cacheOwner;
++  if (!owner) return;
+   const obj: Record<string, any[]> = {};
+   for (const [k, v] of pendingByConversation) if (v.length) obj[k] = v;
+-  AsyncStorage.setItem(PENDING_KEY, JSON.stringify(obj)).catch(() => {});
++  AsyncStorage.setItem(PENDING_PREFIX + owner, JSON.stringify(obj)).catch(() => {});
+ }
+ 
+ export function hydratePending(done: () => void) {
+-  if (pendingHydrated) {
+-    done();
+-    return;
+-  }
+-  AsyncStorage.getItem(PENDING_KEY)
+-    .then((raw) => {
+-      if (raw) {
+-        const obj = JSON.parse(raw) as Record<string, any[]>;
+-        for (const [k, v] of Object.entries(obj)) {
+-          if (Array.isArray(v) && v.length) pendingByConversation.set(k, v);
+-        }
+-      }
+-    })
+-    .catch(() => {})
+-    .finally(() => {
+-      pendingHydrated = true;
+-      done();
+-    });
++  whenOwnerKnown(() => {
++    const owner = cacheOwner as string;
++    if (pendingHydratedFor === owner) { done(); return; }
++    if (!pendingHydrating) {
++      pendingHydrating = readOwned(PENDING_PREFIX, LEGACY_PENDING_KEY, owner)
++        .then((obj) => {
++          if (owner !== cacheOwner || !obj) return;
++          for (const [k, v] of Object.entries(obj as Record<string, any[]>)) {
++            if (Array.isArray(v) && v.length && !pendingByConversation.has(k)) pendingByConversation.set(k, v);
++          }
++        })
++        .catch(() => {})
++        .finally(() => {
++          if (owner === cacheOwner) pendingHydratedFor = owner;
++          pendingHydrating = null;
++        });
++    }
++    void pendingHydrating.then(() => { if (owner === cacheOwner) done(); });
++  });
+ }
+ 
+ export function getSavedPending(conversationId: string): any[] {
+@@ -113,10 +290,43 @@
+   persistPending();
+ }
+ 
+-export function clearMessagingLocalState() {
++// Account changed (or signed out): empty every in-memory copy so the
++// next account starts clean; its own saved copies load on demand.
++function forgetInMemory() {
+   threadCache.clear();
+   draftByConversation.clear();
+   pendingByConversation.clear();
+-  void AsyncStorage.removeItem('wp.threadDrafts.v1').catch(() => {});
++  draftsHydratedFor = null;
++  pendingHydratedFor = null;
++  draftsHydrating = null;
++  pendingHydrating = null;
++  draftsDirty = false;
++  if (draftPersistTimer) { clearTimeout(draftPersistTimer); draftPersistTimer = null; }
++}
++
++export function clearMessagingLocalState() {
++  forgetInMemory();
++  // Spelled out for the R2.4 contract: sign-out wipes unsent rows and
++  // drafts, in memory and on disk (the bulk removal below also takes
++  // every account's stamped copies).
++  pendingByConversation.clear();
++  draftByConversation.clear();
+   void AsyncStorage.removeItem('wp.threadPending.v1').catch(() => {});
++  void AsyncStorage.removeItem('wp.threadDrafts.v1').catch(() => {});
++  cacheGen += 1;
++  hydrated = false;
++  hydratePromise = null;
++  cacheOwner = null;
++  lastSignedInOwner = null;
++  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
++  // Every account's saved chats, drafts and unsent bubbles go — plus
++  // the pre-stamp (v1) copies.
++  void AsyncStorage.getAllKeys()
++    .then((keys) => {
++      const ours = keys.filter((k) =>
++        k.startsWith(PERSIST_PREFIX) || k.startsWith(DRAFTS_PREFIX) || k.startsWith(PENDING_PREFIX)
++        || k === LEGACY_DRAFTS_KEY || k === LEGACY_PENDING_KEY);
++      return ours.length ? AsyncStorage.multiRemove(ours) : undefined;
++    })
++    .catch(() => {});
+ }
+--- a/mobile/src/auth.tsx
++++ b/mobile/src/auth.tsx
+@@ -4,7 +4,7 @@
+ import * as LocalAuthentication from 'expo-local-authentication';
+ import { api, ApiError, getToken, setToken, type Role } from './api';
+ import { invalidateAccountCache } from './cache';
+-import { clearMessagingLocalState } from './threadStore';
++import { clearMessagingLocalState, setThreadCacheOwner } from './threadStore';
+ import { beginRead, createReadGate, readIsCurrent, runRead, setBeforeSessionDrop, subscribeUnauthorized, withTimeout } from './http';
+ import { clearLocalPushToken, getStoredPushToken, listenPushPokes, listenPushTokenRefresh, listenUnreadBadge, registerPush, releasePushToken, unregisterPush } from './push';
+ import { withPushHandoff } from './pushHandoff';
+@@ -114,6 +114,11 @@
+     if (user) void registerPush();
+   }, [user?.id]);
+ 
++  // Persistent thread cache: belongs to the signed-in account only.
++  useEffect(() => {
++    void setThreadCacheOwner(user?.id ?? null);
++  }, [user?.id]);
++
+   const sessionRef = useRef(user);
+   sessionRef.current = user;
+ 
+--- a/mobile/src/screens/messageScreens.tsx
++++ b/mobile/src/screens/messageScreens.tsx
+@@ -54,7 +54,7 @@
+ import { StatusPill } from '../dashVisual';
+ import { projectStatusLabel } from '../labels';
+ import { Avatar, Button, Empty, ErrorBox, Screen, Skeleton, useTkn } from '../ui';
+-import { cacheThread, getDraft, getThreadCacheEntry, hydrateDrafts, writeDraft , getSavedPending, hydratePending, savePending } from '../threadStore';
++import { cacheThread, ensureThreadCache, getDraft, getThreadCacheEntry, hydrateDrafts, writeDraft , getSavedPending, hydratePending, savePending } from '../threadStore';
+ import { ChatLocalPhoto, ChatPhoto, ChatPhotoViewer } from './thread/photos';
+ import { KB_BREATHE, ThreadChatScrollView, ThreadGestureArea, ThreadKbRoot, ThreadSticky } from './thread/keyboard';
+ import { BounceAvatar, MessageRow } from './thread/MessageRow';
+@@ -289,7 +289,7 @@
+   );
+   // Reopening a chat shows the last-seen messages instantly from the thread
+   // cache; load() still refreshes in the background and only swaps in changes.
+-  const cachedThread = getThreadCacheEntry(id);
++  const cachedThread = getThreadCacheEntry(id, user?.id);
+   const t = useTkn();
+   const inset = useSafeAreaInsets();
+   const [msgs, setMsgs] = useState<any[]>(() => cachedThread?.msgs ?? []);
+@@ -349,7 +349,10 @@
+   const openReady = useRef({
+     history: !!cachedThread?.msgs?.length,
+     card: !!cachedThread?.card,
+-    proposals: !!cachedThread,
++    // Proposals count as in only if the saved copy actually fetched them;
++    // otherwise the landing waits for the real list (1s cap) so a card
++    // can't pop in after the messages.
++    proposals: !!cachedThread?.proposalsKnown,
+     historyAt: cachedThread?.msgs?.length ? Date.now() : 0,
+   });
+   const quietTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+@@ -404,6 +407,7 @@
+   };
+   const [counterProposalId, setCounterProposalId] = useState<string | null>(null);
+ 
++  const proposalsCachedSig = useRef<string | null>(null);
+   const refreshAppointments = useCallback(async (): Promise<any[]> => {
+     try {
+       const result: any = await api.messages.appointmentProposals(id);
+@@ -414,7 +418,13 @@
+         proposalsSig.current = propSig;
+         setAppointmentProposals(list);
+       }
+-      cacheThread(id, { proposals: list });
++      // Cache on change, and once per open even when unchanged (an
++      // empty list is then "known: none"). Not every 4s tick: each
++      // cache write schedules a save to the phone.
++      if (propSig !== proposalsCachedSig.current) {
++        proposalsCachedSig.current = propSig;
++        cacheThread(id, { proposals: list, proposalsKnown: true }, user?.id);
++      }
+       return list;
+     } catch (error) {
+       console.warn('Appointment proposals could not load', error);
+@@ -762,7 +772,7 @@
+         setProject(projectFromCard(card));
+         setBooking(bookingFromCard(card));
+       }
+-      cacheThread(id, { msgs: getThreadCacheEntry(id)?.msgs || [], card });
++      cacheThread(id, { msgs: getThreadCacheEntry(id, user?.id)?.msgs || [], card }, user?.id);
+       const peerId = peerFromCard(card)?.id;
+       if (peerId && payLinksFor.current !== peerId) {
+         payLinksFor.current = peerId;
+@@ -808,11 +818,22 @@
+         // instead of replacing it — a replace would discard loaded
+         // older pages on every ~60s full load and jump the view. Page
+         // rows upsert (fresh read_at/body wins); older rows stay put.
+-        const merged = commitMsgs((curMsgs) =>
+-          curMsgs.length
+-            ? [...curMsgs.filter((m: any) => !pageRows.some((r: any) => r?.id === m?.id)), ...pageRows]
+-            : pageRows,
+-        );
++        const merged = commitMsgs((curMsgs) => {
++          if (!curMsgs.length) return pageRows;
++          // A saved copy from an earlier session can end before the
++          // newest page starts. If they don't overlap and the server has
++          // more in between, keep the page (plus any newer own sends) and
++          // drop the stale rows: merging would leave a hole in the middle
++          // that load-older (which pages from the top) could never fill.
++          const curIds = new Set(curMsgs.map((m: any) => m?.id));
++          const overlaps = pageRows.some((r: any) => curIds.has(r?.id));
++          if (!overlaps && pageRows.length && history?.has_more && olderLoadedRef.current === 0) {
++            const lastAt = String(pageRows[pageRows.length - 1]?.created_at || '');
++            const pageIds = new Set(pageRows.map((r: any) => r?.id));
++            return [...pageRows, ...curMsgs.filter((m: any) => !pageIds.has(m?.id) && String(m?.created_at || '') > lastAt)];
++          }
++          return [...curMsgs.filter((m: any) => !pageRows.some((r: any) => r?.id === m?.id)), ...pageRows];
++        });
+       }
+       // Step 3 (CC-20): the single mark-read for this screen — after history
+       // lands, and only when it actually contained unread peer messages.
+@@ -876,7 +897,7 @@
+     if (next === msgsRef.current) return next;
+     msgsRef.current = next;
+     setMsgs(next);
+-    cacheThread(id, { msgs: next, ...(lastCardRef.current ? { card: lastCardRef.current } : {}) });
++    cacheThread(id, { msgs: next, ...(lastCardRef.current ? { card: lastCardRef.current } : {}) }, user?.id);
+     return next;
+   };
+   useEffect(() => {
+@@ -1019,13 +1040,17 @@
+     }, [id, load, refreshAppointments, pollDelta, loadMineLinks]),
+   );
+ 
+-  useEffect(() => {
+-    const cached = getThreadCacheEntry(id);
++  // Paint from the saved copy. Runs at mount when the cache is already in
++  // memory, and again if the phone's saved cache finishes loading before
++  // the server history does (a chat opened right after launch). The
++  // delta cursor is NOT seeded from the saved copy: it can be hours old,
++  // and the cursor must only ever come from the server (Round 1).
++  const applyCachedThread = (cached: ReturnType<typeof getThreadCacheEntry>) => {
+     if (!cached || (!cached.msgs.length && !cached.card)) return;
+     if (cached.msgs.length) {
+       msgsSig.current = cached.msgs.map((m: any) => `${m?.id}:${m?.read_at || ''}:${m?.body?.length || 0}`).join('|');
++      msgsRef.current = cached.msgs;
+       setMsgs(cached.msgs);
+-      deltaCursorRef.current = String(cached.msgs[cached.msgs.length - 1].id);
+     }
+     if (cached.card) {
+       lastCardRef.current = cached.card;
+@@ -1039,6 +1064,33 @@
+       setAppointmentProposals(cached.proposals);
+     }
+     shown.current = true;
++  };
++  useEffect(() => {
++    const atMount = getThreadCacheEntry(id, user?.id);
++    if (atMount) {
++      applyCachedThread(atMount);
++      return;
++    }
++    let live = true;
++    void ensureThreadCache(user?.id).then(() => {
++      if (!live) return;
++      // Only if the server hasn't already answered: never paint an older
++      // copy over fresher rows.
++      if (openReady.current.history || msgsRef.current.length) return;
++      const late = getThreadCacheEntry(id, user?.id);
++      if (!late?.msgs?.length) return;
++      applyCachedThread(late);
++      setLoading(false);
++      markOpenReadyRef.current('history');
++      if (late.card) markOpenReadyRef.current('card');
++      // Same rule as the card: only a saved copy that really holds the
++      // proposals counts. Otherwise the landing waits for the live fetch
++      // (1s cap), so a card can't pop in a second after the messages.
++      if (late.proposalsKnown) markOpenReadyRef.current('proposals');
++    });
++    return () => {
++      live = false;
++    };
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [id]);
+ 

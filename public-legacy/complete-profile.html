@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Finish setting up your account — Property Pros</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--red:#dc2626;--red-dark:#b91c1c;--green:#16a34a;--gold:#b45309;--dark:#111827;--gray:#6b7280;--border:#e5e7eb;--bg:#f3f4f6;--font:'Manrope',sans-serif}
+  body{font-family:var(--font);background:var(--bg);color:var(--dark);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:18px;padding:34px;width:100%;max-width:440px;box-shadow:0 10px 40px rgba(0,0,0,.06)}
+  .brand{display:flex;align-items:center;gap:9px;margin-bottom:18px;cursor:pointer}
+  .logo{width:34px;height:34px;border-radius:9px;background:var(--red);display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;font-size:13px}
+  .brand-name{font-weight:900;font-size:16px}
+  .brand-name span{color:var(--red)}
+  h1{font-size:21px;margin-bottom:5px}
+  p.sub{color:var(--gray);font-size:13px;font-weight:600;margin-bottom:22px;line-height:1.5}
+  label{display:block;font-size:12px;font-weight:800;color:var(--dark);margin:14px 0 6px}
+  input{width:100%;padding:11px 13px;border:1px solid var(--border);border-radius:10px;font-size:14px;font-family:var(--font);outline:none}
+  input:focus{border-color:var(--red)}
+  .hint{font-size:11px;color:var(--gray);font-weight:600;margin-top:4px}
+  .role-field{display:none}
+  button.primary{width:100%;margin-top:22px;padding:13px;border:none;border-radius:11px;background:var(--red);color:#fff;font-size:14px;font-weight:900;cursor:pointer;font-family:var(--font)}
+  button.primary:hover{background:var(--red-dark)}
+  .skip{display:block;text-align:center;margin-top:14px;font-size:13px;font-weight:700;color:var(--gray);text-decoration:none;cursor:pointer}
+  .skip:hover{color:var(--dark)}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand" onclick="location.href='index.html'">
+      <div class="logo">PP</div><div class="brand-name"><span>Property</span> Pros</div>
+    </div>
+    <h1 id="greeting">Finish setting up your account</h1>
+    <p class="sub">You signed in with Google — just a couple more details so pros (and we) can reach you.</p>
+
+    <label>Full name</label>
+    <input id="f-name" placeholder="Your name" autocomplete="name" />
+
+    <label>Phone number</label>
+    <input id="f-phone" type="tel" placeholder="(401) 555-0123" autocomplete="tel" />
+    <div class="hint">Shared with a pro only after they quote — never before.</div>
+
+    <label>ZIP code</label>
+    <input id="f-zip" inputmode="numeric" maxlength="5" placeholder="Your ZIP" autocomplete="postal-code" />
+
+    <div class="role-field" id="field-pro">
+      <label>Business name</label>
+      <input id="f-business" placeholder="e.g. Hernandez Roofing LLC" />
+    </div>
+
+    <div class="role-field" id="field-realtor">
+      <label>Brokerage</label>
+      <input id="f-brokerage" placeholder="e.g. Keller Williams" />
+    </div>
+
+    <button class="primary" id="save-btn" onclick="finish(this)">Finish & continue →</button>
+    <a class="skip" id="skip">Skip for now →</a>
+  </div>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script>
+    var ROLE = null;
+    function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+    document.addEventListener('pp:auth', function (e) {
+      var user = e.detail;
+      ROLE = user.role;
+      if (user.full_name) document.getElementById('f-name').value = user.full_name;
+      document.getElementById('greeting').textContent =
+        (user.full_name ? 'Welcome, ' + user.full_name.split(' ')[0] + '!' : 'Welcome!');
+      if (ROLE === 'pro') document.getElementById('field-pro').style.display = 'block';
+      if (ROLE === 'realtor') document.getElementById('field-realtor').style.display = 'block';
+      var dash = PP.auth.dashboardFor(ROLE);
+      document.getElementById('skip').setAttribute('href', dash);
+    });
+
+    window.finish = async function (btn) {
+      try {
+        await PP.ui.withButton(btn, async function () {
+          await PP.api.auth.updateMe({
+            full_name: val('f-name'),
+            phone: val('f-phone'),
+            address: val('f-zip'),
+          });
+          if (ROLE === 'pro' && val('f-business')) {
+            await PP.api.pros.updateProfile({ business_name: val('f-business') });
+          }
+          if (ROLE === 'realtor' && val('f-brokerage')) {
+            await PP.api.realtors.updateProfile({ brokerage: val('f-brokerage') });
+          }
+        });
+        location.href = PP.auth.dashboardFor(ROLE);
+      } catch (err) {
+        PP.ui.toast(err.message || 'Could not save', 'error');
+      }
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Subscriptions — Property Pros Admin</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--chrome:#0f172a;--ink:#0f172a;--slate:#475569;--muted:#94a3b8;--line:#e2e8f0;--bg:#f1f5f9;--green:#16a34a;--red:#dc2626;--amber:#d97706}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{height:58px;background:var(--chrome);display:flex;align-items:center;gap:20px;padding:0 22px;position:sticky;top:0;z-index:30}
+  .brand{color:#fff;font-weight:900;font-size:15px}
+  nav{display:flex;gap:4px;margin-left:10px;flex:1}
+  nav a{color:#94a3b8;font-size:13px;font-weight:700;text-decoration:none;padding:7px 12px;border-radius:8px}
+  nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,.08)}
+  nav a.logout{margin-left:auto;color:#f87171}
+  .wrap{max-width:1000px;margin:0 auto;padding:26px 22px}
+  h1{font-size:22px;margin-bottom:4px}.sub{color:var(--slate);font-size:13px;margin-bottom:18px}
+  .kpis{display:flex;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;min-width:150px}
+  .kpi .n{font-size:24px;font-weight:900}.kpi .l{font-size:12px;color:var(--slate);font-weight:700}
+  table{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden}
+  th,td{text-align:left;padding:12px 14px;font-size:13px;border-bottom:1px solid var(--line)}
+  th{background:#f8fafc;color:var(--slate);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:none}
+  .badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
+  .b-active{background:#f0fdf4;color:var(--green)}.b-canceled{background:#fef2f2;color:var(--red)}.b-incomplete,.b-past_due{background:#fffbeb;color:var(--amber)}
+  .empty{padding:40px;text-align:center;color:var(--muted);font-weight:700}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">PP Admin</div>
+    <nav>
+      <a href="admin-dashboard.html">Overview</a><a href="admin-users.html">Users</a>
+      <a href="admin-reports.html">Reports</a><a href="admin-charities.html">Charities</a>
+      <a href="admin-subscriptions.html" class="active">Subscriptions</a><a href="#" class="logout" data-logout>Log out</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <h1>Subscriptions & revenue</h1>
+    <div class="sub">Active plans and recent billing events.</div>
+    <div class="kpis">
+      <div class="kpi"><div class="n" id="k-active">—</div><div class="l">Active subscriptions</div></div>
+      <div class="kpi"><div class="n" id="k-revenue">—</div><div class="l">Total recorded revenue</div></div>
+    </div>
+    <table><thead><tr><th>User</th><th>Role</th><th>Plan</th><th>Status</th><th>Renews</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script>
+    function row(s) {
+      return '<tr><td>' + PP.ui.escape(s.full_name || s.email) + '</td><td style="text-transform:capitalize">' + PP.ui.escape(s.role) + '</td>' +
+        '<td>' + PP.ui.escape(s.plan) + '</td>' +
+        '<td><span class="badge b-' + s.status + '">' + s.status + '</span></td>' +
+        '<td>' + (s.current_period_end ? PP.ui.date(s.current_period_end) : '—') + '</td></tr>';
+    }
+    async function load() {
+      try {
+        var res = await Promise.all([PP.api.admin.subscriptions(), PP.api.admin.overview()]);
+        var subs = res[0].subscriptions || [];
+        var ov = res[1];
+        document.getElementById('k-active').textContent = ov.active_subscriptions;
+        document.getElementById('k-revenue').textContent = PP.ui.money(ov.revenue_cents);
+        document.getElementById('rows').innerHTML = subs.length ? subs.map(row).join('') : '<tr><td colspan="5" class="empty">No subscriptions yet.</td></tr>';
+      } catch (e) { PP.ui.toast(e.message || 'Could not load', 'error'); }
+    }
+    document.addEventListener('pp:auth', load);
+  </script>
+</body>
+</html>

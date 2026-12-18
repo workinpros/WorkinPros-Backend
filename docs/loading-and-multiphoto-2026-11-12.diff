@@ -1,0 +1,201 @@
+--- a/mobile/src/media.ts
++++ b/mobile/src/media.ts
+@@ -148,8 +148,18 @@
+   }
+ }
+ 
+-/** Library multi-select for Junk It. Camera still captures one shot at a time. */
+-export async function pickImages(fromCamera: boolean, why?: string, limit = 8): Promise<PickedImage[]> {
++/**
++ * Library multi-select (Junk It, portfolio, chat). Camera still captures one
++ * shot at a time. `ordered` shows numbered badges in the iOS picker and
++ * returns photos in the order they were tapped; tapping a selected photo
++ * again deselects it (system picker behavior).
++ */
++export async function pickImages(
++  fromCamera: boolean,
++  why?: string,
++  limit = 8,
++  opts?: { ordered?: boolean },
++): Promise<PickedImage[]> {
+   if (fromCamera) {
+     const one = await pickImage(true, why);
+     return one ? [one] : [];
+@@ -172,6 +182,7 @@
+     ...IMAGE_OPTS,
+     allowsMultipleSelection: true,
+     selectionLimit: limit,
++    ...(opts?.ordered ? { orderedSelection: true } : {}),
+   });
+   if (shot.canceled || !shot.assets?.length) return [];
+   const out: PickedImage[] = [];
+@@ -180,6 +191,10 @@
+     if (picked) out.push(picked);
+     if (out.length >= limit) break;
+   }
+-  return Promise.all(out.map(toJpeg));
++  // One conversion at a time: up to 8 full-resolution HEIC decodes at once
++  // can spike memory on older iPhones. Order is preserved.
++  const converted: PickedImage[] = [];
++  for (const p of out) converted.push(await toJpeg(p));
++  return converted;
+ }
+ 
+--- a/mobile/src/screens/messageScreens.tsx
++++ b/mobile/src/screens/messageScreens.tsx
+@@ -29,7 +29,7 @@
+ import { api, ApiError, fileUrl, getToken } from '../api';
+ import { useAuth } from '../auth';
+ import { destForRole } from '../dest';
+-import { pickImage } from '../media';
++import { pickImage, pickImages } from '../media';
+ import { beginRead, captureRead, createReadGate, goneMessage, isObsoleteRead, readIsCurrent, runRead, settleCurrentRead } from '../http';
+ import { isOnline } from '../net';
+ import { METHOD_LABEL, normalizePayLinks, parsePayShare, sharePayMessage, type PayLink, type PayShare } from '../pay';
+@@ -50,7 +50,7 @@
+   type ThreadProject,
+ } from '../inbox';
+ import { emitUnreadChange, subscribePushPoke, subscribeUnread } from '../unread';
+-import { BrandBar, BrandBarTitle, BrandLoading } from '../brandLogo';
++import { BrandBar, BrandBarTitle } from '../brandLogo';
+ import { StatusPill } from '../dashVisual';
+ import { projectStatusLabel } from '../labels';
+ import { Avatar, Button, Empty, ErrorBox, Screen, Skeleton, useTkn } from '../ui';
+@@ -254,6 +254,8 @@
+ // shipped one and load-older works on it. Flip on only for a camera
+ // test; the exit ramp is flipping it back.
+ const THREAD_FLASHLIST = false;
++// Request 2 (Nov 12): photos per chat pick — same cap as portfolio multi-add.
++const CHAT_PHOTO_LIMIT = 8;
+ // Breathing room between the composer and the keyboard's suggestion bar when
+ // the keyboard is open (Instagram keeps a visible gap; ours sat flush).
+ // Library signs (verified in the package source, build 63): the sticky view
+@@ -1158,6 +1160,8 @@
+       client_id: clientId,
+     };
+     nearBottom.current = true;
++    // Sent before the first open landed: reveal now so the bubble is seen.
++    if (!landedRef.current) land();
+     setPending((cur) => [...cur, temp]);
+     try {
+       const res = await api.messages.send(id, body, clientId);
+@@ -1176,37 +1180,77 @@
+       Alert.alert('You’re offline', 'Your photo wasn’t sent.');
+       return;
+     }
+-    const picked = await pickImage(fromCamera);
+-    if (!picked) return;
++    // Camera: one shot, unchanged. Library: multi-select, up to
++    // CHAT_PHOTO_LIMIT, numbered in tap order; tapping a selected photo
++    // again deselects it (system picker).
++    const picks = fromCamera
++      ? await pickImage(true).then((p) => (p ? [p] : []))
++      : await pickImages(false, 'Choose photos to send in this chat.', CHAT_PHOTO_LIMIT, { ordered: true });
++    if (!picks.length) return;
+     if (!activeRef.current) return; // Step 2: the chat switched while picking.
+-    // Optimistic, same as a text send (Inbox Round 2): the photo bubble —
++    // Optimistic, same as a text send (Inbox Round 2): every photo bubble —
+     // showing the local image — and the cleared composer land in the same
+-    // moment; the upload runs in the background and the server row swaps
+-    // in when it returns. Step 9: the send carries a client_id and the
+-    // server checks it BEFORE storing the file, so a retry never uploads
+-    // or posts the photo twice.
++    // moment; uploads run in the background and each server row swaps in
++    // when it returns. Step 9: EACH photo carries its own client_id and the
++    // server checks it BEFORE storing the file, so a retry never uploads or
++    // posts that photo twice, and never re-sends the photos that landed.
++    // The composer caption rides the FIRST photo only.
+     const caption = (composerHandle.current?.getText() || '').trim();
+-    const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+-    const tempId = `local-${clientId}`;
+-    const temp = {
+-      id: tempId, conversation_id: id, sender_id: me || user?.id || '', body: caption,
+-      attachment_key: null, attachment_mime: 'image/jpeg', attachment_name: picked.name,
+-      local_uri: picked.uri,
+-      read_at: null, created_at: new Date().toISOString(), pending: true,
+-      client_id: clientId,
+-    };
++    const base = Date.now();
++    const temps = picks.map((picked, i) => {
++      const clientId = `${base}-${i}-${Math.random().toString(36).slice(2, 10)}`;
++      return {
++        id: `local-${clientId}`, conversation_id: id, sender_id: me || user?.id || '',
++        body: i === 0 ? caption : '',
++        attachment_key: null, attachment_mime: 'image/jpeg', attachment_name: picked.name,
++        local_uri: picked.uri,
++        // +i ms keeps the bubbles in pick order in the timeline sort.
++        read_at: null, created_at: new Date(base + i).toISOString(), pending: true,
++        client_id: clientId,
++      };
++    });
+     composerHandle.current?.clear();
+     nearBottom.current = true;
+-    setPending((cur) => [...cur, temp]);
+-    try {
+-      const res = await api.messages.sendAttachment(id, picked.uri, caption, picked.name, clientId);
+-      void api.analytics('message_sent', {});
+-      landSentRow(tempId, res);
+-    } catch (e) {
+-      failOrRetry(temp, e, () => {
+-        if (caption) composerHandle.current?.restore(caption);
+-        Alert.alert('Photo not sent', `Your photo for ${peer?.name || 'them'} wasn't sent${caption ? ' — its caption is saved as a draft in that chat' : ''}.`);
+-      });
++    if (!landedRef.current) land();
++    setPending((cur) => [...cur, ...temps]);
++    // One upload at a time, so the server stores the photos in the order
++    // they were picked.
++    let alerted = false;
++    for (let i = 0; i < temps.length; i++) {
++      const temp = temps[i];
++      try {
++        const res = await api.messages.sendAttachment(id, temp.local_uri, temp.body, temp.attachment_name, temp.client_id);
++        void api.analytics('message_sent', {});
++        landSentRow(temp.id, res);
++      } catch (e) {
++        const status = typeof (e as any)?.status === 'number' ? (e as any).status : -1;
++        if (status >= 400 && status < 500) {
++          // The server refused. 401/403 refuse the whole batch (signed out,
++          // not allowed): drop every unsent bubble. Anything else (too
++          // large, bad type) refuses THIS photo only: drop it, carry on.
++          // At most one alert per batch.
++          const wholeBatch = status === 401 || status === 403;
++          const dropped = wholeBatch ? temps.slice(i) : [temp];
++          const dropIds = new Set(dropped.map((t) => t.id));
++          setPending((cur) => cur.filter((m) => !dropIds.has(m.id)));
++          const lostCaption = dropped.find((t) => t.body)?.body || '';
++          if (lostCaption) composerHandle.current?.restore(lostCaption);
++          if (!alerted) {
++            alerted = true;
++            Alert.alert(
++              wholeBatch || dropped.length > 1 ? 'Photos not sent' : 'Photo not sent',
++              `${wholeBatch ? 'Your photos' : 'A photo'} for ${peer?.name || 'them'} wasn't sent${lostCaption ? ' — the caption is saved as a draft in that chat' : ''}.`,
++            );
++          }
++          if (wholeBatch) break;
++          continue;
++        }
++        // Network-class failure: this photo and the ones not yet tried stay
++        // as failed bubbles; each retries on its own with its own client_id.
++        const rest = new Set(temps.slice(i).map((t) => t.id));
++        setPending((cur) => cur.map((m) => (rest.has(m.id) ? { ...m, failed: true } : m)));
++        break;
++      }
+     }
+   }
+ 
+@@ -1467,7 +1511,6 @@
+                 <ActivityIndicator color={t.primary} />
+               </View>
+             ) : null}
+-            {loading && !msgs.length && !loadErr ? <BrandLoading label="Loading conversation" /> : null}
+             {!loading && !msgs.length && !loadErr ? (
+               <Text maxFontSizeMultiplier={1.2} style={{ color: t.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center', paddingVertical: 24 }}>
+                 {peer?.name ? `Say hello to ${peer.name}.` : 'No messages in this conversation yet.'}
+@@ -1529,7 +1572,6 @@
+                 <ActivityIndicator color={t.primary} />
+               </View>
+             ) : null}
+-            {loading && !msgs.length && !loadErr ? <BrandLoading label="Loading conversation" /> : null}
+             {!loading && !msgs.length && !loadErr ? (
+               <Text maxFontSizeMultiplier={1.2} style={{ color: t.textMuted, fontSize: 14, lineHeight: 20, textAlign: 'center', paddingVertical: 24 }}>
+                 {peer?.name ? `Say hello to ${peer.name}.` : 'No messages in this conversation yet.'}

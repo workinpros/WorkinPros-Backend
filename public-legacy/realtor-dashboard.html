@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Property Pros Realtor</title>
+  <meta name="description" content="Your Property Pros Realtor Pro dashboard — manage clients, projects, deadlines, and referrals." />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --gold: #b45309; --gold-dark: #92400e; --gold-light: #fef3c7;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6; --white: #fff;
+      --green: #16a34a; --green-light: #f0fdf4;
+      --red: #dc2626; --red-light: #fef2f2;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --amber: #d97706; --amber-light: #fffbeb;
+      --font: 'Manrope', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); min-height: 100vh; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── HEADER ── */
+    header { background: #1c1007; height: 60px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,.06); }
+    .hw-brand { display: flex; align-items: center; gap: 10px; }
+    .hw-logo { width: 32px; height: 32px; border-radius: 9px; background: var(--gold); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; flex-shrink: 0; }
+    .hw-brand-name { font-size: 17px; font-weight: 900; color: #fff; }
+    .hw-brand-name span { color: #fcd34d; }
+    .hw-header-right { display: flex; align-items: center; gap: 6px; }
+    .hw-bell { position: relative; width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: #9ca3af; cursor: pointer; transition: all .15s; }
+    .hw-bell:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .hw-bell-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; background: var(--gold); border-radius: 50%; border: 2px solid var(--dark); }
+    .hw-avatar-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; cursor: pointer; border: 2px solid rgba(255,255,255,.15); transition: border-color .15s; }
+    .hw-avatar-btn:hover { border-color: rgba(255,255,255,.4); }
+    .hw-hamburger { width: 38px; height: 38px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; background: transparent; border: none; transition: background .15s; }
+    .hw-hamburger:hover { background: rgba(255,255,255,.08); }
+    .hw-hamburger span { display: block; width: 20px; height: 2px; background: #9ca3af; border-radius: 2px; transition: all .25s; }
+    .hw-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); background: #fff; }
+    .hw-hamburger.open span:nth-child(2) { opacity: 0; }
+    .hw-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); background: #fff; }
+
+    /* ── DRAWER ── */
+    .hw-drawer { display: none; position: fixed; top: 60px; right: 0; width: 280px; bottom: 0; background: #1c1007; border-left: 1px solid rgba(255,255,255,.07); z-index: 99; flex-direction: column; padding: 12px; box-shadow: -8px 0 32px rgba(0,0,0,.3); overflow-y: auto; }
+    .hw-drawer.open { display: flex; }
+    .hw-drawer-section { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #4b5563; padding: 10px 10px 4px; }
+    .hw-drawer-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; color: #9ca3af; transition: all .15s; margin-bottom: 2px; }
+    .hw-drawer-link:hover, .hw-drawer-link.active { background: rgba(255,255,255,.06); color: #fff; }
+    .hw-drawer-divider { height: 1px; background: rgba(255,255,255,.07); margin: 8px 4px; }
+    .hw-drawer-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
+    .hw-drawer-user { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+    .hw-drawer-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--gold); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; flex-shrink: 0; }
+    .hw-drawer-username { font-size: 13px; font-weight: 800; color: #fff; }
+    .hw-drawer-role { font-size: 11px; color: #6b7280; }
+    .hw-drawer-logout { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 800; color: #fcd34d; transition: all .15s; }
+    .hw-drawer-logout:hover { background: rgba(180,83,9,.15); }
+    .hw-overlay { display: none; position: fixed; inset: 0; top: 60px; background: rgba(0,0,0,.4); z-index: 98; }
+    .hw-overlay.open { display: block; }
+
+    /* ── WELCOME STRIP ── */
+    .welcome-strip { background: #1c1007; padding: 24px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .welcome-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #6b7280; margin-bottom: 6px; }
+    .welcome-name { font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px; margin-bottom: 4px; }
+    .welcome-sub { font-size: 13px; color: #9ca3af; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .realtor-badge { background: var(--gold); color: #fff; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .w-btn { padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 7px; border: none; }
+    .w-btn-gold { background: var(--gold); color: #fff; }
+    .w-btn-gold:hover { background: var(--gold-dark); }
+    .w-btn-ghost { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.15) !important; }
+    .w-btn-ghost:hover { background: rgba(255,255,255,.13); }
+
+    /* ── STATS STRIP ── */
+    .stats-strip { background: var(--white); border-bottom: 1px solid var(--border); display: flex; }
+    .stat-cell { flex: 1; text-align: center; padding: 14px 16px; border-right: 1px solid var(--border); }
+    .stat-cell:last-child { border-right: none; }
+    .stat-cell-num { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 3px; }
+    .stat-cell-label { font-size: 11px; font-weight: 700; color: var(--gray); }
+
+    /* ── LAYOUT ── */
+    .layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 60px - 54px - 60px); }
+
+    /* ── SIDEBAR ── */
+    .sidebar { background: #1c1007; border-right: 1px solid var(--border); padding: 16px 10px; position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; }
+    .sb-section { margin-bottom: 22px; }
+    .sb-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #9ca3af; padding: 4px 10px 8px; }
+    .nav-item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--gray); transition: all .15s; margin-bottom: 2px; }
+    .nav-item:hover { background: var(--bg); color: var(--dark); }
+    .nav-item.active { background: var(--gold-light); color: var(--gold); font-weight: 800; }
+    .nav-count { margin-left: auto; background: var(--gold); color: #fff; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px; }
+
+    /* ── MAIN ── */
+    .content { padding: 22px 24px 60px; min-width: 0; }
+
+    /* ── CARDS ── */
+    .card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; margin-bottom: 14px; }
+    .card-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .card-title { font-size: 14px; font-weight: 900; }
+    .card-link { font-size: 12px; font-weight: 800; color: var(--gold); }
+
+    /* ── QUICK ACTIONS ── */
+    .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .qa { background: var(--white); border: 1px solid var(--border); border-radius: 13px; padding: 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; transition: all .15s; }
+    .qa:hover { border-color: var(--gold); background: var(--gold-light); }
+    .qa-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+    .qa-label { font-size: 12px; font-weight: 900; color: var(--dark); }
+    .qa-sub { font-size: 11px; color: var(--gray); font-weight: 700; }
+
+    /* ── PIPELINE CARD ── */
+    .pipeline-card { background: var(--dark); border-radius: 16px; padding: 20px 22px; margin-bottom: 14px; position: relative; overflow: hidden; }
+    .pipeline-card::before { content: ''; position: absolute; top: -40px; right: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgba(180,83,9,.12); }
+    .pc-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #6b7280; margin-bottom: 6px; }
+    .pc-title { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: -0.5px; margin-bottom: 4px; }
+    .pc-sub { font-size: 12px; color: #9ca3af; font-weight: 700; margin-bottom: 16px; }
+    .pc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .pc-stat { background: rgba(255,255,255,.06); border-radius: 10px; padding: 12px; text-align: center; }
+    .pc-stat-num { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 3px; }
+    .pc-stat-label { font-size: 10px; color: #6b7280; font-weight: 700; }
+
+    /* ── CLIENT ROW ── */
+    .client-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f9fafb; transition: background .15s; }
+    .client-row:last-child { border-bottom: none; }
+    .client-row:hover { background: #f9fafb; }
+    .client-av { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; flex-shrink: 0; }
+    .client-info { flex: 1; min-width: 0; }
+    .client-name { font-size: 13px; font-weight: 900; color: var(--dark); margin-bottom: 2px; }
+    .client-meta { font-size: 11px; color: var(--gray); font-weight: 700; display: flex; gap: 8px; }
+    .client-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .stage-badge { font-size: 10px; font-weight: 900; padding: 2px 9px; border-radius: 999px; }
+    .stage-buyer   { background: var(--blue-light); color: var(--blue); }
+    .stage-seller  { background: var(--gold-light); color: var(--gold); }
+    .stage-closing { background: var(--green-light); color: var(--green); }
+    .btn-post { padding: 6px 12px; border-radius: 8px; background: var(--gold); color: #fff; border: none; font-size: 11px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: background .15s; white-space: nowrap; }
+    .btn-post:hover { background: var(--gold-dark); }
+
+    /* ── DEADLINE ROW ── */
+    .deadline-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f9fafb; }
+    .deadline-row:last-child { border-bottom: none; }
+    .dl-date { width: 44px; height: 44px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+    .dl-day { font-size: 16px; font-weight: 900; line-height: 1; }
+    .dl-mon { font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .dl-urgent { background: #fef2f2; }
+    .dl-day.urgent { color: var(--red); }
+    .dl-mon.urgent { color: var(--red); }
+    .dl-soon { background: var(--gold-light); }
+    .dl-day.soon { color: var(--gold); }
+    .dl-mon.soon { color: var(--gold); }
+    .dl-ok { background: var(--green-light); }
+    .dl-day.ok { color: var(--green); }
+    .dl-mon.ok { color: var(--green); }
+    .dl-info { flex: 1; min-width: 0; }
+    .dl-title { font-size: 13px; font-weight: 900; color: var(--dark); margin-bottom: 2px; }
+    .dl-meta { font-size: 11px; color: var(--gray); font-weight: 700; }
+    .dl-days { font-size: 12px; font-weight: 900; flex-shrink: 0; }
+
+    /* ── PROJECT ROW ── */
+    .project-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f9fafb; }
+    .project-row:last-child { border-bottom: none; }
+    .pr-icon { font-size: 20px; flex-shrink: 0; }
+    .pr-info { flex: 1; min-width: 0; }
+    .pr-title { font-size: 13px; font-weight: 900; color: var(--dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+    .pr-meta { font-size: 11px; color: var(--gray); font-weight: 700; }
+    .pr-status { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; flex-shrink: 0; }
+    .prs-active  { background: var(--gold-light); color: var(--gold); }
+    .prs-quoted  { background: var(--blue-light); color: var(--blue); }
+    .prs-done    { background: var(--green-light); color: var(--green); }
+
+    /* ── REFERRAL CARD ── */
+    .ref-card { background: linear-gradient(135deg, #1c1007, #2d1a00); border: 1px solid rgba(180,83,9,.25); border-radius: 16px; padding: 20px 22px; margin-bottom: 14px; }
+    .ref-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+    .ref-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #6b7280; margin-bottom: 6px; }
+    .ref-amount { font-size: 28px; font-weight: 900; color: #4ade80; letter-spacing: -1px; }
+    .ref-sub { font-size: 12px; color: #9ca3af; font-weight: 700; }
+    .ref-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .ref-stat { background: rgba(255,255,255,.06); border-radius: 10px; padding: 12px; text-align: center; }
+    .ref-stat-num { font-size: 18px; font-weight: 900; color: #fff; }
+    .ref-stat-label { font-size: 10px; color: #6b7280; font-weight: 700; margin-top: 3px; }
+    .ref-link-box { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+    .ref-link-url { font-size: 12px; font-weight: 700; color: #9ca3af; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ref-copy-btn { padding: 6px 13px; background: var(--gold); color: #fff; border: none; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: background .15s; white-space: nowrap; }
+    .ref-copy-btn:hover { background: var(--gold-dark); }
+
+    /* ── TOAST ── */
+    .toast { position: fixed; bottom: 28px; right: 28px; background: var(--dark); color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 800; z-index: 200; display: flex; align-items: center; gap: 8px; transform: translateY(20px); opacity: 0; transition: all .25s; pointer-events: none; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .quick-grid { grid-template-columns: repeat(2, 1fr); }
+      .pc-grid { grid-template-columns: repeat(2, 1fr); }
+      .ref-grid { grid-template-columns: repeat(3, 1fr); }
+      .welcome-strip { padding: 20px; }
+    }
+    @media (max-width: 600px) {
+      .quick-grid { grid-template-columns: repeat(2, 1fr); }
+      .pc-grid { grid-template-columns: repeat(2, 1fr); }
+      .ref-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  
+    /* dark-sidebar link palette (scoped) */
+    .sidebar .nav-item { color: rgba(255,255,255,.65); }
+    .sidebar .nav-item:hover { background: rgba(255,255,255,.08); color:#fff; }
+    .sidebar .nav-item.active { background: var(--gold); color:#fff; }
+    .sidebar .nav-item.active .nav-count { background:#fff; color:var(--gold); }
+    .sidebar .nav-section, .sidebar .nav-label { color: #fcd34d; }
+    .need-tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800}
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <a href="realtor-dashboard.html" class="hw-brand">
+    <div class="hw-logo">PP</div>
+    <div class="hw-brand-name"><span>Property</span> Pros</div>
+  </a>
+  <div class="hw-header-right">
+    <a href="realtor-notifications.html" class="hw-bell">
+      <i data-lucide="bell" style="width:18px;height:18px"></i>
+      <div class="hw-bell-dot" id="re-bell-dot" style="display:none"></div>
+    </a>
+    <div class="hw-avatar-btn" id="re-avatar" onclick="toggleHwMenu()">··</div>
+    <button class="hw-hamburger" id="hw-hamburger" onclick="toggleHwMenu()" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="hw-overlay" id="hw-overlay" onclick="closeHwMenu()"></div>
+
+<!-- ── DRAWER ── -->
+<div class="hw-drawer" id="hw-drawer">
+  <div class="hw-drawer-section">Workspace</div>
+  <a href="realtor-dashboard.html" class="hw-drawer-link active"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="realtor-projects.html" class="hw-drawer-link"><i data-lucide="briefcase" size="15"></i> My Projects</a>
+  <a href="realtor-clients.html" class="hw-drawer-link"><i data-lucide="users" size="15"></i> Clients</a>
+  <a href="realtor-messages.html" class="hw-drawer-link"><i data-lucide="message-square" size="15"></i> Messages</a>
+  <a href="realtor-notifications.html" class="hw-drawer-link"><i data-lucide="bell" size="15"></i> Notifications</a>
+  <div class="hw-drawer-divider"></div>
+  <div class="hw-drawer-section">Account</div>
+  <a href="realtor-billing.html" class="hw-drawer-link"><i data-lucide="credit-card" size="15"></i> Plan & Billing</a>
+  <a href="realtor-settings.html" class="hw-drawer-link"><i data-lucide="settings" size="15"></i> Settings</a>
+  <div class="hw-drawer-footer">
+    <div class="hw-drawer-user">
+      <div class="hw-drawer-avatar" id="re-drawer-avatar">··</div>
+      <div>
+        <div class="hw-drawer-username" id="re-drawer-name">&nbsp;</div>
+        <div class="hw-drawer-role" id="re-drawer-role">Realtor</div>
+      </div>
+    </div>
+    <a href="index.html" class="hw-drawer-logout"><i data-lucide="log-out" size="15"></i> Log out</a>
+  </div>
+</div>
+
+<!-- ── WELCOME STRIP ── -->
+<div class="welcome-strip">
+  <div>
+    <div class="welcome-eyebrow">Welcome back</div>
+    <div class="welcome-name" id="re-welcome-name">&nbsp;</div>
+    <div class="welcome-sub" id="re-welcome-sub">
+      <span class="realtor-badge"><i data-lucide="home" style="width:10px;height:10px"></i> Realtor</span>
+    </div>
+  </div>
+  <div class="welcome-actions">
+    <a href="realtor-clients.html" class="w-btn w-btn-gold"><i data-lucide="user-plus" style="width:15px;height:15px"></i> Add client</a>
+    <a href="realtor-clients.html" class="w-btn w-btn-ghost"><i data-lucide="users" style="width:15px;height:15px"></i> My clients</a>
+    <a href="find-a-pro.html" class="w-btn w-btn-ghost"><i data-lucide="search" style="width:15px;height:15px"></i> Find a Pro</a>
+  </div>
+</div>
+
+<!-- ── STATS STRIP ── -->
+<div class="stats-strip">
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--gold)">0</div>
+    <div class="stat-cell-label">Active clients</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--blue)">0</div>
+    <div class="stat-cell-label">Requests out</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:#7c3aed">0</div>
+    <div class="stat-cell-label">Transactions</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--green)">0</div>
+    <div class="stat-cell-label">Ready to close</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num">0</div>
+    <div class="stat-cell-label">New messages</div>
+  </div>
+</div>
+
+<!-- ── LAYOUT ── -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-section">
+      <div class="sb-label">Workspace</div>
+      <a href="realtor-dashboard.html" class="nav-item active"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="realtor-projects.html" class="nav-item"><i data-lucide="briefcase" size="15"></i> My Projects</a>
+      <a href="realtor-clients.html" class="nav-item"><i data-lucide="users" size="15"></i> Clients</a>
+      <a href="realtor-messages.html" class="nav-item"><i data-lucide="message-square" size="15"></i> Messages</a>
+      <a href="realtor-notifications.html" class="nav-item"><i data-lucide="bell" size="15"></i> Notifications</a>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Account</div>
+      <a href="realtor-billing.html" class="nav-item"><i data-lucide="credit-card" size="15"></i> Plan & Billing</a>
+      <a href="realtor-settings.html" class="nav-item"><i data-lucide="settings" size="15"></i> Settings</a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="content">
+
+    <!-- OVERVIEW -->
+    <div class="pipeline-card">
+      <div class="pc-label">Your workspace</div>
+      <div class="pc-title" id="re-pc-title">0 active clients</div>
+      <div class="pc-sub" id="re-pc-sub">Add your first client to get started</div>
+      <div class="pc-grid">
+        <div class="pc-stat"><div class="pc-stat-num" id="re-pc-clients">0</div><div class="pc-stat-label">Clients</div></div>
+        <div class="pc-stat"><div class="pc-stat-num" id="re-pc-requests">0</div><div class="pc-stat-label">Requests</div></div>
+        <div class="pc-stat"><div class="pc-stat-num" id="re-pc-transactions">0</div><div class="pc-stat-label">Transactions</div></div>
+        <div class="pc-stat"><div class="pc-stat-num" id="re-pc-leads">0</div><div class="pc-stat-label">Profile leads</div></div>
+      </div>
+    </div>
+
+    <!-- QUICK ACTIONS -->
+    <div class="quick-grid">
+      <a href="realtor-clients.html" class="qa">
+        <div class="qa-icon" style="background:var(--gold-light)"><i data-lucide="user-plus" style="width:20px;height:20px;color:var(--gold)"></i></div>
+        <div class="qa-label">Add Client</div>
+        <div class="qa-sub">Start a new one</div>
+      </a>
+      <a href="realtor-clients.html" class="qa">
+        <div class="qa-icon" style="background:var(--blue-light)"><i data-lucide="users" style="width:20px;height:20px;color:var(--blue)"></i></div>
+        <div class="qa-label">My Clients</div>
+        <div class="qa-sub" id="re-qa-clients">0 active</div>
+      </a>
+      <a href="realtor-clients.html" class="qa">
+        <div class="qa-icon" style="background:#f5f3ff"><i data-lucide="clipboard-check" style="width:20px;height:20px;color:#7c3aed"></i></div>
+        <div class="qa-label">Transactions</div>
+        <div class="qa-sub" id="re-qa-tx">0 open</div>
+      </a>
+      <a href="find-a-pro.html" class="qa">
+        <div class="qa-icon" style="background:var(--green-light)"><i data-lucide="search" style="width:20px;height:20px;color:var(--green)"></i></div>
+        <div class="qa-label">Find a Pro</div>
+        <div class="qa-sub">Browse local pros</div>
+      </a>
+    </div>
+
+    <!-- NEW PROFILE LEADS -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">New leads from your profile</div>
+        <a href="realtor-clients.html" class="card-link">View all &rarr;</a>
+      </div>
+      <div id="re-leads-list">
+        <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No leads yet. Publish your <a href="realtor-profile.html" style="color:var(--gold);text-decoration:none">public profile</a> to start capturing leads.</div>
+      </div>
+    </div>
+
+    <!-- CLIENTS + ON-DEMAND REQUESTS -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Active clients</div><a href="realtor-clients.html" class="card-link">View all &rarr;</a></div>
+        <div id="re-clients-list">
+          <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No clients yet. <a href="realtor-clients.html" style="color:var(--gold);text-decoration:none">Add your first client →</a></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">On-demand requests</div><a href="realtor-post-project.html" class="card-link">Post one &rarr;</a></div>
+        <div id="re-projects-list">
+          <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No requests posted yet. Post repairs or prep work on behalf of a client.</div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <i data-lucide="check-circle" size="15" style="color:var(--green)"></i>
+  <span id="toast-msg">Copied!</span>
+</div>
+
+<script>
+function toggleHwMenu() {
+  const drawer = document.getElementById('hw-drawer');
+  const burger = document.getElementById('hw-hamburger');
+  const overlay = document.getElementById('hw-overlay');
+  const isOpen = drawer.classList.contains('open');
+  drawer.classList.toggle('open', !isOpen);
+  burger.classList.toggle('open', !isOpen);
+  overlay.classList.toggle('open', !isOpen);
+  document.body.style.overflow = isOpen ? '' : 'hidden';
+}
+function closeHwMenu() {
+  document.getElementById('hw-drawer').classList.remove('open');
+  document.getElementById('hw-hamburger').classList.remove('open');
+  document.getElementById('hw-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+window.addEventListener('resize', () => { if (window.innerWidth > 1100) closeHwMenu(); });
+document.querySelectorAll('.hw-drawer-link, .hw-drawer-logout').forEach(el => {
+  el.addEventListener('click', closeHwMenu);
+});
+
+function copyRef() {
+  navigator.clipboard.writeText('https://propertypros.com/join?ref=sarah-rivera-kw')
+    .then(() => showToast('Referral link copied!'))
+    .catch(() => showToast('propertypros.com/join?ref=sarah-rivera-kw'));
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+<script>lucide.createIcons();</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Live realtor dashboard: real clients, projects, leads + fresh empty states ──
+    (function () {
+      var ICON = { Roofing: 'home', 'Driveways & Paving': 'wrench', Masonry: 'wrench', Painting: 'paintbrush',
+        Landscaping: 'trees', Electrical: 'zap', Plumbing: 'droplet', 'Junk Removal': 'trash-2', HVAC: 'wind', Handyman: 'wrench' };
+      var AVCOLORS = ['#7c3aed', '#1e40af', '#0f766e', '#9a3412', '#b45309', '#be185d'];
+
+      function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+      function initials(n) { return (n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '··'; }
+      function setStat(label, value) {
+        document.querySelectorAll('.stat-cell').forEach(function (cell) {
+          var l = cell.querySelector('.stat-cell-label'), n = cell.querySelector('.stat-cell-num');
+          if (l && n && l.textContent.trim().toLowerCase() === label.toLowerCase()) n.textContent = value;
+        });
+      }
+      function fillIdentity(user) {
+        if (!user) return;
+        var name = user.full_name || (user.email || '').split('@')[0] || 'there';
+        setText('re-welcome-name', name);
+        setText('re-avatar', initials(user.full_name || user.email));
+        setText('re-drawer-avatar', initials(user.full_name || user.email));
+        setText('re-drawer-name', name);
+      }
+
+      function clientRow(c, i) {
+        var color = AVCOLORS[i % AVCOLORS.length];
+        return '<div class="client-row"><div class="client-av" style="background:' + color + '">' + initials(c.name) + '</div>' +
+          '<div class="client-info"><div class="client-name">' + PP.ui.escape(c.name) + '</div>' +
+          '<div class="client-meta"><span>' + PP.ui.escape(c.address || c.email || c.phone || '—') + '</span></div></div>' +
+          '<div class="client-right"><a href="realtor-clients.html"><button class="btn-post">Open</button></a></div></div>';
+      }
+
+      function projectRow(p) {
+        var n = p.quote_count || 0;
+        var status = p.status === 'completed' || p.status === 'closed'
+          ? '<span class="pr-status prs-done">✓ Done</span>'
+          : (n > 0 ? '<span class="pr-status prs-quoted">' + n + ' quote' + (n === 1 ? '' : 's') + '</span>'
+            : '<span class="pr-status prs-active">' + PP.ui.escape(p.status) + '</span>');
+        return '<div class="project-row"><div class="pr-icon"><i data-lucide="' + (ICON[p.category] || 'wrench') + '" style="width:16px;height:16px;color:var(--gold)"></i></div>' +
+          '<div class="pr-info"><div class="pr-title">' + PP.ui.escape(p.title) + '</div>' +
+          '<div class="pr-meta">Posted ' + PP.ui.timeAgo(p.created_at) + '</div></div>' + status + '</div>';
+      }
+
+      function leadRow(l) {
+        // Leads submitted by a signed-in user carry user_id → the realtor can reply in-app.
+        var msgBtn = l.user_id
+          ? '<a href="realtor-messages.html?to=' + encodeURIComponent(l.user_id) + '" ' +
+            'style="padding:6px 12px;border-radius:8px;background:var(--gold);color:#fff;font-size:11px;font-weight:800;' +
+            'text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px">💬 Message</a>'
+          : '';
+        return '<div class="client-row"><div class="client-av" style="background:var(--gold)">' + initials(l.name) + '</div>' +
+          '<div class="client-info"><div class="client-name">' + PP.ui.escape(l.name) + '</div>' +
+          '<div class="client-meta"><span>' + PP.ui.escape(l.intent || 'inquiry') + ' · ' + PP.ui.escape(l.contact || '') + '</span></div></div>' +
+          '<div class="client-right" style="display:flex;align-items:center;gap:10px;font-size:11px;font-weight:800;color:var(--gray);white-space:nowrap">' +
+          msgBtn + PP.ui.timeAgo(l.created_at) + '</div></div>';
+      }
+
+      function fill(id, items, render, empty) {
+        var host = document.getElementById(id);
+        if (host) host.innerHTML = items.length ? items.map(render).join('') : empty;
+      }
+
+      async function load(user) {
+        fillIdentity(user || (PP.auth && PP.auth.current && PP.auth.current()));
+        var r = await Promise.allSettled([
+          PP.api.clients.dashboard(), PP.api.clients.list(), PP.api.projects.list(),
+          PP.api.realtors.myLeads(), PP.api.transactions.list(),
+          PP.api.realtors.myProfile(), PP.api.notifications.unreadCount(),
+        ]);
+        var dash = r[0].value || {};
+        var clients = (r[1].value && r[1].value.clients) || [];
+        var projects = (r[2].value && r[2].value.projects) || [];
+        var leadsRes = r[3].value || { leads: [] };
+        var leads = leadsRes.leads || [];
+        var txns = (r[4].value && r[4].value.transactions) || [];
+        var prof = r[5].value && r[5].value.profile;
+        var unread = r[6].value || {};
+
+        var requestsOut = projects.filter(function (p) { return p.status === 'open' || p.status === 'quoted'; }).length;
+        var readyToClose = projects.filter(function (p) { return p.status === 'booked' || p.status === 'in_progress'; }).length;
+
+        // Stat strip
+        setStat('Active clients', clients.length);
+        setStat('Requests out', requestsOut);
+        setStat('Transactions', txns.length);
+        setStat('Ready to close', readyToClose);
+        setStat('New messages', unread.messages || 0);
+
+        // Identity sub line
+        if (prof && prof.brokerage) {
+          setText('re-welcome-sub', prof.brokerage);
+          setText('re-drawer-role', 'Realtor · ' + prof.brokerage);
+        }
+
+        // Pipeline card
+        setText('re-pc-title', clients.length + ' active client' + (clients.length === 1 ? '' : 's'));
+        setText('re-pc-sub', requestsOut + ' request' + (requestsOut === 1 ? '' : 's') + ' out · ' + txns.length + ' transaction' + (txns.length === 1 ? '' : 's') + ' · ' + leads.length + ' lead' + (leads.length === 1 ? '' : 's'));
+        setText('re-pc-clients', clients.length);
+        setText('re-pc-requests', requestsOut);
+        setText('re-pc-transactions', txns.length);
+        setText('re-pc-leads', leads.length);
+
+        // Quick-action sublabels
+        setText('re-qa-clients', clients.length + ' active');
+        setText('re-qa-tx', txns.length + ' open');
+
+        // Bell dot
+        var dot = document.getElementById('re-bell-dot');
+        if (dot) dot.style.display = (unread.count || unread.messages) ? 'block' : 'none';
+
+        // Lists
+        fill('re-leads-list', leads.slice(0, 5), leadRow,
+          '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No leads yet. Publish your <a href="realtor-profile.html" style="color:var(--gold);text-decoration:none">public profile</a> to start capturing leads.</div>');
+        fill('re-clients-list', clients.slice(0, 5), clientRow,
+          '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No clients yet. <a href="realtor-clients.html" style="color:var(--gold);text-decoration:none">Add your first client →</a></div>');
+        fill('re-projects-list', projects.slice(0, 5), projectRow,
+          '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No requests posted yet. Post repairs or prep work on behalf of a client.</div>');
+        if (window.lucide) lucide.createIcons();
+      }
+      document.addEventListener('pp:auth', function (e) { load(e && e.detail).catch(function () {}); });
+      if (window.PP && PP.onActivity) PP.onActivity(function () { load(PP.auth.current()).catch(function () {}); });
+    })();
+  </script>
+</body>
+</html>

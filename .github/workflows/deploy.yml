@@ -1,0 +1,118 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Production is Worker `workinpros` (account ea6d98f94290a780d1b4180d4098a7ff).
+# GitHub secret CLOUDFLARE_API_TOKEN must be a valid Cloudflare API token with
+# Workers Scripts Edit, D1 Edit, Workers KV Storage Edit, and Workers R2 Storage
+# Edit on that account. Account ID comes from wrangler.toml — do not override it
+# with a second secret. Deploy uses --keep-vars so dashboard/CLI vars and the
+# existing Worker secrets (SESSION_HMAC_KEY, STRIPE_SECRET_KEY, META_CAPI_ACCESS_TOKEN)
+# are not wiped.
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Worker deps
+        run: npm ci
+
+      - name: Install frontend deps
+        run: npm --prefix frontend ci
+
+      - name: Type-check Worker
+        run: npm run type-check
+
+      - name: Build Astro SPA → dist/
+        run: npm run build
+
+  deploy:
+    # Ordinary pushes and pull requests only run verify. Production deploy,
+    # remote D1 migrations, and the remote QA-fixture update run only when
+    # someone manually starts this workflow on main.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Worker deps
+        run: npm ci
+
+      - name: Install frontend deps
+        run: npm --prefix frontend ci
+
+      - name: Build Astro SPA → dist/
+        run: npm run build
+
+      - name: Apply D1 migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          command: d1 migrations apply propertypros-db --remote
+
+      # --file uses D1 /import (auth 10000 on this Account API Token).
+      # --command uses D1 /query, which this token can already call via migrations apply.
+      # SQL is read from scripts/hide-qa-fixtures.sql unchanged; comments are skipped.
+      - name: Hide QA fixture listings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import sys
+
+          raw = Path("scripts/hide-qa-fixtures.sql").read_text()
+          executable = []
+          for line in raw.splitlines():
+              stripped = line.lstrip()
+              if stripped.startswith("--") or stripped == "":
+                  continue
+              executable.append(line)
+          sql = "\n".join(executable).strip()
+          if not sql:
+              sys.exit("hide-qa-fixtures.sql contained no executable SQL")
+          for stmt in (part.strip() for part in sql.split(";") if part.strip()):
+              verb = stmt.split(None, 1)[0].upper()
+              if verb != "UPDATE":
+                  sys.exit(f"refusing non-UPDATE statement in hide-qa-fixtures.sql: {verb}")
+          result = subprocess.run(
+              [
+                  "npx",
+                  "wrangler",
+                  "d1",
+                  "execute",
+                  "propertypros-db",
+                  "--remote",
+                  "--command",
+                  sql,
+              ],
+              check=False,
+          )
+          sys.exit(result.returncode)
+          PY
+
+      - name: Deploy Worker + assets
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          command: deploy --keep-vars

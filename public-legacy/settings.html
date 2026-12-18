@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Manage your Property Pros contractor account settings, profile, and verification status." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile Settings — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626;
+      --red-dark: #b91c1c;
+      --red-light: #fef2f2;
+      --dark: #111827;
+      --dark2: #1f2937;
+      --dark3: #374151;
+      --gray: #6b7280;
+      --border: #e5e7eb;
+      --bg: #f3f4f6;
+      --white: #ffffff;
+      --green: #16a34a;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--dark);
+      display: block; min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+
+
+
+
+    .sb-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--red); display: flex; align-items: center;
+      justify-content: center; font-weight: 900; font-size: 13px; color: #fff;
+    }
+
+    .sb-title { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .sb-title .red { color: #f87171; }
+
+
+    .sb-section-label {
+      font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+      color: #4b5563; font-weight: 800; padding: 10px 8px 4px;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 700; color: #9ca3af;
+      cursor: pointer; margin-bottom: 2px;
+      text-decoration: none; transition: all .15s;
+    }
+
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { background: var(--red); color: #fff; }
+    .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+    .nav-badge {
+      margin-left: auto; background: var(--red); color: #fff;
+      font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px;
+    }
+
+    .nav-item.active .nav-badge { background: rgba(255,255,255,.25); }
+
+
+
+
+
+
+
+
+    /* MAIN */
+    .main { flex: 1; padding: 28px; max-width: 860px; }
+
+    .topbar {
+      display: flex; justify-content: space-between;
+      align-items: flex-start; margin-bottom: 24px;
+    }
+
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+
+    .btn {
+      padding: 10px 18px; border-radius: 10px; font-size: 13px;
+      font-weight: 800; cursor: pointer; font-family: var(--font);
+      transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none;
+    }
+
+    .btn-red { background: var(--red); color: #fff; border: none; }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-outline { background: var(--white); color: var(--dark); border: 1px solid var(--border); }
+    .btn-outline:hover { background: var(--bg); }
+
+    /* TABS */
+    .tabs {
+      display: flex; gap: 4px; margin-bottom: 22px;
+      background: var(--white); padding: 6px;
+      border-radius: 14px; border: 1px solid var(--border);
+      width: fit-content;
+    }
+
+    .tab {
+      padding: 8px 16px; border-radius: 10px; font-size: 13px;
+      font-weight: 800; cursor: pointer; transition: all .15s;
+      border: none; background: none; font-family: var(--font); color: var(--gray);
+    }
+
+    .tab.active { background: var(--dark); color: #fff; }
+    .tab:hover:not(.active) { background: var(--bg); color: var(--dark); }
+
+    /* CARDS */
+    .card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px; margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 15px; font-weight: 900; margin-bottom: 4px;
+    }
+
+    .card-sub { font-size: 13px; color: var(--gray); margin-bottom: 20px; }
+
+    /* FORM */
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .form-row.single { grid-template-columns: 1fr; }
+    .form-row.triple { grid-template-columns: 1fr 1fr 1fr; }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+    label {
+      font-size: 12px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--dark3);
+    }
+
+    input[type="text"], input[type="email"], input[type="tel"],
+    input[type="url"], select, textarea {
+      padding: 11px 14px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px; font-family: var(--font);
+      color: var(--dark); background: var(--white);
+      transition: border-color .15s; width: 100%;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(220,38,38,.08);
+    }
+
+    textarea { resize: vertical; min-height: 100px; line-height: 1.6; }
+
+    /* AVATAR UPLOAD */
+    .avatar-upload {
+      display: flex; align-items: center; gap: 20px; margin-bottom: 22px;
+    }
+
+    .avatar-big {
+      width: 72px; height: 72px; border-radius: 18px;
+      background: var(--dark); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 22px; flex-shrink: 0;
+    }
+
+    .avatar-actions { display: flex; flex-direction: column; gap: 6px; }
+    .avatar-hint { font-size: 12px; color: var(--gray); }
+
+    /* SERVICES TAGS */
+    .services-grid {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px;
+    }
+
+    .service-tag {
+      padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 700;
+      cursor: pointer; border: 1px solid var(--border);
+      background: var(--white); color: var(--dark); transition: all .15s;
+    }
+
+    .service-tag.selected {
+      background: var(--dark); color: #fff; border-color: var(--dark);
+    }
+
+    .service-tag:hover:not(.selected) { border-color: var(--red); color: var(--red); }
+
+    /* TOGGLE */
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .toggle-label { font-size: 14px; font-weight: 700; }
+    .toggle-sub { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    .toggle {
+      width: 42px; height: 24px; border-radius: 999px;
+      background: var(--red); position: relative;
+      cursor: pointer; flex-shrink: 0; transition: background .2s;
+      border: none;
+    }
+
+    .toggle::after {
+      content: ''; width: 18px; height: 18px; background: #fff;
+      border-radius: 50%; position: absolute; top: 3px; right: 3px;
+      transition: right .2s;
+    }
+
+    .toggle.off { background: var(--border); }
+    .toggle.off::after { right: 21px; }
+
+    /* PHOTO GRID */
+    .photo-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 4px;
+    }
+
+    .photo-slot {
+      aspect-ratio: 1; border-radius: 12px; border: 1.5px dashed var(--border);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; transition: all .15s; background: var(--bg);
+      color: var(--gray); font-size: 12px; font-weight: 700; gap: 6px;
+    }
+
+    .photo-slot:hover { border-color: var(--red); color: var(--red); background: var(--red-light); }
+    .photo-slot .plus { font-size: 24px; font-weight: 300; }
+
+    .photo-filled {
+      aspect-ratio: 1; border-radius: 12px; background: var(--dark2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px; color: #fff; position: relative; overflow: hidden;
+    }
+
+    /* DANGER ZONE */
+    .danger-zone {
+      border: 1px solid #fecaca; border-radius: 16px;
+      padding: 20px; background: #fff5f5;
+    }
+
+    .danger-title { font-size: 14px; font-weight: 900; color: #991b1b; margin-bottom: 4px; }
+    .danger-sub { font-size: 13px; color: #b91c1c; margin-bottom: 14px; }
+    .btn-danger { background: none; border: 1.5px solid #dc2626; color: #dc2626; padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); }
+    .btn-danger:hover { background: var(--red); color: #fff; }
+
+    /* SAVE BAR */
+    .save-bar {
+      position: sticky; bottom: 0; background: var(--white);
+      border-top: 1px solid var(--border); padding: 14px 0;
+      display: flex; justify-content: flex-end; gap: 10px;
+      margin-top: 10px;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    @media (max-width: 900px) {
+  
+      .form-row, .form-row.triple { grid-template-columns: 1fr; }
+      .photo-grid { grid-template-columns: repeat(2, 1fr); }
+      .tabs { flex-wrap: wrap; }
+    }
+    @media (max-width:768px) { aside { display:none !important; } }
+
+    
+
+    /* ── TIME SLOT GRID ── */
+    .ts-day-row { border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+    .ts-day-row.day-on { border-color:#fecaca; }
+    .ts-day-header { display:flex; align-items:center; gap:12px; padding:11px 16px; background:var(--white); cursor:pointer; user-select:none; }
+    .ts-day-row.day-on .ts-day-header { background:#fef2f2; }
+    .ts-day-label { font-size:13px; font-weight:900; width:38px; color:var(--gray); flex-shrink:0; }
+    .ts-day-row.day-on .ts-day-label { color:var(--red); }
+    .ts-slot-preview { flex:1; font-size:11px; font-weight:700; color:var(--gray); }
+    .ts-day-row.day-on .ts-slot-preview { color:var(--red); }
+    .ts-toggle { width:38px; height:21px; border-radius:999px; background:var(--border); position:relative; flex-shrink:0; transition:background .2s; pointer-events:none; }
+    .ts-day-row.day-on .ts-toggle { background:var(--red); }
+    .ts-toggle::after { content:''; position:absolute; top:2px; left:2px; width:17px; height:17px; border-radius:50%; background:#fff; transition:left .2s; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+    .ts-day-row.day-on .ts-toggle::after { left:19px; }
+    .ts-slots-wrap { display:none; padding:12px 16px 16px; border-top:1px solid #fecaca; background:var(--white); }
+    .ts-day-row.day-on .ts-slots-wrap { display:block; }
+    .ts-time-group { margin-bottom:12px; }
+    .ts-group-label { font-size:10px; font-weight:900; text-transform:uppercase; letter-spacing:1px; color:#9ca3af; margin-bottom:6px; }
+    .ts-slots { display:flex; flex-wrap:wrap; gap:6px; }
+    .ts-slot { padding:7px 13px; border-radius:8px; border:1px solid var(--border); background:var(--bg); font-size:12px; font-weight:800; color:var(--gray); cursor:pointer; transition:all .15s; user-select:none; }
+    .ts-slot:hover { border-color:#fca5a5; color:var(--red); }
+    .ts-slot.slot-on { background:#fef2f2; border-color:#fecaca; color:var(--red); }
+    .ts-select-row { display:flex; gap:6px; margin-bottom:10px; }
+    .ts-select-btn { padding:4px 10px; border-radius:6px; border:1px solid var(--border); background:var(--white); font-size:10px; font-weight:800; cursor:pointer; font-family:inherit; color:var(--gray); transition:all .15s; }
+    .ts-select-btn:hover { border-color:var(--red); color:var(--red); }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+  </style>
+<style data-pp-sidebar-override>
+/* Always-red contractor sidebar — consistent with the dashboard (matches how the
+   property owner sidebar is always green). Overrides the prototype's white aside. */
+aside{background:#7f1d1d!important;border-right:1px solid rgba(255,255,255,.08)!important;border-top:none!important}
+aside a{color:rgba(255,255,255,.72)!important;background:transparent!important}
+aside a:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
+aside a[style*="fef2f2"]{background:#dc2626!important;color:#fff!important}
+aside div[style*="color:#dc2626"]{color:#fca5a5!important}
+</style>
+</head>
+<body>
+  <header style="background:#7f1d1d;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)">
+    <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#dc2626;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#f87171">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#dc2626;border-radius:50%;border:2px solid #111827"></div>
+      </a>
+      <div onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">KH</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#7f1d1d;border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Main</div>
+    <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="leads.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="zap" size="15"></i> Leads</a>
+    <a href="quotes.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="send" size="15"></i> My Quotes</a>
+    <a href="messages.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="message-circle" size="15"></i> Messages</a>
+    <a href="schedule.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="calendar" size="15"></i> Schedule</a>    <div style="height:1px;background:rgba(255,255,255,.07);margin:8px 4px"></div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Business</div>
+    <a href="billing.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="credit-card" size="15"></i> Billing</a>
+    <a href="notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="bell-ring" size="15"></i> Notifications</a>
+    <a href="settings.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.06);text-decoration:none;margin-bottom:2px;transition:background .15s"><i data-lucide="settings" size="15"></i> Settings</a>
+    <div style="height:1px;background:rgba(255,255,255,.07);margin:8px 4px"></div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Help</div>
+    <a href="contractor-guide.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="book" size="15"></i> Contractor Guide</a>
+    <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="life-buoy" size="15"></i> Support</a>
+    <div style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px">
+        <div style="width:36px;height:36px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff">KH</div>
+        <div><div style="font-size:13px;font-weight:800;color:#fff">Kevin Hernandez</div><div style="font-size:11px;color:#6b7280">Pro · Apex Roofing Group</div></div>
+      </div>
+      <a href="index.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:800;color:#f87171;text-decoration:none;transition:background .15s" onmouseover="this.style.background='rgba(220,38,38,.1)'" onmouseout="this.style.background='transparent'"><i data-lucide="log-out" size="15"></i> Log out</a>
+    </div>
+  </div>
+
+
+<div style="display:flex;min-height:calc(100vh - 60px)">
+    <aside style="width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;border-top:3px solid #dc2626;padding:20px 14px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto">
+      <div style="margin-bottom:20px">
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Main</div>
+        <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="layout-dashboard" style="width:16px;height:16px;flex-shrink:0"></i> Dashboard</a>
+        <a href="leads.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="zap" style="width:16px;height:16px;flex-shrink:0"></i> Leads<span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">4</span></a>
+        <a href="quotes.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="send" style="width:16px;height:16px;flex-shrink:0"></i> My Quotes<span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">7</span></a>
+        <a href="messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="message-circle" style="width:16px;height:16px;flex-shrink:0"></i> Messages<span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">3</span></a>
+        <a href="schedule.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="calendar" style="width:16px;height:16px;flex-shrink:0"></i> Schedule</a>      </div>
+      <div style="margin-bottom:20px">
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Business</div>
+        <a href="billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="credit-card" style="width:16px;height:16px;flex-shrink:0"></i> Billing</a>
+        <a href="notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="bell-ring" style="width:16px;height:16px;flex-shrink:0"></i> Notifications</a>
+        <a href="settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;background:#fef2f2;color:#dc2626;font-weight:800;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:16px;height:16px;flex-shrink:0"></i> Settings</a>
+      </div>
+      <div>
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Help</div>
+        <a href="contractor-guide.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="book" style="width:16px;height:16px;flex-shrink:0"></i> Contractor guide</a>
+        <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="life-buoy" style="width:16px;height:16px;flex-shrink:0"></i> Support</a>
+      </div>
+    </aside>
+  <div style="flex:1;min-width:0">
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="page-title">Profile settings</div>
+        <div class="page-sub">Manage how you appear to Property Owners on Property Pros.</div>
+      </div>
+      <a href="dashboard.html" class="btn btn-outline">← Back to dashboard</a>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('business')">Business info</button>
+      <button class="tab" onclick="switchTab('services')">Services</button>
+      <button class="tab" onclick="switchTab('portfolio')">Portfolio</button>
+      <button class="tab" onclick="switchTab('payments')">Linked payments</button>
+      <button class="tab" onclick="switchTab('notifications')">Notifications</button>
+      <button class="tab" onclick="switchTab('security')">Security</button>
+    </div>
+
+    <!-- BUSINESS INFO -->
+    <div class="tab-content active" id="tab-business">
+      <div class="card">
+        <div class="card-title">Business profile</div>
+        <div class="card-sub">This info appears on your public profile and in search results.</div>
+
+        <div class="avatar-upload">
+          <div class="avatar-big" id="pf-avatar">KH</div>
+          <div class="avatar-actions">
+            <button class="btn btn-outline" style="font-size:12px;padding:8px 14px" onclick="document.getElementById('pf-logo-file').click()">Upload logo / photo</button>
+            <input type="file" id="pf-logo-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="ppUploadLogo(this)">
+            <div class="avatar-hint">JPG or PNG, max 2MB. Square image recommended.</div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Business name</label>
+            <input id="pf-business" type="text" value="" />
+          </div>
+          <div class="form-group">
+            <label>Owner name</label>
+            <input id="pf-owner" type="text" value="" />
+          </div>
+        </div>
+
+        <div class="form-row single">
+          <div class="form-group">
+            <label>Business description</label>
+            <textarea id="pf-bio"></textarea>
+          </div>
+        </div>
+
+        <div class="form-row triple">
+          <div class="form-group">
+            <label>Phone number</label>
+            <input id="pf-phone" type="tel" value="" />
+          </div>
+          <div class="form-group">
+            <label>Email address</label>
+            <input id="pf-email" type="email" value="" readonly style="background:var(--bg);color:var(--gray);cursor:not-allowed" />
+            <div style="font-size:11px;font-weight:700;color:var(--gray);margin-top:5px">Your email is your sign-in and can't be changed here.</div>
+          </div>
+          <div class="form-group">
+            <label>Website</label>
+            <input id="pf-website" type="url" placeholder="https://yoursite.com" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Street address <span style="color:var(--red)">*</span></label>
+            <input id="pf-street" type="text" data-pp-address placeholder="123 Main St" />
+          </div>
+          <div class="form-group">
+            <label>Unit / Suite <span style="font-weight:600;color:var(--gray)">(optional)</span></label>
+            <input id="pf-unit" type="text" placeholder="Suite 200" />
+          </div>
+        </div>
+
+        <div class="form-row triple">
+          <div class="form-group">
+            <label>City <span style="color:var(--red)">*</span></label>
+            <input id="pf-city" type="text" value="" />
+          </div>
+          <div class="form-group">
+            <label>State <span style="color:var(--red)">*</span></label>
+            <select id="pf-state">
+              <option value="">Select…</option>
+              <option>Rhode Island</option>
+              <option>Massachusetts</option>
+              <option>Connecticut</option>
+              <option>Maine</option>
+              <option>New Hampshire</option>
+              <option>Vermont</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>ZIP code <span style="color:var(--red)">*</span></label>
+            <input id="pf-zipcode" type="text" placeholder="02903" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Years in business</label>
+            <input id="pf-years" type="text" value="" />
+          </div>
+          <div class="form-group">
+            <label>License number</label>
+            <input id="pf-license" type="text" value="" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SERVICES -->
+    <div class="tab-content" id="tab-services">
+      <div class="card">
+        <div class="card-title">Services you offer</div>
+        <div class="card-sub">Select everything you're able to do. This is shown on your public profile and determines which leads you receive.</div>
+        <div class="services-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">
+
+          <div style="grid-column:1/-1;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:#9ca3af;padding-top:10px;margin-bottom:2px">Exterior</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🏠 Roofing</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🛣️ Driveway paving</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🧱 Masonry</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🚧 Fence installation</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🪵 Deck building</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🪟 Window replacement</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🚪 Door installation</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🏡 Siding</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🪜 Gutters & downspouts</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🎨 Exterior painting</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🧹 Pressure washing</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🏚️ Chimney service</div>
+
+          <div style="grid-column:1/-1;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:#9ca3af;padding-top:10px;margin-bottom:2px">Interior</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🛁 Bathroom remodel</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🍳 Kitchen remodel</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🏗️ Basement finishing</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🎨 Interior painting</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🪵 Flooring</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🔌 Electrical</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🚿 Plumbing</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">❄️ HVAC / AC</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">💡 Lighting installation</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🔒 Locks & security</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🧱 Drywall & plastering</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🪛 Furniture assembly</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🔧 General handyman</div>
+
+          <div style="grid-column:1/-1;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:#9ca3af;padding-top:10px;margin-bottom:2px">Outdoor & Property</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🌿 Landscaping</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🌳 Tree removal / trimming</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🏊 Pool service</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🚛 Junk removal</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">❄️ Snow removal</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🏗️ General contracting</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🧱 Foundation repair</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">📦 Moving & hauling</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🔑 Property management</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🐜 Pest control</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🔆 Solar panel installation</div>
+          <div class="service-tag" onclick="this.classList.toggle('selected')">🚗 Garage door repair</div>
+
+        </div>
+
+        <!-- Custom service input -->
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+          <div style="font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:#9ca3af;margin-bottom:10px">Don't see your service? Add it</div>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;min-height:10px" id="custom-service-chips"></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="custom-service-input" type="text" placeholder="e.g. EV charger installation, Chimney sweep..." maxlength="50"
+              style="flex:1;padding:9px 14px;border:1px solid var(--border);border-radius:9px;font-size:13px;font-family:inherit;outline:none;transition:border-color .15s"
+              onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor='var(--border)'"
+              onkeydown="if(event.key==='Enter'){addCustomService2();event.preventDefault()}" />
+            <button onclick="addCustomService2()" style="padding:9px 18px;border-radius:9px;background:var(--red);color:#fff;border:none;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0">+ Add service</button>
+          </div>
+          <div style="margin-top:8px;font-size:11px;font-weight:700;color:#9ca3af;display:flex;align-items:center;gap:5px">
+            <i data-lucide="info" style="width:12px;height:12px"></i>
+            Custom services go for review and appear in the marketplace once approved — usually within 24 hours.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Service area</div>
+        <div class="card-sub">Define where you're willing to take jobs.</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Base zip code</label>
+            <input id="pf-zip" type="text" placeholder="ZIP code" />
+            <div style="font-size:11px;color:var(--gray);font-weight:700;margin-top:5px">Leads are matched to this ZIP within your travel radius.</div>
+          </div>
+          <div class="form-group">
+            <label>Travel radius</label>
+            <select id="pf-radius">
+              <option value="10">10 miles</option>
+              <option value="25" selected>25 miles</option>
+              <option value="50">50 miles</option>
+              <option value="100">100 miles</option>
+              <option value="9999">Statewide / no limit</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- LEAD PREFERENCES -->
+      <div class="card" id="lead-preferences">
+        <div class="card-title">🎯 Lead preferences</div>
+        <div class="card-sub">Control exactly what kinds of leads you receive. The more specific you are, the better your matches.</div>
+
+        <!-- ── LEAD STATUS ─────────────────────────────────── -->
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border);margin-bottom:20px">
+          <div>
+            <div style="font-size:14px;font-weight:800;color:var(--dark)">Public profile visible</div>
+            <div style="font-size:12px;font-weight:700;color:var(--gray);margin-top:2px">Show your business in the Find-a-Pro directory. Turn off to hide your public profile.</div>
+          </div>
+          <label style="position:relative;width:44px;height:24px;cursor:pointer;flex-shrink:0">
+            <input type="checkbox" checked id="accepting-leads-toggle" style="opacity:0;width:0;height:0" onchange="ppVisibilityToggle(this)">
+            <span style="position:absolute;inset:0;background:var(--red);border-radius:999px;transition:.3s" id="lead-status-bg"></span>
+            <span style="position:absolute;top:3px;left:23px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.3s" id="lead-status-thumb"></span>
+          </label>
+        </div>
+
+        <!-- ── BUDGET RANGE ───────────────────────────────── -->
+        <div style="margin-bottom:20px;padding-bottom:20px;border-bottom:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.8px;color:var(--gray);margin-bottom:12px">Minimum project budget</div>
+          <div style="font-size:12px;font-weight:700;color:var(--gray);margin-bottom:10px;line-height:1.6">Only receive leads where the property owner's budget meets your minimum. Leads below this threshold won't appear in your feed.</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px" id="budget-chips">
+            <div class="budget-chip" data-budget="500" onclick="selectBudget(this,'500')" style="border:2px solid var(--border);border-radius:10px;padding:10px;text-align:center;cursor:pointer;transition:all .15s">
+              <div style="font-size:13px;font-weight:900">$500+</div>
+              <div style="font-size:10px;color:var(--gray);font-weight:700;margin-top:2px">Any job</div>
+            </div>
+            <div class="budget-chip" data-budget="1000" onclick="selectBudget(this,'1000')" style="border:2px solid var(--border);border-radius:10px;padding:10px;text-align:center;cursor:pointer;transition:all .15s">
+              <div style="font-size:13px;font-weight:900">$1,000+</div>
+              <div style="font-size:10px;color:var(--gray);font-weight:700;margin-top:2px">Small jobs</div>
+            </div>
+            <div class="budget-chip selected" data-budget="2500" onclick="selectBudget(this,'2500')" style="border:2px solid var(--red);border-radius:10px;padding:10px;text-align:center;cursor:pointer;transition:all .15s;background:#fef2f2">
+              <div style="font-size:13px;font-weight:900;color:var(--red)">$2,500+</div>
+              <div style="font-size:10px;color:var(--red);font-weight:700;margin-top:2px">Mid-size</div>
+            </div>
+            <div class="budget-chip" data-budget="5000" onclick="selectBudget(this,'5000')" style="border:2px solid var(--border);border-radius:10px;padding:10px;text-align:center;cursor:pointer;transition:all .15s">
+              <div style="font-size:13px;font-weight:900">$5,000+</div>
+              <div style="font-size:10px;color:var(--gray);font-weight:700;margin-top:2px">Large jobs</div>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="saveLeadPrefs()" style="padding:11px 24px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;transition:background .15s">Save lead preferences</button>
+      </div>
+
+      <!-- QUICK JOBS SETTINGS -->
+      <div class="card">
+        <div class="card-title">📅 Job availability</div>
+        <div class="card-sub">Set which days and time slots you're available for Quick Jobs — property owners see this when you respond to their post. Which job types you see is controlled by your services above; how far, by your travel radius.</div>
+
+        <div id="qj-sections">
+
+          <!-- ── SECTION 3: AVAILABILITY ── -->
+          <div style="margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--border)">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.8px;color:var(--gray)">Availability — time slots</div>
+              <div style="display:flex;gap:6px">
+                <button onclick="copyMonToAll()" style="padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--white);font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;color:var(--gray)">Copy Mon to all</button>
+                <button onclick="clearAllSlots()" style="padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--white);font-size:11px;font-weight:800;cursor:pointer;font-family:inherit;color:var(--gray)">Clear all</button>
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:var(--gray);margin-bottom:14px;line-height:1.6">Set which days and time slots you're available to take Quick Jobs. Property Owners will see your availability when you respond to their post.</div>
+            <div id="ts-grid" style="display:flex;flex-direction:column;gap:6px"></div>
+          </div>
+
+          <button onclick="saveQjSettings(this)" style="padding:11px 24px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;transition:background .15s">Save availability</button>
+
+        </div><!-- /qj-sections -->
+      </div>
+
+   <!-- PORTFOLIO -->    </div>
+
+    <!-- PORTFOLIO -->
+    <div class="tab-content" id="tab-portfolio">
+      <div class="card">
+        <div class="card-title">Project photos</div>
+        <div class="card-sub">Upload before/after photos of completed jobs. Strong portfolios get more leads.</div>
+        <div class="photo-grid" id="portfolio-grid">
+          <div class="photo-slot" onclick="document.getElementById('portfolio-file').click()"><div class="plus">+</div><div>Add photo</div></div>
+        </div>
+        <input type="file" id="portfolio-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="ppUploadPhoto(this)">
+      </div>
+
+      <div class="card">
+        <div class="card-title">Verification &amp; badges</div>
+        <div class="card-sub">Get verified to earn a badge on your public profile and win more jobs.</div>
+
+        <!-- Status banner (shown once a submission exists) -->
+        <div id="verify-status" style="display:none"></div>
+
+        <!-- Submission form (shown only before submitting, or after a denial) -->
+        <div id="verify-form">
+          <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.8px;color:var(--gray);margin-bottom:10px">Choose your verification tier</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+            <div class="vtier" data-tier="1" onclick="ppSelectTier(1)" style="border:2px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;transition:all .15s">
+              <div style="font-size:11px;font-weight:900;letter-spacing:.5px;margin-bottom:6px">TIER 1 — LICENSED &amp; INSURED</div>
+              <div style="font-size:12px;color:var(--gray);font-weight:700;margin-bottom:6px">Roofing, Electrical, Plumbing, HVAC, General Contracting, Structural Masonry.</div>
+              <div style="font-size:11px;color:var(--gray);font-weight:700">Requires license #, insurance certificate &amp; business license. Manual review.</div>
+            </div>
+            <div class="vtier" data-tier="2" onclick="ppSelectTier(2)" style="border:2px solid var(--border);border-radius:12px;padding:16px;cursor:pointer;transition:all .15s">
+              <div style="font-size:11px;font-weight:900;letter-spacing:.5px;margin-bottom:6px">TIER 2 — VERIFIED</div>
+              <div style="font-size:12px;color:var(--gray);font-weight:700;margin-bottom:6px">Landscaping, Painting, Junk Removal, Handyman, Cleaning &amp; more.</div>
+              <div style="font-size:11px;color:var(--gray);font-weight:700">Confirmed email + phone. Optional supporting documents.</div>
+            </div>
+          </div>
+
+          <!-- Tier 1 fields -->
+          <div id="vtier1-fields" style="display:none">
+            <div class="form-row single"><div class="form-group">
+              <label>State license number</label>
+              <input id="v-license" type="text" placeholder="e.g. RI-2024-04821" />
+            </div></div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Insurance certificate <span style="color:var(--red)">*</span></label>
+                <input id="v-insurance" type="file" accept="image/*,application/pdf" style="padding:8px;font-size:13px" />
+                <div class="v-filehint" id="v-insurance-name" style="font-size:11px;color:var(--gray);font-weight:700;margin-top:4px"></div>
+              </div>
+              <div class="form-group">
+                <label>Business license</label>
+                <input id="v-biz" type="file" accept="image/*,application/pdf" style="padding:8px;font-size:13px" />
+                <div class="v-filehint" id="v-biz-name" style="font-size:11px;color:var(--gray);font-weight:700;margin-top:4px"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tier 2 fields -->
+          <div id="vtier2-fields" style="display:none">
+            <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:12px;font-weight:700;color:var(--gray);margin-bottom:14px">
+              Tier 2 confirms your identity from your email &amp; phone. Add any supporting documents below to speed up review.
+            </div>
+          </div>
+
+          <!-- Shared: other supporting documents -->
+          <div id="vother-wrap" style="display:none">
+            <div class="form-row single"><div class="form-group">
+              <label>Other supporting documents <span style="font-weight:600;color:var(--gray)">(optional)</span></label>
+              <input id="v-other" type="file" accept="image/*,application/pdf" multiple style="padding:8px;font-size:13px" />
+              <div class="v-filehint" id="v-other-name" style="font-size:11px;color:var(--gray);font-weight:700;margin-top:4px"></div>
+            </div></div>
+            <button class="btn btn-red" id="v-submit-btn" onclick="ppSubmitVerification(this)" disabled style="opacity:.5">Submit for review</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <!-- LINKED PAYMENTS -->
+    <div class="tab-content" id="tab-payments">
+      <div class="card">
+        <div class="card-title">Get paid your way</div>
+        <div class="card-sub">Link the ways clients can send you money from chat. Clients only see the methods you've linked here.</div>
+
+        <div style="display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--border, #e5e7eb);border-radius:12px;margin-bottom:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:14px;font-weight:800">Debit card (instant, through Property Pros)</div>
+            <div style="font-size:12px;color:#6b7280;font-weight:600;margin-top:2px" id="pl-debit-meta">Checking…</div>
+          </div>
+          <button class="btn btn-red" id="pl-debit-btn" onclick="ppDebitOnboard(this)">Link debit card</button>
+        </div>
+        <div style="font-size:12px;color:#6b7280;font-weight:600;margin:0 2px 18px;line-height:1.6">
+          Card payments from clients are processed securely by Stripe and land in the payout account you set up — the same one your job payouts use. Your card number is never stored on Property Pros.
+        </div>
+
+        <div style="display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--border, #e5e7eb);border-radius:12px;margin-bottom:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:14px;font-weight:800">Apple Pay</div>
+            <div style="font-size:12px;color:#6b7280;font-weight:600;margin-top:2px" id="pl-apple_pay-meta">Not linked</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input id="pl-apple_pay-input" placeholder="Phone or email" style="max-width:200px;padding:9px 12px;font-size:13px;border:1px solid #e5e7eb;border-radius:9px;font-family:inherit" />
+            <button class="btn btn-red" style="font-size:12px;padding:9px 14px" onclick="ppSaveLink('apple_pay', this)">Link</button>
+            <button class="btn btn-outline" style="font-size:12px;padding:9px 14px;display:none" id="pl-apple_pay-unlink" onclick="ppUnlinkPay('apple_pay', this)">Unlink</button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--border, #e5e7eb);border-radius:12px;margin-bottom:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:14px;font-weight:800">Venmo</div>
+            <div style="font-size:12px;color:#6b7280;font-weight:600;margin-top:2px" id="pl-venmo-meta">Not linked</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input id="pl-venmo-input" placeholder="@username" style="max-width:200px;padding:9px 12px;font-size:13px;border:1px solid #e5e7eb;border-radius:9px;font-family:inherit" />
+            <button class="btn btn-red" style="font-size:12px;padding:9px 14px" onclick="ppSaveLink('venmo', this)">Link</button>
+            <button class="btn btn-outline" style="font-size:12px;padding:9px 14px;display:none" id="pl-venmo-unlink" onclick="ppUnlinkPay('venmo', this)">Unlink</button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:14px;padding:16px;border:1px solid var(--border, #e5e7eb);border-radius:12px;margin-bottom:10px;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <div style="font-size:14px;font-weight:800">Zelle</div>
+            <div style="font-size:12px;color:#6b7280;font-weight:600;margin-top:2px" id="pl-zelle-meta">Not linked</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input id="pl-zelle-input" placeholder="Phone or email enrolled with Zelle" style="max-width:200px;padding:9px 12px;font-size:13px;border:1px solid #e5e7eb;border-radius:9px;font-family:inherit" />
+            <button class="btn btn-red" style="font-size:12px;padding:9px 14px" onclick="ppSaveLink('zelle', this)">Link</button>
+            <button class="btn btn-outline" style="font-size:12px;padding:9px 14px;display:none" id="pl-zelle-unlink" onclick="ppUnlinkPay('zelle', this)">Unlink</button>
+          </div>
+        </div>
+
+        <div style="font-size:12px;color:#6b7280;font-weight:600;margin-top:6px;line-height:1.6">
+          🔒 Your handles are only shown to clients you already have a conversation with. Apple Pay, Venmo, and Zelle payments happen app-to-app — collect them like a cash payment.
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-notifications">
+      <div class="card">
+        <div class="card-title">Notification preferences</div>
+        <div class="card-sub">Control how and when Property Pros contacts you.</div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">New lead alerts</div>
+            <div class="toggle-sub">Get notified when a matching lead is posted in your area</div>
+          </div>
+          <button class="toggle" onclick="this.classList.toggle('off')"></button>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Message notifications</div>
+            <div class="toggle-sub">Alerts when a property owner sends you a new message</div>
+          </div>
+          <button class="toggle" onclick="this.classList.toggle('off')"></button>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Quote accepted</div>
+            <div class="toggle-sub">Know instantly when a property owner accepts your quote</div>
+          </div>
+          <button class="toggle" onclick="this.classList.toggle('off')"></button>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Review notifications</div>
+            <div class="toggle-sub">Get notified when a property owner leaves you a review</div>
+          </div>
+          <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECURITY -->
+    <div class="tab-content" id="tab-security">
+      <div class="card">
+        <div class="card-title">Change password</div>
+        <div class="card-sub">Use a strong, unique password for your account.</div>
+        <div class="form-row single">
+          <div class="form-group">
+            <label>Current password</label>
+            <input id="sec-cur" type="password" placeholder="••••••••" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>New password</label>
+            <input id="sec-new" type="password" placeholder="At least 8 characters" />
+          </div>
+          <div class="form-group">
+            <label>Confirm new password</label>
+            <input id="sec-conf" type="password" placeholder="••••••••" />
+          </div>
+        </div>
+        <div style="margin-top:14px"><button class="btn btn-red" id="sec-update-btn" onclick="ppChangePassword(this)">Update password</button></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Active sessions</div>
+        <div class="card-sub">Devices currently signed in to your account.</div>
+        <div id="sec-sessions" style="display:flex;flex-direction:column;gap:10px;margin-top:6px"><div style="font-size:13px;color:var(--gray);font-weight:700">Loading…</div></div>
+        <div style="margin-top:12px"><button class="btn btn-outline" id="sec-revoke-btn" onclick="ppRevokeOthers(this)" style="display:none">Sign out all other devices</button></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Two-factor authentication</div>
+        <div class="card-sub">Add an extra layer of security: we email you a 6-digit code each time you sign in.</div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-label">Two-step verification by email</div>
+            <div class="toggle-sub" id="twofa-sub">Receive a code by email when you log in</div>
+          </div>
+          <button class="toggle off" id="twofa-toggle" onclick="ppTwofaToggle()"></button>
+        </div>
+        <div id="twofa-confirm" style="display:none;margin-top:12px;padding:14px;border:1px solid var(--border);border-radius:10px;background:#fafafa">
+          <div style="font-size:13px;font-weight:800;margin-bottom:8px">Click to receive a 6-digit code by email, then enter it below.</div>
+          <button class="btn btn-outline" id="twofa-send-btn" type="button" onclick="ppTwofaSendCode(this)" style="margin-bottom:12px">Email me a code</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <input id="twofa-code" inputmode="numeric" maxlength="6" placeholder="123456" style="width:130px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font-size:15px;letter-spacing:3px;font-weight:800;font-family:inherit" />
+            <button class="btn btn-red" onclick="ppTwofaConfirm(this)">Verify &amp; turn on</button>
+            <button class="btn btn-outline" onclick="ppTwofaCancel()">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="danger-zone">
+        <div class="danger-title">Danger zone</div>
+        <div class="danger-sub">Deleting your account is permanent and cannot be undone. All your leads, messages, and profile data will be removed.</div>
+        <button class="btn-danger" id="pro-delete-btn">Delete my account</button>
+      </div>
+    </div>
+
+    <div class="save-bar">
+      <a href="dashboard.html" class="btn btn-outline">Cancel</a>
+      <button class="btn btn-red" onclick="ppSaveProfile(this)">Save changes</button>
+    </div>
+  </main>
+
+  <script>
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    // Service tags toggle via their inline onclick; no extra listener (a second
+    // one would double-toggle and cancel the click out).
+  </script>
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+  </div>
+</div>
+
+
+
+  <script>
+  // ── LEAD PREFERENCES ──────────────────────────────────────────
+
+  function updateLeadStatus(checkbox) {
+    const bg    = document.getElementById('lead-status-bg');
+    const thumb = document.getElementById('lead-status-thumb');
+    bg.style.background = checkbox.checked ? 'var(--red)' : '#d1d5db';
+    thumb.style.left    = checkbox.checked ? '23px' : '3px';
+  }
+
+  function selectBudget(chip, val) {
+    window.__leadBudgetVal = parseInt(val, 10) || 0;
+    document.querySelectorAll('.budget-chip').forEach(c => {
+      c.style.border      = '2px solid var(--border)';
+      c.style.background  = 'var(--white)';
+      c.querySelector('div').style.color = 'var(--dark)';
+      c.querySelectorAll('div')[1].style.color = 'var(--gray)';
+      c.classList.remove('selected');
+    });
+    chip.style.border     = '2px solid var(--red)';
+    chip.style.background = '#fef2f2';
+    chip.querySelector('div').style.color = 'var(--red)';
+    chip.querySelectorAll('div')[1].style.color = 'var(--red)';
+    chip.classList.add('selected');
+  }
+
+
+
+  function addCustomService2() {
+    const input = document.getElementById('custom-service-input');
+    const val = input.value.trim();
+    if (!val) return;
+    const container = document.getElementById('custom-service-chips');
+    const chip = document.createElement('div');
+    chip.style.cssText = 'display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid var(--red);background:#fef2f2;color:var(--red);font-size:12px;font-weight:800';
+    chip.innerHTML = `✏️ ${val} <span onclick="this.parentElement.remove()" style="cursor:pointer;font-size:14px;color:#fca5a5;margin-left:2px" title="Remove">×</span>`;
+    container.appendChild(chip);
+    input.value = '';
+    input.focus();
+  }
+
+
+  function toggleJobType(chip) {
+    const on = chip.classList.toggle('selected');
+    chip.style.border     = on ? '1px solid var(--red)'    : '1px solid var(--border)';
+    chip.style.background = on ? '#fef2f2'                 : 'var(--bg)';
+    chip.style.color      = on ? 'var(--red)'              : 'var(--gray)';
+  }
+
+  function saveLeadPrefs() {
+    if (window.ppSaveLeadPrefs) window.ppSaveLeadPrefs(event.target);
+    else { PP.ui && PP.ui.toast('Loading… try again in a moment', 'warn'); }
+  }
+
+  // ── URL PARAM: scroll to section on load ──────────────────────
+  (function() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('section') !== 'lead-preferences') return;
+    setTimeout(() => {
+      const section = document.getElementById('lead-preferences');
+      if (!section) return;
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      section.style.transition = 'box-shadow .3s';
+      section.style.boxShadow = '0 0 0 3px rgba(220,38,38,.2)';
+      setTimeout(() => section.style.boxShadow = '', 2500);
+    }, 200);
+  })();
+  </script>
+
+
+  <script>
+  // ── TIME SLOT AVAILABILITY ────────────────────────────────────
+
+  const TS_DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+
+  const TIME_GROUPS = [
+    { label: 'Morning',   slots: ['6:00 AM','7:00 AM','8:00 AM','9:00 AM','10:00 AM','11:00 AM'] },
+    { label: 'Afternoon', slots: ['12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM'] },
+    { label: 'Evening',   slots: ['6:00 PM','7:00 PM','8:00 PM','9:00 PM'] }
+  ];
+
+  // State: which slots are on per day
+  const tsState = {
+    Mon: { on: true,  slots: new Set(['8:00 AM','9:00 AM','10:00 AM','11:00 AM','12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM']) },
+    Tue: { on: true,  slots: new Set(['8:00 AM','9:00 AM','10:00 AM','11:00 AM','12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM']) },
+    Wed: { on: true,  slots: new Set(['8:00 AM','9:00 AM','10:00 AM','11:00 AM','12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM']) },
+    Thu: { on: true,  slots: new Set(['8:00 AM','9:00 AM','10:00 AM','11:00 AM','12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM']) },
+    Fri: { on: true,  slots: new Set(['8:00 AM','9:00 AM','10:00 AM','11:00 AM','12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM']) },
+    Sat: { on: false, slots: new Set() },
+    Sun: { on: false, slots: new Set() }
+  };
+
+  function buildTsGrid() {
+    const grid = document.getElementById('ts-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    TS_DAYS.forEach(day => {
+      const state = tsState[day];
+      const row = document.createElement('div');
+      row.className = 'ts-day-row' + (state.on ? ' day-on' : '');
+      row.id = 'ts-row-' + day;
+
+      const preview = getSlotPreview(day);
+
+      row.innerHTML = `
+        <div class="ts-day-header" onclick="toggleTsDay('${day}')">
+          <div class="ts-day-label">${day}</div>
+          <div class="ts-slot-preview" id="ts-preview-${day}">${preview}</div>
+          <div class="ts-toggle"></div>
+        </div>
+        <div class="ts-slots-wrap">
+          <div class="ts-select-row">
+            <button class="ts-select-btn" onclick="selectGroup(event,'${day}','morning')">+ Morning</button>
+            <button class="ts-select-btn" onclick="selectGroup(event,'${day}','afternoon')">+ Afternoon</button>
+            <button class="ts-select-btn" onclick="selectGroup(event,'${day}','evening')">+ Evening</button>
+            <button class="ts-select-btn" onclick="selectGroup(event,'${day}','all')">Select all</button>
+            <button class="ts-select-btn" onclick="selectGroup(event,'${day}','none')">Clear</button>
+          </div>
+          ${TIME_GROUPS.map(group => `
+          <div class="ts-time-group">
+            <div class="ts-group-label">${group.label}</div>
+            <div class="ts-slots">
+              ${group.slots.map(slot => `
+              <div class="ts-slot${state.slots.has(slot) ? ' slot-on' : ''}"
+                   id="ts-${day}-${slot.replace(/[: ]/g,'')}"
+                   onclick="toggleTsSlot('${day}','${slot}',this)">${slot}</div>`).join('')}
+            </div>
+          </div>`).join('')}
+        </div>`;
+
+      grid.appendChild(row);
+    });
+  }
+
+  function toggleTsDay(day) {
+    tsState[day].on = !tsState[day].on;
+    const row = document.getElementById('ts-row-' + day);
+    row.classList.toggle('day-on', tsState[day].on);
+    updateTsPreview(day);
+  }
+
+  function toggleTsSlot(day, slot, el) {
+    const slots = tsState[day].slots;
+    if (slots.has(slot)) { slots.delete(slot); el.classList.remove('slot-on'); }
+    else                  { slots.add(slot);    el.classList.add('slot-on');    }
+    updateTsPreview(day);
+  }
+
+  function selectGroup(e, day, group) {
+    e.stopPropagation();
+    const state = tsState[day];
+    const allSlots = TIME_GROUPS.flatMap(g => g.slots);
+    const morning   = TIME_GROUPS[0].slots;
+    const afternoon = TIME_GROUPS[1].slots;
+    const evening   = TIME_GROUPS[2].slots;
+
+    let target = [];
+    if (group === 'morning')   target = morning;
+    if (group === 'afternoon') target = afternoon;
+    if (group === 'evening')   target = evening;
+    if (group === 'all')       target = allSlots;
+
+    if (group === 'none') {
+      state.slots.clear();
+    } else {
+      target.forEach(s => state.slots.add(s));
+    }
+
+    // Re-render slot buttons
+    allSlots.forEach(slot => {
+      const el = document.getElementById('ts-' + day + '-' + slot.replace(/[: ]/g,''));
+      if (el) el.classList.toggle('slot-on', state.slots.has(slot));
+    });
+    updateTsPreview(day);
+  }
+
+  function getSlotPreview(day) {
+    const state = tsState[day];
+    if (!state.on) return 'Day off';
+    if (!state.slots.size) return 'No slots selected — tap to add';
+    return state.slots.size + ' slot' + (state.slots.size !== 1 ? 's' : '') + ' available';
+  }
+
+  function updateTsPreview(day) {
+    const el = document.getElementById('ts-preview-' + day);
+    if (el) el.textContent = getSlotPreview(day);
+  }
+
+  function copyMonToAll() {
+    const monSlots = new Set(tsState['Mon'].slots);
+    TS_DAYS.forEach(day => {
+      tsState[day].slots = new Set(monSlots);
+      tsState[day].on = monSlots.size > 0;
+    });
+    buildTsGrid();
+  }
+
+  function clearAllSlots() {
+    TS_DAYS.forEach(day => { tsState[day].slots.clear(); tsState[day].on = false; });
+    buildTsGrid();
+  }
+
+  function toggleDay(el) {
+    const on = el.classList.toggle('on');
+    el.style.background  = on ? '#fef2f2' : 'var(--bg)';
+    el.style.borderColor = on ? '#fecaca' : 'var(--border)';
+    el.querySelector('div').style.color = on ? 'var(--red)' : 'var(--gray)';
+    el.querySelectorAll('div')[1].textContent = on ? '✓' : '–';
+  }
+
+  document.addEventListener('DOMContentLoaded', buildTsGrid);
+  </script>
+
+  <script>
+  // ── CUSTOM ITEM RATES ─────────────────────────────────────────
+  const ITEM_EMOJIS = ['🪔','🏋️','🛗','🪑','🚲','🛞','🪣','🖥️','🎹','🛒','🪴','🏺','🎸','🧳','🛁','🚿','🛋️','🪞','🖼️','🗄️','🚗','🏍️','🧰','🔩','🪚','🔑','📦','🗑️','💺','🪜'];
+  let selectedItemEmoji = '📦';
+
+  function openItemEmojiPicker() {
+    const picker = document.getElementById('item-emoji-picker');
+    const isOpen = picker.style.display === 'flex';
+    if (isOpen) { picker.style.display = 'none'; return; }
+    picker.innerHTML = ITEM_EMOJIS.map(e =>
+      `<span onclick="pickItemEmoji('${e}')" style="font-size:22px;cursor:pointer;padding:4px 6px;border-radius:6px;transition:background .1s" onmouseover="this.style.background='#f3f4f6'" onmouseout="this.style.background=''">${e}</span>`
+    ).join('');
+    picker.style.display = 'flex';
+  }
+
+  function pickItemEmoji(emoji) {
+    selectedItemEmoji = emoji;
+    document.getElementById('custom-item-emoji').value = emoji;
+    document.getElementById('item-emoji-picker').style.display = 'none';
+  }
+
+  function addCustomItem() {
+    const nameInput  = document.getElementById('custom-item-name');
+    const priceInput = document.getElementById('custom-item-price');
+    const name  = nameInput.value.trim();
+    const price = priceInput.value.trim();
+
+    if (!name) {
+      nameInput.style.borderColor = 'var(--red)';
+      nameInput.focus();
+      return;
+    }
+
+    const container = document.getElementById('custom-item-rows');
+    const id = 'ci-' + Date.now();
+    const row = document.createElement('div');
+    row.id = id;
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 13px';
+    row.innerHTML = `
+      <span style="font-size:15px;flex-shrink:0">${selectedItemEmoji}</span>
+      <span style="flex:1;font-size:13px;font-weight:700;color:var(--dark)">${name}</span>
+      <span style="font-size:13px;font-weight:900;color:var(--red);flex-shrink:0">${price ? '$' + parseFloat(price).toFixed(0) : 'No price set'}</span>
+      <button onclick="document.getElementById('${id}').remove()"
+        style="width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--white);cursor:pointer;font-size:14px;color:var(--gray);display:flex;align-items:center;justify-content:center;flex-shrink:0" title="Remove">×</button>`;
+    container.appendChild(row);
+
+    nameInput.value  = '';
+    priceInput.value = '';
+    nameInput.style.borderColor = 'var(--border)';
+    selectedItemEmoji = '📦';
+    document.getElementById('custom-item-emoji').value = '📦';
+    nameInput.focus();
+  }
+
+  // Close emoji picker when clicking outside
+  document.addEventListener('click', function(e) {
+    const picker = document.getElementById('item-emoji-picker');
+    const trigger = document.getElementById('custom-item-emoji');
+    if (picker && !picker.contains(e.target) && e.target !== trigger) {
+      picker.style.display = 'none';
+    }
+  });
+  </script>
+  <script>
+  // ── QUICK JOBS SETTINGS ───────────────────────────────────────
+
+  function toggleQjSections() {
+    const on       = document.getElementById('qj-toggle').checked;
+    const sections = document.getElementById('qj-sections');
+    const bg       = document.getElementById('qj-toggle-bg');
+    const thumb    = document.getElementById('qj-thumb');
+    sections.style.opacity       = on ? '1' : '0.4';
+    sections.style.pointerEvents = on ? '' : 'none';
+    if (bg)    bg.style.background = on ? 'var(--red)' : '#d1d5db';
+    if (thumb) thumb.style.left    = on ? '23px' : '3px';
+  }
+
+  function selectRadius(chip) {
+    document.querySelectorAll('.radius-chip').forEach(c => {
+      c.style.border     = '2px solid var(--border)';
+      c.style.background = 'var(--white)';
+      c.querySelector('div').style.color = 'var(--dark)';
+      if (c.querySelectorAll('div')[1]) c.querySelectorAll('div')[1].style.color = 'var(--gray)';
+      c.classList.remove('selected');
+    });
+    chip.style.border     = '2px solid var(--red)';
+    chip.style.background = '#fef2f2';
+    chip.querySelector('div').style.color = 'var(--red)';
+    if (chip.querySelectorAll('div')[1]) chip.querySelectorAll('div')[1].style.color = 'var(--red)';
+    chip.classList.add('selected');
+  }
+
+  function saveQjSettings() {
+    const btn = event.target;
+    btn.textContent = '✓ Saved!';
+    btn.style.background = '#16a34a';
+    setTimeout(() => {
+      btn.textContent = 'Save availability';
+      btn.style.background = 'var(--red)';
+    }, 2500);
+  }
+
+  function pauseQJ() {
+    const date = document.getElementById('qj-pause-until').value;
+    if (!date) return;
+    const formatted = new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    const toggle = document.getElementById('qj-toggle');
+    toggle.checked = false;
+    toggleQjSections();
+    const btn = event.target;
+    btn.textContent = `Paused until ${formatted}`;
+    btn.style.background = '#fef2f2';
+    btn.style.color = 'var(--red)';
+    btn.style.borderColor = '#fecaca';
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/address.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script src="/assets/app/pay.js"></script>
+  <script src="/assets/app/paylinks.js"></script>
+  <script>
+    // ── Contractor settings: load + save all tabs to the DB ──
+    (function () {
+      var PREFS = {}, SETTINGS = {};
+      function $(id) { return document.getElementById(id); }
+      function val(id) { var el = $(id); return el ? el.value.trim() : ''; }
+      function setV(id, v) { var el = $(id); if (el) el.value = v == null ? '' : v; }
+      function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+      function slug(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+      function tagCat(t) { return (t.textContent || '').trim().replace(/^[^\s]+\s+/, '').replace(/\s*🔒\s*$/, '').trim(); }
+      function serviceTags() { return Array.prototype.slice.call(document.querySelectorAll('#tab-services .service-tag')); }
+      function parseContact(c) { try { var o = JSON.parse(c); if (o && typeof o === 'object') return o; } catch (e) {} return { phone: c || '' }; }
+
+      // ---- Portfolio ----
+      function renderPortfolio(photos) {
+        var grid = $('portfolio-grid'); if (!grid) return;
+        var cards = (photos || []).map(function (ph) {
+          return '<div class="photo-filled" style="padding:0;overflow:hidden;position:relative">' +
+            '<img src="' + PP.api.fileUrl(ph.key) + '" alt="' + (ph.caption ? esc(ph.caption) : 'Project photo') + '" style="width:100%;height:100%;object-fit:cover;display:block">' +
+            '<button onclick="ppDeletePhoto(\'' + ph.id + '\')" title="Remove photo" style="position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:none;background:rgba(15,23,42,.72);color:#fff;font-size:13px;font-weight:900;cursor:pointer;line-height:1">✕</button></div>';
+        }).join('');
+        grid.innerHTML = cards + '<div class="photo-slot" onclick="document.getElementById(\'portfolio-file\').click()"><div class="plus">+</div><div>Add photo</div></div>';
+      }
+      window.ppUploadPhoto = async function (input) {
+        var file = input.files && input.files[0]; if (!file) return; input.value = '';
+        try { var up = await PP.api.upload(file, 'profile'); await PP.api.pros.addPhoto(up.key); PP.ui.toast('✓ Photo added'); load(); }
+        catch (e) { PP.ui.toast(e.message || 'Could not upload photo', 'error'); }
+      };
+      window.ppDeletePhoto = async function (id) {
+        if (!confirm('Remove this photo from your portfolio?')) return;
+        try { await PP.api.pros.deletePhoto(id); PP.ui.toast('Photo removed'); load(); }
+        catch (e) { PP.ui.toast(e.message || 'Could not remove photo', 'error'); }
+      };
+
+      // ---- Business logo / photo ----
+      function initialsOf(s) {
+        var p = (s || '').trim().split(/\s+/).filter(Boolean);
+        return ((p[0] || '').charAt(0) + (p[1] || '').charAt(0)).toUpperCase() || (s || '?').slice(0, 2).toUpperCase();
+      }
+      function setLogo(key, fallbackName) {
+        var el = $('pf-avatar'); if (!el) return;
+        if (key) {
+          el.style.overflow = 'hidden';
+          el.innerHTML = '<img src="' + PP.api.fileUrl(key) + '" alt="Logo" style="width:100%;height:100%;object-fit:cover;display:block">';
+        } else {
+          el.textContent = initialsOf(fallbackName);
+        }
+      }
+      window.ppUploadLogo = async function (input) {
+        var file = input.files && input.files[0]; if (!file) return; input.value = '';
+        try {
+          var up = await PP.api.upload(file, 'profile');
+          await PP.api.pros.updateProfile({ logo_key: up.key });
+          // Also set it as the account avatar so the top-right icon (and every header/
+          // sidebar avatar across the portal) shows the new photo immediately.
+          try { await PP.api.auth.updateMe({ avatar_key: up.key }); } catch (e) {}
+          setLogo(up.key);
+          if (PP.applyAvatar) PP.applyAvatar(up.key); // sync the top-right icon + every header avatar
+          PP.ui.toast('✓ Photo updated');
+        } catch (e) { PP.ui.toast(e.message || 'Could not upload photo', 'error'); }
+      };
+
+      // ---- Two-factor authentication (email codes) ----
+      function ppTwofaSendCooldown(btn, seconds) {
+        var left = seconds || 10;
+        var orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = left > 0 ? ('Resend in ' + left + 's') : orig;
+        var iv = setInterval(function () {
+          left--;
+          if (left <= 0) { clearInterval(iv); btn.disabled = false; btn.textContent = orig; }
+          else btn.textContent = 'Resend in ' + left + 's';
+        }, 1000);
+      }
+      window.ppTwofaSendCode = async function (btn) {
+        if (btn && btn.disabled) return;
+        if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+        try {
+          var r = await PP.api.auth.twofaSendEnable();
+          if (btn) ppTwofaSendCooldown(btn, (r && r.retry_after) || 10);
+          PP.ui.toast('Code sent to ' + ((r && r.sent_to) || 'your email'));
+          $('twofa-code').focus();
+        } catch (e) {
+          if (e.status === 429 && e.data && e.data.retry_after && btn) {
+            ppTwofaSendCooldown(btn, e.data.retry_after);
+            PP.ui.toast('Please wait before requesting another code', 'warn');
+          } else {
+            if (btn) { btn.disabled = false; btn.textContent = 'Email me a code'; }
+            PP.ui.toast(e.message || 'Could not send the code', 'error');
+          }
+        }
+      };
+      window.ppTwofaToggle = async function () {
+        var t = $('twofa-toggle');
+        if (t.classList.contains('off')) {
+          $('twofa-confirm').style.display = '';
+          $('twofa-code').value = '';
+          var sb = $('twofa-send-btn');
+          if (sb) { sb.disabled = false; sb.textContent = 'Email me a code'; }
+        } else {
+          // Turning OFF: requires the account password.
+          var pw = prompt('Enter your password to turn off two-factor authentication:');
+          if (!pw) return;
+          try {
+            await PP.api.auth.twofaDisable(pw);
+            t.classList.add('off');
+            $('twofa-sub').textContent = 'Receive a code by email when you log in';
+            PP.ui.toast('Two-factor authentication turned off');
+          } catch (e) { PP.ui.toast(e.message || 'Could not turn off 2FA', 'error'); }
+        }
+      };
+      window.ppTwofaConfirm = async function () {
+        var code = ($('twofa-code').value || '').trim();
+        if (code.length !== 6) { PP.ui.toast('Enter the 6-digit code from your email', 'warn'); return; }
+        try {
+          await PP.api.auth.twofaConfirm(code);
+          $('twofa-confirm').style.display = 'none';
+          $('twofa-toggle').classList.remove('off');
+          $('twofa-sub').textContent = 'On — a code is emailed to you at each sign-in';
+          PP.ui.toast('✓ Two-factor authentication is on');
+        } catch (e) { PP.ui.toast(e.message || 'Incorrect code', 'error'); }
+      };
+      window.ppTwofaCancel = function () {
+        $('twofa-confirm').style.display = 'none';
+        $('twofa-code').value = '';
+        var sb = $('twofa-send-btn');
+        if (sb) { sb.disabled = false; sb.textContent = 'Email me a code'; }
+      };
+      function applyTwofaState(on) {
+        var t = $('twofa-toggle'); if (!t) return;
+        t.classList.toggle('off', !on);
+        if (on) $('twofa-sub').textContent = 'On — a code is emailed to you at each sign-in';
+      }
+
+      // ---- Notification / 2FA toggles (persist in matrix._settings) ----
+      function managedToggles() { return Array.prototype.slice.call(document.querySelectorAll('#tab-notifications .toggle, #tab-security .toggle:not(#twofa-toggle)')); }
+      function toggleKey(t) { var r = t.closest('.toggle-row'); var l = r && r.querySelector('.toggle-label'); return 't_' + slug(l ? l.textContent : 'x'); }
+      function applyToggles() { managedToggles().forEach(function (t) { var k = toggleKey(t); if (SETTINGS.toggles && typeof SETTINGS.toggles[k] === 'boolean') t.classList.toggle('off', !SETTINGS.toggles[k]); }); }
+      function collectToggles() { SETTINGS.toggles = SETTINGS.toggles || {}; managedToggles().forEach(function (t) { SETTINGS.toggles[toggleKey(t)] = !t.classList.contains('off'); }); }
+
+      // ---- Availability (shares the page-level tsState) ----
+      function applyAvailability(av) {
+        if (!av || typeof tsState === 'undefined') return;
+        var days = av.days || av;
+        Object.keys(tsState).forEach(function (d) { if (days[d]) { tsState[d].on = !!days[d].on; tsState[d].slots = new Set(days[d].slots || []); } });
+        if (typeof buildTsGrid === 'function') buildTsGrid();
+      }
+      function collectAvailability() {
+        if (typeof tsState === 'undefined') return { days: {} };
+        var days = {}; Object.keys(tsState).forEach(function (d) { days[d] = { on: tsState[d].on, slots: Array.from(tsState[d].slots) }; });
+        return { days: days };
+      }
+
+      // ---- Load everything ----
+      async function load() {
+        try {
+          var r = await PP.api.pros.myProfile();
+          var p = r.profile || {};
+          var contact = parseContact(p.contact);
+          setV('pf-business', p.business_name);
+          setV('pf-owner', p.full_name);
+          setV('pf-bio', p.bio);
+          setV('pf-phone', p.phone || contact.phone || '');
+          setV('pf-email', p.email);
+          setV('pf-website', contact.website || '');
+          // Prefill street / city / state / ZIP from the account address when the structured
+          // contact fields haven't been saved yet (e.g. fresh signup captured one address line).
+          var parsed = (PP.address && PP.address.parseUS) ? PP.address.parseUS(p.address) : {};
+          setV('pf-street', contact.street || parsed.street || '');
+          setV('pf-unit', contact.unit || '');
+          setV('pf-city', contact.city != null && contact.city !== '' ? contact.city : (parsed.city || p.address || ''));
+          if ($('pf-state')) $('pf-state').value = contact.state || parsed.state || '';
+          setV('pf-zipcode', contact.zipcode || parsed.zip || p.service_area_zip || '');
+          setV('pf-zip', p.service_area_zip || '');
+          setV('pf-years', p.years_in_business != null ? p.years_in_business : '');
+          setV('pf-license', p.license_no);
+          if ($('pf-radius')) $('pf-radius').value = String(p.service_radius_mi != null ? p.service_radius_mi : 25);
+          // Directory-visibility toggle reflects the real profile state.
+          var visT = $('accepting-leads-toggle');
+          if (visT) { visT.checked = (p.visibility || 'live') === 'live'; ppVisibilityPaint(visT); }
+          var cats = (p.categories || []).map(function (c) { return String(c).toLowerCase(); });
+          serviceTags().forEach(function (t) { t.classList.toggle('selected', cats.indexOf(tagCat(t).toLowerCase()) !== -1); });
+          // Lock services that require Licensed & Insured verification when the pro isn't verified.
+          try {
+            var sv = await PP.api.services.list();
+            var reqNames = {}; (sv.services || []).forEach(function (s) { if (s.requires_verification) reqNames[s.name.toLowerCase()] = true; });
+            var liVerified = (p.verified_status === 'approved' && Number(p.verified_tier) === 1);
+            serviceTags().forEach(function (t) {
+              var nm = tagCat(t).toLowerCase();
+              if (reqNames[nm] && !liVerified) {
+                t.classList.remove('selected'); t.style.opacity = '.5'; t.style.cursor = 'not-allowed';
+                t.title = 'Requires Licensed & Insured verification';
+                if (!t.querySelector('.svc-lock')) { var lk = document.createElement('span'); lk.className = 'svc-lock'; lk.textContent = ' 🔒'; t.appendChild(lk); }
+                t.onclick = function () { PP.ui.toast('Get Licensed & Insured verified to offer this service', 'warn'); };
+              }
+            });
+          } catch (e) {}
+          setLogo(p.logo_key, p.business_name || p.full_name);
+          renderPortfolio(r.photos);
+        } catch (e) {}
+        try { var pr = await PP.api.notifications.getPreferences(); PREFS = (pr && (pr.preferences || pr)) || {}; SETTINGS = PREFS._settings || {}; applyToggles(); } catch (e) {}
+        try { var a = await PP.api.bookings.getAvailability(); applyAvailability(a.availability || a); } catch (e) {}
+        try { var meR = await PP.api.auth.me(); applyTwofaState(!!(meR.user && meR.user.twofa_enabled)); } catch (e) {}
+        loadSessions();
+        loadVerification();
+        loadLeadPrefs();
+      }
+
+      async function loadLeadPrefs() {
+        try {
+          var r = await PP.api.leads.getPreferences();
+          var prefs = r.preferences || {};
+          var cats = (prefs.categories || []).map(function (c) { return String(c).toLowerCase(); });
+          if (cats.length) {
+            serviceTags().forEach(function (t) {
+              t.classList.toggle('selected', cats.indexOf(tagCat(t).toLowerCase()) !== -1);
+            });
+          }
+          if (prefs.min_budget_cents) {
+            var dollars = Math.round(prefs.min_budget_cents / 100);
+            document.querySelectorAll('.budget-chip[data-budget]').forEach(function (chip) {
+              if (parseInt(chip.getAttribute('data-budget'), 10) === dollars) selectBudget(chip, String(dollars));
+            });
+          }
+        } catch (e) {}
+      }
+
+      window.ppSaveLeadPrefs = async function (btn) {
+        try {
+          var cats = serviceTags().filter(function (t) { return t.classList.contains('selected'); }).map(tagCat);
+          var minBudget = (window.__leadBudgetVal || 2500) * 100;
+          var radiusEl = $('pf-radius');
+          var maxDist = radiusEl ? parseInt(radiusEl.value, 10) : null;
+          await PP.api.leads.savePreferences({
+            categories: cats,
+            min_budget_cents: minBudget,
+            max_distance_mi: maxDist && maxDist < 1000 ? maxDist : null,
+          });
+          if (btn) { btn.textContent = '✓ Saved!'; btn.style.background = '#16a34a'; }
+          PP.ui.toast('Lead preferences saved');
+          setTimeout(function () {
+            if (btn) { btn.textContent = 'Save lead preferences'; btn.style.background = 'var(--red)'; }
+          }, 2500);
+        } catch (e) { PP.ui.toast(e.message || 'Could not save preferences', 'error'); }
+      };
+
+      // ---- Verification (Tier 1 / Tier 2) ----
+      var vState = { tier: null, locked: false, status: 'none' };
+      function styleTier(t, on, disabled) {
+        var el = document.querySelector('.vtier[data-tier="' + t + '"]'); if (!el) return;
+        el.style.borderColor = on ? '#2563eb' : 'var(--border)';
+        el.style.background = on ? '#eff6ff' : '';
+        el.style.opacity = disabled ? '.55' : '';
+        el.style.cursor = disabled ? 'not-allowed' : 'pointer';
+      }
+      window.ppSelectTier = function (t) {
+        if (vState.locked && vState.tier && vState.tier !== t) return; // stuck on chosen tier
+        vState.tier = t;
+        styleTier(1, t === 1, vState.locked && t !== 1);
+        styleTier(2, t === 2, vState.locked && t !== 2);
+        $('vtier1-fields').style.display = t === 1 ? '' : 'none';
+        $('vtier2-fields').style.display = t === 2 ? '' : 'none';
+        $('vother-wrap').style.display = '';
+        var sub = $('v-submit-btn');
+        if (sub && vState.status !== 'pending') { sub.disabled = false; sub.style.opacity = ''; }
+      };
+      window.ppSubmitVerification = async function (btn) {
+        if (!vState.tier) return PP.ui.toast('Choose a tier first', 'error');
+        var license = val('v-license');
+        if (vState.tier === 1) {
+          // Resubmissions reuse the previously submitted number/certificate when not replaced.
+          if (!license && !vState.hasLicense) return PP.ui.toast('State license number is required for Tier 1', 'error');
+          if (!($('v-insurance') && $('v-insurance').files.length) && !vState.hasInsurance) {
+            return PP.ui.toast('Insurance certificate is required for Tier 1', 'error');
+          }
+        }
+        var orig = btn.textContent;
+        try {
+          btn.disabled = true; btn.textContent = 'Uploading…';
+          async function up(id) { var f = $(id); if (!f || !f.files.length) return null; var r = await PP.api.upload(f.files[0], 'verification'); return r.key; }
+          var insurance = await up('v-insurance');
+          var biz = await up('v-biz');
+          var others = []; var of = $('v-other');
+          if (of && of.files.length) { for (var i = 0; i < of.files.length; i++) { var r = await PP.api.upload(of.files[i], 'verification'); others.push(r.key); } }
+          await PP.api.pros.submitVerification({ tier: vState.tier, license_number: license, insurance_key: insurance, business_license_key: biz, other_keys: others });
+          PP.ui.toast('✓ Submitted for review');
+          await loadVerification();
+        } catch (e) { PP.ui.toast(e.message || 'Could not submit', 'error'); btn.disabled = false; btn.textContent = orig; }
+      };
+      function renderVerification(v) {
+        var status = $('verify-status'), form = $('verify-form');
+        vState.status = v ? v.status : 'none';
+        // Tier choice locks only while a submission is pending/approved — a DENIED pro can
+        // resubmit under either tier.
+        vState.locked = !!v && v.status !== 'denied';
+        vState.hasLicense = !!(v && v.license_number);
+        vState.hasInsurance = !!(v && v.insurance_key);
+        if (v) {
+          ppSelectTier(v.tier);
+          styleTier(v.tier, true, false);
+          styleTier(v.tier === 1 ? 2 : 1, false, vState.locked);
+          if ($('v-license') && v.license_number) $('v-license').value = v.license_number;
+        }
+        if (!v || v.status === 'none') { if (status) status.style.display = 'none'; if (form) form.style.display = ''; return; }
+        status.style.display = '';
+        var lock = ['v-license', 'v-insurance', 'v-biz', 'v-other'];
+        if (v.status === 'approved') {
+          form.style.display = 'none';
+          status.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px">' +
+            '<div style="font-size:26px">✅</div><div><div style="font-size:15px;font-weight:900;color:#16a34a">Verified — Tier ' + v.tier + '</div>' +
+            '<div style="font-size:12px;color:#374151;font-weight:700">Your verified badge is live on your public profile.</div></div></div>';
+        } else if (v.status === 'pending') {
+          form.style.display = '';
+          lock.forEach(function (id) { var e = $(id); if (e) e.disabled = true; });
+          var sub = $('v-submit-btn'); if (sub) { sub.disabled = true; sub.style.opacity = '.5'; sub.textContent = 'Under review'; }
+          status.innerHTML = '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px;margin-bottom:16px">' +
+            '<div style="font-size:26px">⏳</div><div><div style="font-size:15px;font-weight:900;color:#b45309">Tier ' + v.tier + ' — under review</div>' +
+            '<div style="font-size:12px;color:#374151;font-weight:700">We\'ll email you when an admin approves or denies it (usually 1–2 business days).</div></div></div>';
+        } else {
+          form.style.display = '';
+          lock.forEach(function (id) { var e = $(id); if (e) e.disabled = false; });
+          var sub2 = $('v-submit-btn'); if (sub2) { sub2.disabled = false; sub2.style.opacity = ''; sub2.textContent = 'Resubmit for review'; }
+          if (v.insurance_key) {
+            var ih = $('v-insurance-name');
+            if (ih) ih.textContent = 'Your previous certificate is kept — attach a file only if you\'re replacing it.';
+          }
+          status.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px;display:flex;align-items:flex-start;gap:12px;margin-bottom:16px">' +
+            '<div style="font-size:26px">❌</div><div><div style="font-size:15px;font-weight:900;color:var(--red)">Tier ' + v.tier + ' — not approved</div>' +
+            (v.notes ? '<div style="font-size:12px;color:#374151;font-weight:700;margin-top:2px">Reason: ' + esc(v.notes) + '</div>' : '') +
+            '<div style="font-size:12px;color:#374151;font-weight:700;margin-top:4px">Update your documents below and resubmit.</div></div></div>';
+        }
+      }
+      async function loadVerification() { try { var r = await PP.api.pros.verification(); renderVerification(r.verification); } catch (e) {} }
+      ['v-insurance', 'v-biz', 'v-other'].forEach(function (id) {
+        var e = $(id); if (!e) return;
+        e.addEventListener('change', function () { var h = $(id + '-name'); if (h) h.textContent = e.files.length ? (e.files.length > 1 ? e.files.length + ' files selected' : e.files[0].name) : ''; });
+      });
+
+      // ---- Save everything ----
+      window.ppSaveProfile = async function (btn) {
+        // Require the business name + a complete address before saving.
+        var required = [['pf-business', 'Business name'], ['pf-street', 'Street address'], ['pf-city', 'City'], ['pf-state', 'State'], ['pf-zipcode', 'ZIP code']];
+        for (var i = 0; i < required.length; i++) {
+          var v = ($(required[i][0]) ? $(required[i][0]).value.trim() : '');
+          if (!v) {
+            PP.ui.toast(required[i][1] + ' is required', 'error');
+            if ($(required[i][0])) { $(required[i][0]).focus(); $(required[i][0]).style.borderColor = 'var(--red)'; }
+            return;
+          }
+          if ($(required[i][0])) $(required[i][0]).style.borderColor = '';
+        }
+        try {
+          if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+          var years = parseInt((val('pf-years').match(/\d+/) || [])[0], 10);
+          var radius = parseInt($('pf-radius') ? $('pf-radius').value : '25', 10);
+          var cats = serviceTags().filter(function (t) { return t.classList.contains('selected'); }).map(tagCat);
+          var state = $('pf-state') ? $('pf-state').value : '';
+          await PP.api.pros.updateProfile({
+            business_name: val('pf-business'), bio: val('pf-bio'),
+            contact: JSON.stringify({ phone: val('pf-phone'), website: val('pf-website'), street: val('pf-street'), unit: val('pf-unit'), city: val('pf-city'), state: state, zipcode: val('pf-zipcode') }),
+            license_no: val('pf-license'),
+            years_in_business: isNaN(years) ? null : years,
+            categories: cats,
+            service_area_zip: val('pf-zip') || val('pf-zipcode'),
+            service_radius_mi: isNaN(radius) ? 25 : radius,
+          });
+          // Full business address (street[, unit], city, state ZIP) → geocoded on the user.
+          var line1 = val('pf-street') + (val('pf-unit') ? ' ' + val('pf-unit') : '');
+          var fullAddress = [line1, val('pf-city'), state + ' ' + val('pf-zipcode')].filter(function (x) { return x.trim(); }).join(', ');
+          var mePatch = { phone: val('pf-phone'), full_name: (val('pf-owner') || undefined), address: fullAddress };
+          await PP.api.auth.updateMe(mePatch);
+          try { await PP.api.bookings.setAvailability(collectAvailability()); } catch (e) {}
+          collectToggles(); SETTINGS.website = val('pf-website'); PREFS._settings = SETTINGS;
+          try { await PP.api.notifications.savePreferences(PREFS); } catch (e) {}
+          if (btn) { btn.textContent = '✓ Saved!'; btn.style.background = '#16a34a'; }
+          PP.ui.toast('✓ Settings saved');
+        } catch (err) { PP.ui.toast(err.message || 'Could not save', 'error'); if (btn) btn.textContent = 'Save changes'; }
+        finally { if (btn) { btn.disabled = false; setTimeout(function () { btn.textContent = 'Save changes'; btn.style.background = ''; }, 2000); } }
+      };
+
+      // ---- Change password ----
+      window.ppChangePassword = async function (btn) {
+        var c = val('sec-cur'), n = val('sec-new'), k = val('sec-conf');
+        if (n.length < 8) return PP.ui.toast('New password must be at least 8 characters', 'error');
+        if (n !== k) return PP.ui.toast('New passwords do not match', 'error');
+        var orig = btn.textContent;
+        try { btn.disabled = true; btn.textContent = 'Updating…'; await PP.api.auth.changePassword(c, n); PP.ui.toast('Password updated'); setV('sec-cur', ''); setV('sec-new', ''); setV('sec-conf', ''); }
+        catch (e) { PP.ui.toast(e.message || 'Could not update password', 'error'); }
+        finally { btn.disabled = false; btn.textContent = orig; }
+      };
+
+      // ---- Active sessions ----
+      function deviceLabel(ua) { ua = ua || ''; var os = /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : ''; var br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser'; return br + (os ? ' on ' + os : ''); }
+      async function loadSessions() {
+        var host = $('sec-sessions'); if (!host) return;
+        try {
+          var res = await PP.api.auth.sessions(); var list = res.sessions || [];
+          if (!list.length) { host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:700">No active sessions.</div>'; return; }
+          host.innerHTML = list.map(function (s) {
+            var meta = (s.current ? '● This device' : 'Signed in ' + (s.created_at ? new Date(s.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')) + (s.ip ? ' · ' + esc(s.ip) : '');
+            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid ' + (s.current ? '#bbf7d0' : 'var(--border)') + ';border-radius:10px;background:' + (s.current ? '#f0fdf4' : 'var(--white)') + '">' +
+              '<div><div style="font-size:13px;font-weight:800">' + esc(deviceLabel(s.user_agent)) + '</div><div style="font-size:12px;color:' + (s.current ? '#16a34a' : 'var(--gray)') + ';font-weight:700">' + meta + '</div></div>' +
+              (s.current ? '<span style="font-size:11px;font-weight:800;color:#16a34a">Current</span>' : '') + '</div>';
+          }).join('');
+          var others = list.filter(function (s) { return !s.current; }).length; var b = $('sec-revoke-btn'); if (b) b.style.display = others > 0 ? '' : 'none';
+        } catch (e) { host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:700">Could not load sessions.</div>'; }
+      }
+      window.ppRevokeOthers = async function (btn) {
+        if (!confirm('Sign out all other devices?')) return;
+        var orig = btn.textContent;
+        try { btn.disabled = true; btn.textContent = 'Signing out…'; await PP.api.auth.revokeOtherSessions(); PP.ui.toast('Signed out other devices'); await loadSessions(); }
+        catch (e) { PP.ui.toast(e.message || 'Could not sign out', 'error'); }
+        finally { btn.disabled = false; btn.textContent = orig; }
+      };
+
+      // Custom service submissions go to the admin approval queue (real, replaces the demo chip-only).
+      window.addCustomService2 = async function () {
+        var input = document.getElementById('custom-service-input');
+        var name = (input && input.value || '').trim();
+        if (!name) return;
+        try {
+          await PP.api.pros.submitCustomService(name);
+          var container = document.getElementById('custom-service-chips');
+          if (container) {
+            var chip = document.createElement('div');
+            chip.style.cssText = 'display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:12px;font-weight:800';
+            chip.textContent = '⏳ ' + name + ' · pending review';
+            container.appendChild(chip);
+          }
+          if (input) { input.value = ''; input.focus(); }
+          PP.ui.toast('Sent for review — appears in the marketplace once approved');
+        } catch (e) { PP.ui.toast(e.message || 'Could not submit service', 'error'); }
+      };
+
+      // ── Mobile drawer (was referenced but never defined on this page) ──
+      window.toggleHwMenu = function () {
+        var d = document.getElementById('hw-drawer'), b = document.getElementById('hw-hamburger'), o = document.getElementById('hw-overlay');
+        if (!d) return;
+        var open = d.classList.contains('open');
+        d.classList.toggle('open', !open);
+        if (b) b.classList.toggle('open', !open);
+        if (o) o.classList.toggle('open', !open);
+        document.body.style.overflow = open ? '' : 'hidden';
+      };
+      window.closeHwMenu = function () {
+        ['hw-drawer', 'hw-hamburger', 'hw-overlay'].forEach(function (id) {
+          var el = document.getElementById(id); if (el) el.classList.remove('open');
+        });
+        document.body.style.overflow = '';
+      };
+
+      // ── Directory visibility (Find-a-Pro) — the real API behind the toggle ──
+      window.ppVisibilityPaint = function (cb) {
+        var bg = $('lead-status-bg'), th = $('lead-status-thumb');
+        if (bg) bg.style.background = cb.checked ? 'var(--red)' : '#d1d5db';
+        if (th) th.style.left = cb.checked ? '23px' : '3px';
+      };
+      window.ppVisibilityToggle = async function (cb) {
+        ppVisibilityPaint(cb);
+        try {
+          await PP.api.pros.setVisibility(cb.checked ? 'live' : 'hidden');
+          PP.ui.toast(cb.checked ? '✓ Your profile is visible in Find-a-Pro' : 'Profile hidden from the directory');
+        } catch (e) {
+          cb.checked = !cb.checked; ppVisibilityPaint(cb);
+          PP.ui.toast(e.message || 'Could not update visibility', 'error');
+        }
+      };
+
+      // ── Availability card save: persists the availability grid for real ──
+      window.saveQjSettings = async function (btn) {
+        var orig = btn ? btn.textContent : '';
+        try {
+          if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+          await PP.api.bookings.setAvailability(collectAvailability());
+          PP.ui.toast('✓ Availability saved');
+          if (btn) btn.textContent = '✓ Saved!';
+        } catch (e) { PP.ui.toast(e.message || 'Could not save availability', 'error'); }
+        finally { if (btn) { btn.disabled = false; setTimeout(function () { btn.textContent = orig; }, 1800); } }
+      };
+
+      // ── Notification toggles auto-save on flip ──
+      var _proTglTimer = null;
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('.toggle');
+        if (!t || !t.closest('#tab-notifications')) return;
+        if (_proTglTimer) clearTimeout(_proTglTimer);
+        _proTglTimer = setTimeout(function () {
+          collectToggles(); PREFS._settings = SETTINGS;
+          PP.api.notifications.savePreferences(PREFS)
+            .then(function () { PP.ui.toast('✓ Notification preferences saved'); })
+            .catch(function (err) { PP.ui.toast(err.message || 'Could not save', 'error'); });
+        }, 400);
+      });
+
+      document.addEventListener('pp:auth', load);
+
+      var proDel = document.getElementById('pro-delete-btn');
+      if (proDel) proDel.onclick = async function () {
+        if (!confirm('Delete your account permanently? This cannot be undone.')) return;
+        var typed = prompt('Type DELETE to confirm account deletion');
+        if (typed !== 'DELETE') { if (typed !== null) PP.ui.toast('Type DELETE to confirm', 'error'); return; }
+        try {
+          await PP.api.auth.deleteAccount('DELETE');
+          PP.ui.toast('Account deleted');
+          location.href = 'index.html';
+        } catch (e) { PP.ui.toast(e.message || 'Could not delete account', 'error'); }
+      };
+    })();
+  </script>
+</body>
+</html>

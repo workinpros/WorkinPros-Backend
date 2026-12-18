@@ -1,0 +1,43 @@
+# Local secrets only — copy to .dev.vars (gitignored). In prod use `wrangler secret put NAME`.
+# Only SESSION_HMAC_KEY and BOOTSTRAP_SECRET are required; everything else is optional and the
+# matching integration runs in stub/test mode until its key is present.
+
+SESSION_HMAC_KEY=        # openssl rand -hex 32
+BOOTSTRAP_SECRET=        # openssl rand -hex 32 — one-time first-admin creation
+
+# Geocoding (optional) — without it, geocode falls back to free OpenStreetMap/Nominatim.
+GOOGLE_MAPS_KEY=
+
+# Google sign-in (optional) — without these, the "Continue with Google" button shows a
+# "not configured yet" message. Create an OAuth 2.0 Client (Web) in Google Cloud Console and add
+# the redirect URI: https://<your-domain>/api/auth/google/callback
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+# Official app ID-token audiences (optional). Same values as the iOS/Android OAuth clients.
+GOOGLE_IOS_CLIENT_ID=
+GOOGLE_ANDROID_CLIENT_ID=
+# Universal Links / App Links (optional until store builds).
+APPLE_TEAM_ID=
+# Sign in with Apple (website). Services ID from Apple Developer → Identifiers.
+# Redirect URI: https://<your-domain>/api/auth/apple/callback
+# The website button stays hidden until APPLE_CLIENT_ID is set.
+APPLE_CLIENT_ID=
+# Official iPhone bundle id (identity-token audience). Defaults to com.workinpros.app.
+APPLE_BUNDLE_ID=com.workinpros.app
+ANDROID_SHA256_FINGERPRINTS=
+
+# Email — sent via the Cloudflare Email Sending Worker binding (no API key needed). One-time:
+#   wrangler email sending enable <your-domain>
+# then set EMAIL_FROM to a verified address on that domain. Without EMAIL_FROM, emails are logged
+# to the console instead of sent (verification/reset links still appear in the dev log).
+EMAIL_FROM=              # e.g. noreply@yourdomain.com
+
+# Optional public Meta Pixel ID (not a secret — appears in browser HTML).
+# Frontend build: set PUBLIC_META_PIXEL_ID in the Astro/Vite env if you must override.
+# Default in code matches production Pixel 1780135020089836.
+# PUBLIC_META_PIXEL_ID=
+# Stripe (optional) — without it, billing runs in stub mode (simulated checkout + manual activate).
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
+STRIPE_PRICE_PRO=        # price id for Pro (monthly) — optional; ignored once an admin sets a price override
+STRIPE_PRICE_REALTOR=    # price id for Realtor (monthly) — optional; ignored once an admin sets a price override

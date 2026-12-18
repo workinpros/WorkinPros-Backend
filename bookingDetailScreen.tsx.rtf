@@ -1,0 +1,164 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 \
+import React, \{ useEffect, useState \} from 'react';\
+import \{\
+  ActivityIndicator,\
+  ScrollView,\
+  Text,\
+  View,\
+\} from 'react-native';\
+import \{ useSafeAreaInsets \} from 'react-native-safe-area-context';\
+import \{ api \} from './api';\
+import \{ Screen, Button, useTkn \} from './ui';\
+\
+export function BookingDetailScreen(\{ route, navigation \}: any) \{\
+  const t = useTkn();\
+  const inset = useSafeAreaInsets();\
+  const booking = route.params?.booking || \{\};\
+\
+  const [project, setProject] = useState<any>(null);\
+  const [loading, setLoading] = useState(false);\
+  const [error, setError] = useState('');\
+\
+  useEffect(() => \{\
+    let active = true;\
+    const id = booking.project_id;\
+\
+    if (!id) return;\
+\
+    setLoading(true);\
+\
+    api.projects.get(id)\
+      .then((result: any) => \{\
+        if (active) setProject(result?.project || result);\
+      \})\
+      .catch(() => \{\
+        if (active) setError('Could not load job description.');\
+      \})\
+      .finally(() => \{\
+        if (active) setLoading(false);\
+      \});\
+\
+    return () => \{\
+      active = false;\
+    \};\
+  \}, [booking.project_id]);\
+\
+  const title = booking.title || 'Job Details';\
+\
+  const amount = booking.amount_cents == null\
+    ? 'Not available'\
+    : `$$\{(Number(booking.amount_cents) / 100).toFixed(2)\}`;\
+\
+  const description =\
+    project?.description ||\
+    booking.notes ||\
+    'No description available.';\
+\
+  const status = String(booking.status || 'confirmed')\
+    .replace(/_/g, ' ')\
+    .replace(/\\b\\w/g, (letter: string) => letter.toUpperCase());\
+\
+  async function messageHomeowner() \{\
+    try \{\
+      const result: any = await api.messages.start(\{\
+        user_id: booking.homeowner_id,\
+        project_id: booking.project_id,\
+        booking_id: booking.id,\
+      \});\
+\
+      const id = result?.conversation_id || result?.id;\
+\
+      if (id) navigation.navigate('Thread', \{ id \});\
+      else setError('Could not open homeowner conversation.');\
+    \} catch \{\
+      setError('Could not open homeowner conversation.');\
+    \}\
+  \}\
+\
+  return (\
+    <Screen>\
+      <ScrollView\
+        contentContainerStyle=\{\{\
+          padding: 20,\
+          paddingBottom: inset.bottom + 30,\
+          gap: 16,\
+        \}\}\
+      >\
+        <Text style=\{\{ color: t.textMuted, fontSize: 12, fontWeight: '800' \}\}>\
+          WORKINPROS / JOB DETAILS\
+        </Text>\
+\
+        <Text style=\{\{ color: t.text, fontSize: 25, fontWeight: '800' \}\}>\
+          \{title\}\
+        </Text>\
+\
+        <Text style=\{\{ color: t.textMuted, fontWeight: '700' \}\}>\
+          \{status\}\
+        </Text>\
+\
+        <View style=\{\{\
+          backgroundColor: t.surface2,\
+          padding: 16,\
+          borderRadius: 14,\
+          gap: 12,\
+        \}\}>\
+          <Text style=\{\{ color: t.text, fontSize: 17, fontWeight: '800' \}\}>\
+            Job Information\
+          </Text>\
+\
+          <Text style=\{\{ color: t.textMuted \}\}>Description</Text>\
+          \{loading ? <ActivityIndicator /> : null\}\
+          <Text style=\{\{ color: t.text \}\}>\{description\}</Text>\
+\
+          <Text style=\{\{ color: t.textMuted \}\}>Category</Text>\
+          <Text style=\{\{ color: t.text \}\}>\
+            \{booking.category || 'Not available'\}\
+          </Text>\
+\
+          <Text style=\{\{ color: t.textMuted \}\}>Address</Text>\
+          <Text style=\{\{ color: t.text \}\}>\
+            \{booking.address || 'Not available'\}\
+          </Text>\
+\
+          <Text style=\{\{ color: t.textMuted \}\}>Homeowner</Text>\
+          <Text style=\{\{ color: t.text \}\}>\
+            \{booking.homeowner_name || 'Homeowner'\}\
+          </Text>\
+\
+          <Text style=\{\{ color: t.textMuted \}\}>Accepted Quote</Text>\
+          <Text style=\{\{ color: t.text, fontSize: 21, fontWeight: '800' \}\}>\
+            \{amount\}\
+          </Text>\
+\
+          <Text style=\{\{ color: t.textMuted \}\}>Scheduled Date</Text>\
+          <Text style=\{\{ color: t.text \}\}>\
+            \{booking.scheduled_at || 'Date TBD'\}\
+          </Text>\
+        </View>\
+\
+        \{error ? (\
+          <Text style=\{\{ color: '#B42332' \}\}>\{error\}</Text>\
+        ) : null\}\
+\
+        <Button\
+          title="Message Homeowner"\
+          onPress=\{() => void messageHomeowner()\}\
+        />\
+\
+        <Button\
+          title="Back to Schedule"\
+          variant="secondary"\
+          onPress=\{() => navigation.goBack()\}\
+        />\
+      </ScrollView>\
+    </Screen>\
+  );\
+\}\
+}

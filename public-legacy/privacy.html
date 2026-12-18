@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Property Pros Privacy Policy — how we collect, use, and protect your personal information." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff; --green: #16a34a; --green-light: #f0fdf4;
+      --amber: #d97706; --blue: #2563eb; --blue-light: #eff6ff;
+      --purple: #7c3aed; --purple-light: #f5f3ff;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body { font-family: var(--font); background: var(--white); color: var(--dark); overflow-x: hidden; }
+    a { text-decoration: none; color: var(--red); font-weight: 700; }
+    a:hover { text-decoration: underline; }
+
+    /* ── HEADER ── */
+    header { background: var(--dark); padding: 0 48px; display: flex; align-items: center; justify-content: space-between; height: 66px; position: sticky; top: 0; z-index: 50; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; }
+    .brand-name { font-size: 17px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .brand-name span { color: #f87171; }
+    .header-nav { display: flex; gap: 28px; }
+    .header-link { font-size: 13px; font-weight: 700; color: #9ca3af; text-decoration: none; transition: color .15s; }
+    .header-link:hover { color: #fff; }
+    .header-btns { display: flex; gap: 10px; }
+    .btn { padding: 9px 20px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; text-decoration: none; }
+    .btn-outline-white { border-color: rgba(255,255,255,.2); color: #fff; }
+    .btn-outline-white:hover { background: rgba(255,255,255,.08); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+
+    /* ── HERO ── */
+    .hero { background: var(--dark); padding: 56px 48px 64px; position: relative; overflow: hidden; }
+    .hero::before { content: ''; position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px); background-size: 60px 60px; pointer-events: none; }
+    .hero-inner { max-width: 860px; margin: 0 auto; position: relative; z-index: 1; }
+    .hero-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: #f87171; margin-bottom: 14px; }
+    .hero-title { font-size: 42px; font-weight: 900; color: #fff; letter-spacing: -1.5px; line-height: 1.08; margin-bottom: 16px; }
+    .hero-meta { display: flex; gap: 24px; flex-wrap: wrap; }
+    .hero-meta-item { font-size: 13px; font-weight: 700; color: #6b7280; display: flex; align-items: center; gap: 6px; }
+    .hero-meta-item span { color: #9ca3af; }
+
+    /* ── PAGE LAYOUT ── */
+    .page-layout { max-width: 1060px; margin: 0 auto; padding: 48px 48px 80px; display: grid; grid-template-columns: 220px 1fr; gap: 48px; align-items: start; }
+
+    /* ── SIDEBAR TOC ── */
+    .toc { position: sticky; top: 84px; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .toc-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: var(--gray); margin-bottom: 14px; }
+    .toc-item { display: block; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--gray); cursor: pointer; transition: all .15s; margin-bottom: 2px; text-decoration: none; border-left: 3px solid transparent; }
+    .toc-item:hover { background: var(--white); color: var(--dark); text-decoration: none; }
+    .toc-item.active { background: var(--white); color: var(--red); border-left-color: var(--red); }
+    .toc-divider { height: 1px; background: var(--border); margin: 10px 0; }
+    .toc-contact { background: var(--purple-light); border: 1px solid #ddd6fe; border-radius: 10px; padding: 12px; margin-top: 12px; font-size: 12px; color: var(--purple); font-weight: 700; line-height: 1.6; }
+    .toc-contact a { color: var(--purple); }
+
+    /* ── CONTENT ── */
+    .content { min-width: 0; }
+
+    .updated-banner { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+    .updated-left { font-size: 13px; font-weight: 700; color: var(--dark3); }
+    .updated-version { font-size: 12px; font-weight: 800; background: var(--dark); color: #fff; padding: 3px 10px; border-radius: 999px; }
+
+    /* SUMMARY */
+    .summary-box { background: var(--purple-light); border: 1px solid #ddd6fe; border-radius: 14px; padding: 20px 22px; margin-bottom: 36px; }
+    .summary-title { font-size: 14px; font-weight: 900; color: var(--purple); margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+    .summary-list { display: flex; flex-direction: column; gap: 6px; }
+    .summary-item { font-size: 13px; font-weight: 700; color: var(--dark3); display: flex; gap: 8px; align-items: flex-start; line-height: 1.5; }
+    .summary-item::before { content: '→'; color: var(--purple); flex-shrink: 0; font-weight: 900; }
+
+    /* SECTIONS */
+    .section { margin-bottom: 48px; scroll-margin-top: 84px; }
+    .section-number { font-size: 10px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; color: var(--red); margin-bottom: 6px; }
+    .section-title { font-size: 22px; font-weight: 900; color: var(--dark); margin-bottom: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--border); letter-spacing: -0.5px; }
+    .section p { font-size: 15px; color: var(--dark3); line-height: 1.85; margin-bottom: 16px; }
+    .section p:last-child { margin-bottom: 0; }
+    .section ul, .section ol { padding-left: 22px; margin-bottom: 16px; }
+    .section li { font-size: 15px; color: var(--dark3); line-height: 1.85; margin-bottom: 8px; }
+    .section li:last-child { margin-bottom: 0; }
+    .section strong { font-weight: 800; color: var(--dark); }
+
+    /* HIGHLIGHT BOXES */
+    .highlight-box { border-radius: 12px; padding: 16px 18px; margin: 18px 0; display: flex; gap: 12px; align-items: flex-start; }
+    .highlight-box.green { background: var(--green-light); border: 1px solid #bbf7d0; }
+    .highlight-box.red { background: var(--red-light); border: 1px solid #fecaca; }
+    .highlight-box.amber { background: #fffbeb; border: 1px solid #fde68a; }
+    .highlight-box.blue { background: var(--blue-light); border: 1px solid #bfdbfe; }
+    .highlight-box.purple { background: var(--purple-light); border: 1px solid #ddd6fe; }
+    .highlight-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .highlight-text { font-size: 14px; font-weight: 700; line-height: 1.65; }
+    .highlight-box.green .highlight-text { color: #166534; }
+    .highlight-box.red .highlight-text { color: #991b1b; }
+    .highlight-box.amber .highlight-text { color: #92400e; }
+    .highlight-box.blue .highlight-text { color: #1e40af; }
+    .highlight-box.purple .highlight-text { color: #5b21b6; }
+
+    /* DATA TABLE */
+    .data-table { width: 100%; border-collapse: collapse; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); margin: 18px 0; }
+    .data-table th { padding: 12px 16px; background: var(--dark); color: #fff; font-size: 12px; font-weight: 800; text-align: left; }
+    .data-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--dark3); font-weight: 600; vertical-align: top; line-height: 1.6; }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:nth-child(even) td { background: var(--bg); }
+
+    /* YOUR RIGHTS */
+    .right-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; gap: 14px; align-items: flex-start; transition: border-color .15s; }
+    .right-card:hover { border-color: var(--purple); }
+    .right-icon { width: 40px; height: 40px; border-radius: 10px; background: var(--purple-light); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .right-title { font-size: 14px; font-weight: 900; color: var(--dark); margin-bottom: 4px; }
+    .right-body { font-size: 13px; color: var(--gray); line-height: 1.65; }
+
+    /* COOKIES TABLE */
+    .cookie-type { font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 999px; display: inline-block; }
+    .cookie-required { background: var(--red-light); color: #991b1b; }
+    .cookie-optional { background: var(--bg); color: var(--gray); }
+
+    /* CONTACT CARD */
+    .contact-card { background: var(--dark); border-radius: 16px; padding: 24px 28px; margin-top: 8px; }
+    .contact-card-title { font-size: 16px; font-weight: 900; color: #fff; margin-bottom: 6px; }
+    .contact-card-sub { font-size: 14px; color: #9ca3af; margin-bottom: 18px; line-height: 1.6; }
+    .contact-items { display: flex; flex-direction: column; gap: 10px; }
+    .contact-item { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 700; }
+    .contact-item-icon { width: 34px; height: 34px; border-radius: 9px; background: rgba(255,255,255,.07); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .contact-item-text { color: #d1d5db; }
+    .contact-item-text a { color: #f87171; text-decoration: none; font-weight: 800; }
+    .contact-item-text a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      header { padding: 0 24px; }
+      .header-nav { display: none; }
+      .hero { padding: 40px 24px 50px; }
+      .hero-title { font-size: 30px; }
+      .page-layout { grid-template-columns: 1fr; padding: 28px 24px 60px; gap: 28px; }
+      .toc { position: static; }
+      .data-table { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <a href="index.html" class="brand">
+      <div class="logo">PP</div>
+      <div class="brand-name"><span>Property</span> Pros</div>
+    </a>
+    <nav class="header-nav">
+      <a href="index.html" class="header-link">Home</a>
+      <a href="about.html" class="header-link">About</a>
+      <a href="pricing.html" class="header-link">Pricing</a>
+      <a href="realtor-landing.html" class="header-link">For realtors</a>
+      <a href="contact.html" class="header-link">Contact</a>
+    </nav>
+    <div class="header-btns">
+      <a href="login.html" class="btn btn-outline-white">Log in</a>
+      <a href="login.html" class="btn btn-red">Get started</a>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-inner">
+      <div class="hero-eyebrow">Legal</div>
+      <h1 class="hero-title">Privacy Policy</h1>
+      <div class="hero-meta">
+        <div class="hero-meta-item">📅 <span>Last updated:</span> April 1, 2026</div>
+        <div class="hero-meta-item">📄 <span>Version:</span> 2.0</div>
+        <div class="hero-meta-item">⏱ <span>Reading time:</span> ~10 minutes</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE -->
+  <div class="page-layout">
+
+    <!-- TOC -->
+    <div class="toc">
+      <div class="toc-title">Contents</div>
+      <a href="#overview" class="toc-item active" onclick="setActive(this)">1. Overview</a>
+      <a href="#collect" class="toc-item" onclick="setActive(this)">2. Data we collect</a>
+      <a href="#how-we-use" class="toc-item" onclick="setActive(this)">3. How we use it</a>
+      <a href="#sharing" class="toc-item" onclick="setActive(this)">4. Sharing data</a>
+      <a href="#cookies" class="toc-item" onclick="setActive(this)">5. Cookies</a>
+      <a href="#retention" class="toc-item" onclick="setActive(this)">6. Retention</a>
+      <a href="#your-rights" class="toc-item" onclick="setActive(this)">7. Your rights</a>
+      <a href="#security" class="toc-item" onclick="setActive(this)">8. Security</a>
+      <a href="#children" class="toc-item" onclick="setActive(this)">9. Children</a>
+      <a href="#third-party" class="toc-item" onclick="setActive(this)">10. Third parties</a>
+      <a href="#changes-privacy" class="toc-item" onclick="setActive(this)">11. Changes</a>
+      <a href="#contact-privacy" class="toc-item" onclick="setActive(this)">12. Contact</a>
+      <div class="toc-divider"></div>
+      <a href="terms.html" class="toc-item" style="font-size:12px">→ Terms of Service</a>
+      <div class="toc-contact">
+        Privacy questions? Email <a href="mailto:privacy@propertypros.com">privacy@propertypros.com</a>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <div class="updated-banner">
+        <div class="updated-left">Last updated <strong>April 1, 2026</strong>. Continued use of Property Pros after this date means you accept these terms.</div>
+        <div class="updated-version">v2.0</div>
+      </div>
+
+      <!-- PLAIN ENGLISH SUMMARY -->
+      <div class="summary-box">
+        <div class="summary-title">🔒 Plain English summary</div>
+        <div class="summary-list">
+          <div class="summary-item">We collect only what we need to run the platform — your name, email, location, and activity on the site.</div>
+          <div class="summary-item">We never sell your personal data to third parties. Ever.</div>
+          <div class="summary-item">We share limited data with payment processors and analytics providers to keep the platform running.</div>
+          <div class="summary-item">Property Owners' contact info is only shared with pros after a quote is submitted — never before.</div>
+          <div class="summary-item">You can request a copy of your data, correct it, or delete your account at any time.</div>
+          <div class="summary-item">We use industry-standard security practices to protect your information.</div>
+        </div>
+      </div>
+
+      <!-- 1. OVERVIEW -->
+      <div class="section" id="overview">
+        <div class="section-number">Section 01</div>
+        <div class="section-title">Overview & Who We Are</div>
+        <p>Property Pros, LLC ("Property Pros," "we," "our," or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, store, and share information about you when you use our website, mobile applications, and related services (collectively, the "Platform").</p>
+        <p>Property Pros operates as a marketplace platform connecting property owners with independent service professionals across the United States. We are the data controller for personal information processed through the Platform.</p>
+        <div class="highlight-box green">
+          <span class="highlight-icon">✅</span>
+          <div class="highlight-text"><strong>Our core promise:</strong> We will never sell your personal information to third parties, use it for purposes you haven't consented to, or share it in ways that aren't described in this policy. Your trust is the foundation of our business.</div>
+        </div>
+        <p>This policy applies to all users of the Platform, including property owners, service professionals, and visitors who have not created an account. By using the Platform, you agree to the collection and use of information as described in this policy.</p>
+      </div>
+
+      <!-- 2. DATA WE COLLECT -->
+      <div class="section" id="collect">
+        <div class="section-number">Section 02</div>
+        <div class="section-title">Information We Collect</div>
+        <p>We collect information in three ways: information you provide directly, information collected automatically when you use the Platform, and information from third parties.</p>
+
+        <p><strong>Information you provide directly:</strong></p>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Data collected</th>
+              <th>Who it applies to</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Account info</strong></td>
+              <td>Name, email address, password (hashed), phone number, profile photo</td>
+              <td>All users</td>
+            </tr>
+            <tr>
+              <td><strong>Location</strong></td>
+              <td>City, state, zip code, service area radius</td>
+              <td>All users</td>
+            </tr>
+            <tr>
+              <td><strong>Identity verification</strong></td>
+              <td>Government-issued ID (optional), contractor license number, proof of insurance</td>
+              <td>Service Pros</td>
+            </tr>
+            <tr>
+              <td><strong>Payment info</strong></td>
+              <td>Billing name, last 4 digits of card, expiry date (full card data stored by Stripe)</td>
+              <td>Service Pros</td>
+            </tr>
+            <tr>
+              <td><strong>Project data</strong></td>
+              <td>Project descriptions, photos, videos, property address, budget, timeline</td>
+              <td>Property Owners</td>
+            </tr>
+            <tr>
+              <td><strong>Business info</strong></td>
+              <td>Business name, description, services offered, portfolio images, credentials</td>
+              <td>Service Pros</td>
+            </tr>
+            <tr>
+              <td><strong>Communications</strong></td>
+              <td>Messages sent through the Platform's messaging system, quote details</td>
+              <td>All users</td>
+            </tr>
+            <tr>
+              <td><strong>Ratings & reviews</strong></td>
+              <td>Star ratings, written reviews, quick tags submitted for other users</td>
+              <td>All users</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p><strong>Information collected automatically:</strong></p>
+        <ul>
+          <li><strong>Usage data</strong> — pages visited, features used, time spent, search queries, links clicked</li>
+          <li><strong>Device info</strong> — IP address, browser type and version, operating system, device identifiers</li>
+          <li><strong>Log data</strong> — server logs, error reports, performance data</li>
+          <li><strong>Location data</strong> — approximate location inferred from IP address (we do not collect precise GPS location without your explicit consent)</li>
+          <li><strong>Cookies and tracking</strong> — see Section 5 for details</li>
+        </ul>
+
+        <p><strong>Information from third parties:</strong></p>
+        <ul>
+          <li>If you sign in with Google or Apple, we receive your name, email address, and profile photo from that service</li>
+          <li>Payment processing information from Stripe, including transaction status and fraud signals</li>
+          <li>If you connect social accounts, basic public profile information from those platforms</li>
+        </ul>
+      </div>
+
+      <!-- 3. HOW WE USE IT -->
+      <div class="section" id="how-we-use">
+        <div class="section-number">Section 03</div>
+        <div class="section-title">How We Use Your Information</div>
+        <p>We use the information we collect for the following purposes:</p>
+        <ul>
+          <li><strong>Operating the Platform</strong> — creating and managing your account, matching property owners with service pros, processing quotes, enabling messaging, and providing all Platform features</li>
+          <li><strong>Payment processing</strong> — billing Service Pro subscriptions, processing refunds, and detecting fraudulent transactions</li>
+          <li><strong>Safety and trust</strong> — verifying pro credentials, calculating Trust Scores, moderating content, and investigating reports of misconduct</li>
+          <li><strong>Communication</strong> — sending transactional emails (account confirmations, quote notifications, billing alerts), and service-related notifications</li>
+          <li><strong>Marketing</strong> — sending promotional emails and newsletters, only if you have opted in. You can opt out at any time.</li>
+          <li><strong>Platform improvement</strong> — analyzing usage patterns to improve features, fix bugs, and optimize performance</li>
+          <li><strong>Legal compliance</strong> — meeting our obligations under applicable law, responding to lawful requests from authorities</li>
+          <li><strong>Dispute resolution</strong> — reviewing message history and account activity when investigating reported violations or disputes</li>
+        </ul>
+        <div class="highlight-box blue">
+          <span class="highlight-icon">ℹ️</span>
+          <div class="highlight-text">We rely on the following legal bases for processing your data: <strong>contract performance</strong> (operating your account and delivering the service), <strong>legitimate interests</strong> (improving the Platform, preventing fraud), <strong>legal obligation</strong> (tax and regulatory compliance), and <strong>consent</strong> (marketing emails, optional analytics). You may withdraw consent at any time.</div>
+        </div>
+      </div>
+
+      <!-- 4. SHARING -->
+      <div class="section" id="sharing">
+        <div class="section-number">Section 04</div>
+        <div class="section-title">How We Share Your Information</div>
+        <p><strong>We never sell your personal data.</strong> We share your information only in the following limited circumstances:</p>
+
+        <p><strong>Between property owners and service pros:</strong> When a Service Pro submits a quote on a property owner's project, limited property owner profile information (first name, display name, neighborhood, and Trust Score) becomes visible to that pro. Full contact details (phone number and email) are only shared if the property owner has enabled contact sharing in their settings. Project addresses are never publicly displayed.</p>
+
+        <p><strong>Service providers:</strong> We work with trusted third-party providers to operate the Platform. These providers are bound by data processing agreements and may only use your data to perform services on our behalf:</p>
+        <table class="data-table">
+          <thead>
+            <tr><th>Provider</th><th>Purpose</th><th>Data shared</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Stripe</strong></td><td>Payment processing</td><td>Billing info, subscription status</td></tr>
+            <tr><td><strong>Amazon Web Services</strong></td><td>Cloud hosting & storage</td><td>All Platform data (encrypted)</td></tr>
+            <tr><td><strong>SendGrid / Resend</strong></td><td>Transactional email</td><td>Email address, notification content</td></tr>
+            <tr><td><strong>Google Analytics</strong></td><td>Usage analytics</td><td>Anonymized usage data</td></tr>
+            <tr><td><strong>Twilio</strong></td><td>SMS notifications (if enabled)</td><td>Phone number, message content</td></tr>
+            <tr><td><strong>Sentry</strong></td><td>Error monitoring</td><td>Anonymized error logs, device info</td></tr>
+          </tbody>
+        </table>
+
+        <p><strong>Legal requirements:</strong> We may disclose your information if required to do so by law, court order, or government authority, or if we believe disclosure is necessary to protect the rights, property, or safety of Property Pros, our users, or the public.</p>
+
+        <p><strong>Business transfers:</strong> If Property Pros is acquired by or merged with another company, your information may be transferred as part of that transaction. We will notify you by email before your information is subject to a different privacy policy.</p>
+
+        <div class="highlight-box red">
+          <span class="highlight-icon">🚫</span>
+          <div class="highlight-text">We do not share your personal information with advertisers, data brokers, marketing companies, or any third party for their own commercial purposes. Property Pros products are ad-free and we do not allow third-party advertising targeting on our platform.</div>
+        </div>
+      </div>
+
+      <!-- 5. COOKIES -->
+      <div class="section" id="cookies">
+        <div class="section-number">Section 05</div>
+        <div class="section-title">Cookies & Tracking</div>
+        <p>We use cookies and similar tracking technologies to operate the Platform, remember your preferences, and understand how you use our service. You can manage cookie preferences in your <a href="property-owner-settings.html">Account Settings</a> under "My Data."</p>
+
+        <table class="data-table">
+          <thead>
+            <tr><th>Cookie type</th><th>Purpose</th><th>Required?</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Essential</strong></td>
+              <td>Session management, login authentication, security tokens, CSRF protection</td>
+              <td><span class="cookie-type cookie-required">Required</span></td>
+            </tr>
+            <tr>
+              <td><strong>Functional</strong></td>
+              <td>Remembering your preferences, saved filters, display settings, and notification choices</td>
+              <td><span class="cookie-type cookie-optional">Optional</span></td>
+            </tr>
+            <tr>
+              <td><strong>Analytics</strong></td>
+              <td>Understanding how users navigate the Platform so we can improve the experience (via Google Analytics with IP anonymization)</td>
+              <td><span class="cookie-type cookie-optional">Optional</span></td>
+            </tr>
+            <tr>
+              <td><strong>Performance</strong></td>
+              <td>Monitoring page load times and error rates to keep the Platform fast and reliable</td>
+              <td><span class="cookie-type cookie-optional">Optional</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>Essential cookies cannot be disabled as they are necessary for the Platform to function. You can opt out of all other cookie categories in your account settings or by using your browser's privacy controls. Note that disabling functional cookies may affect your experience.</p>
+
+        <div class="highlight-box amber">
+          <span class="highlight-icon">⚠️</span>
+          <div class="highlight-text">We do not use advertising cookies or allow third-party ad networks to set cookies on our Platform. No behavioral advertising or cross-site tracking is conducted through Property Pros.</div>
+        </div>
+      </div>
+
+      <!-- 6. RETENTION -->
+      <div class="section" id="retention">
+        <div class="section-number">Section 06</div>
+        <div class="section-title">Data Retention</div>
+        <p>We retain your personal information for as long as your account is active and for a reasonable period thereafter to comply with legal obligations, resolve disputes, and enforce our agreements.</p>
+        <table class="data-table">
+          <thead>
+            <tr><th>Data type</th><th>Retention period</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Account information</td><td>Duration of account + 90 days after deletion</td></tr>
+            <tr><td>Project and quote history</td><td>Duration of account + 2 years after deletion</td></tr>
+            <tr><td>Messages and communications</td><td>Duration of account + 1 year after deletion</td></tr>
+            <tr><td>Payment and billing records</td><td>7 years (required by tax law)</td></tr>
+            <tr><td>Review and rating data</td><td>Duration of both parties' accounts</td></tr>
+            <tr><td>Server logs and access records</td><td>90 days</td></tr>
+            <tr><td>Anonymized analytics data</td><td>Indefinitely (no personal identifiers)</td></tr>
+            <tr><td>Identity documents (Verified badge)</td><td>Duration of pro account + 30 days</td></tr>
+          </tbody>
+        </table>
+        <p>When you delete your account, we will remove your personal information from our active systems within 30 days. Some data may be retained in encrypted backups for up to 90 additional days before being permanently purged. Anonymized, aggregated data derived from your usage may be retained indefinitely as it cannot be used to identify you.</p>
+      </div>
+
+      <!-- 7. YOUR RIGHTS -->
+      <div class="section" id="your-rights">
+        <div class="section-number">Section 07</div>
+        <div class="section-title">Your Privacy Rights</div>
+        <p>You have the following rights regarding your personal information. To exercise any of these rights, visit your <a href="property-owner-settings.html">Account Settings</a> or contact us at privacy@propertypros.com. We will respond within 30 days.</p>
+
+        <div class="right-card">
+          <div class="right-icon">📋</div>
+          <div>
+            <div class="right-title">Right to access</div>
+            <div class="right-body">Request a copy of all personal information we hold about you, including account data, project history, messages, and ratings. Available as a downloadable export from your Data settings.</div>
+          </div>
+        </div>
+        <div class="right-card">
+          <div class="right-icon">✏️</div>
+          <div>
+            <div class="right-title">Right to correction</div>
+            <div class="right-body">Request that we correct inaccurate or incomplete personal information. Most information can be updated directly in your account settings without contacting us.</div>
+          </div>
+        </div>
+        <div class="right-card">
+          <div class="right-icon">🗑️</div>
+          <div>
+            <div class="right-title">Right to deletion</div>
+            <div class="right-body">Request that we delete your personal information. You can delete your account from Settings → Security → Danger zone. Some data may be retained as required by law (e.g., billing records).</div>
+          </div>
+        </div>
+        <div class="right-card">
+          <div class="right-icon">📦</div>
+          <div>
+            <div class="right-title">Right to portability</div>
+            <div class="right-body">Request your data in a structured, machine-readable format (CSV or JSON) so you can transfer it to another service. Available via Settings → My Data → Request export.</div>
+          </div>
+        </div>
+        <div class="right-card">
+          <div class="right-icon">🛑</div>
+          <div>
+            <div class="right-title">Right to object</div>
+            <div class="right-body">Object to processing of your personal information for marketing purposes at any time. Unsubscribe links are included in all marketing emails. You can also manage preferences in Notification settings.</div>
+          </div>
+        </div>
+        <div class="right-card">
+          <div class="right-icon">⏸️</div>
+          <div>
+            <div class="right-title">Right to restriction</div>
+            <div class="right-body">Request that we limit how we use your data in certain circumstances — for example, while we are verifying the accuracy of data you have disputed. Contact privacy@propertypros.com to request restriction.</div>
+          </div>
+        </div>
+
+        <div class="highlight-box purple">
+          <span class="highlight-icon">🔒</span>
+          <div class="highlight-text">To protect your privacy, we may verify your identity before processing certain requests. We will never charge a fee for exercising your rights unless a request is clearly unfounded, repetitive, or excessive — in which case we will explain our reasoning before charging any fee.</div>
+        </div>
+      </div>
+
+      <!-- 8. SECURITY -->
+      <div class="section" id="security">
+        <div class="section-number">Section 08</div>
+        <div class="section-title">Security</div>
+        <p>We take the security of your personal information seriously and implement appropriate technical and organizational measures to protect it from unauthorized access, disclosure, alteration, or destruction.</p>
+        <p>Our security practices include:</p>
+        <ul>
+          <li><strong>Encryption in transit</strong> — all data transmitted between your browser and our servers is encrypted using TLS 1.2 or higher (HTTPS)</li>
+          <li><strong>Encryption at rest</strong> — sensitive data stored in our databases is encrypted using AES-256</li>
+          <li><strong>Password hashing</strong> — passwords are never stored in plain text; we use bcrypt with a strong salt</li>
+          <li><strong>Payment security</strong> — all payment data is handled by Stripe, which is PCI DSS Level 1 certified. We never store full card numbers.</li>
+          <li><strong>Access controls</strong> — employee access to production systems is restricted by role, requires multi-factor authentication, and is logged</li>
+          <li><strong>Regular audits</strong> — we conduct periodic security reviews and vulnerability assessments</li>
+        </ul>
+        <p>Despite these measures, no method of transmission or storage is 100% secure. If you believe your account has been compromised, contact us immediately at security@propertypros.com.</p>
+        <div class="highlight-box amber">
+          <span class="highlight-icon">⚠️</span>
+          <div class="highlight-text"><strong>Data breach notification:</strong> In the event of a data breach that affects your personal information, we will notify you by email within 72 hours of becoming aware of the breach, and will provide information about what happened, what data was affected, and steps we are taking to address it.</div>
+        </div>
+      </div>
+
+      <!-- 9. CHILDREN -->
+      <div class="section" id="children">
+        <div class="section-number">Section 09</div>
+        <div class="section-title">Children's Privacy</div>
+        <p>Property Pros is not intended for use by individuals under the age of 18. We do not knowingly collect personal information from children under 18. If you are a parent or guardian and believe that your child has provided us with personal information, please contact us at privacy@propertypros.com and we will promptly delete that information from our systems.</p>
+        <p>If we become aware that we have collected personal information from a child under 18 without verifiable parental consent, we will take immediate steps to remove that information and close the associated account.</p>
+      </div>
+
+      <!-- 10. THIRD PARTY -->
+      <div class="section" id="third-party">
+        <div class="section-number">Section 10</div>
+        <div class="section-title">Third-Party Links & Services</div>
+        <p>The Platform may contain links to third-party websites, or you may access the Platform through a third-party service. This Privacy Policy applies only to Property Pros. We are not responsible for the privacy practices of any third-party websites or services, and we encourage you to review their privacy policies before providing any personal information.</p>
+        <p>When you sign in using Google or Apple, those services may collect information about your use of their sign-in functionality in accordance with their own privacy policies. We receive only the information necessary to create and manage your Property Pros account.</p>
+        <p>Stripe, our payment processor, has its own privacy policy that governs the collection and use of payment information. You can review Stripe's privacy practices at stripe.com/privacy.</p>
+      </div>
+
+      <!-- 11. CHANGES -->
+      <div class="section" id="changes-privacy">
+        <div class="section-number">Section 11</div>
+        <div class="section-title">Changes to This Policy</div>
+        <p>We may update this Privacy Policy from time to time to reflect changes in our practices, technology, legal requirements, or business needs. When we make material changes, we will:</p>
+        <ul>
+          <li>Update the "Last updated" date at the top of this page</li>
+          <li>Send an email notification to all registered users at least 30 days before material changes take effect</li>
+          <li>Display a banner on the Platform for 14 days following any significant update</li>
+        </ul>
+        <p>We encourage you to review this policy periodically. If you disagree with changes to this policy, you may close your account before the updated policy takes effect. Continued use of the Platform after the effective date constitutes your acceptance of the changes.</p>
+        <p>Previous versions of this policy are available upon request by emailing privacy@propertypros.com.</p>
+      </div>
+
+      <!-- 12. CONTACT -->
+      <div class="section" id="contact-privacy">
+        <div class="section-number">Section 12</div>
+        <div class="section-title">Contact & Privacy Requests</div>
+        <p>If you have questions about this Privacy Policy, want to exercise your privacy rights, or have a concern about how we handle your data, please reach out:</p>
+
+        <div class="contact-card">
+          <div class="contact-card-title">Property Pros — Privacy Team</div>
+          <div class="contact-card-sub">We aim to respond to all privacy-related inquiries within 5 business days, and will complete all rights requests within 30 days.</div>
+          <div class="contact-items">
+            <div class="contact-item">
+              <div class="contact-item-icon">🔒</div>
+              <div class="contact-item-text">Privacy requests: <a href="mailto:privacy@propertypros.com">privacy@propertypros.com</a></div>
+            </div>
+            <div class="contact-item">
+              <div class="contact-item-icon">🛡️</div>
+              <div class="contact-item-text">Security concerns: <a href="mailto:security@propertypros.com">security@propertypros.com</a></div>
+            </div>
+            <div class="contact-item">
+              <div class="contact-item-icon">💬</div>
+              <div class="contact-item-text">General support: <a href="contact.html">Contact page</a> or support@propertypros.com</div>
+            </div>
+            <div class="contact-item">
+              <div class="contact-item-icon">📍</div>
+              <div class="contact-item-text" style="color:#9ca3af">Property Pros, LLC · 123 Westminster Street · Providence, RI 02903</div>
+            </div>
+          </div>
+        </div>
+
+        <p style="margin-top:24px">This Privacy Policy, together with our <a href="terms.html">Terms of Service</a>, constitutes the complete agreement between you and Property Pros regarding the collection and use of your personal information.</p>
+        <p><em style="color:var(--gray);font-size:14px">© 2026 Property Pros, LLC. All rights reserved.</em></p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer style="background:var(--dark);border-top:1px solid rgba(255,255,255,.06);padding:32px 48px;">
+    <div style="max-width:1060px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="logo">PP</div>
+        <div class="brand-name"><span>Property</span> Pros</div>
+      </div>
+      <div style="display:flex;gap:20px;flex-wrap:wrap">
+        <a href="about.html" style="font-size:13px;font-weight:700;color:#6b7280;text-decoration:none">About</a>
+        <a href="pricing.html" style="font-size:13px;font-weight:700;color:#6b7280;text-decoration:none">Pricing</a>
+        <a href="contact.html" style="font-size:13px;font-weight:700;color:#6b7280;text-decoration:none">Contact</a>
+        <a href="terms.html" style="font-size:13px;font-weight:700;color:#6b7280;text-decoration:none">Terms</a>
+        <a href="privacy.html" style="font-size:13px;font-weight:700;color:#f87171;text-decoration:none">Privacy</a>
+      </div>
+      <div style="font-size:12px;color:#4b5563">© 2026 Property Pros, LLC · All rights reserved</div>
+    </div>
+  </footer>
+
+  <script>
+    function setActive(el) {
+      document.querySelectorAll('.toc-item').forEach(i => i.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    const sections = document.querySelectorAll('.section[id]');
+    const tocItems = document.querySelectorAll('.toc-item[href^="#"]');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(s => {
+        if (window.scrollY >= s.offsetTop - 120) current = s.id;
+      });
+      tocItems.forEach(item => {
+        item.classList.toggle('active', item.getAttribute('href') === '#' + current);
+      });
+    });
+  </script>
+
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+</body>
+</html>

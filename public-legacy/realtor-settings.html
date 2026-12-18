@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Manage your Property Pros realtor account settings and preferences." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff; --green: #16a34a; --green-light: #f0fdf4;
+      --amber: #d97706; --amber-light: #fffbeb;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); display: block; min-height: 100vh; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── SIDEBAR ── */
+    .sidebar { width: 224px; min-height: 100vh; background: #1c1007; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
+    .sb-brand { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; }
+    .sb-logo { width: 36px; height: 36px; border-radius: 10px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; }
+    .sb-title { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .sb-title span { color: #f87171; }
+    .sb-badge { margin: 12px 16px 0; background: rgba(180,83,9,.2); border: 1px solid rgba(180,83,9,.35); border-radius: 8px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; }
+    .sb-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: #fcd34d; }
+    .sb-badge-text { font-size: 11px; font-weight: 800; color: #fcd34d; }
+    .sb-nav { padding: 14px 10px; flex: 1; overflow-y: auto; }
+    .sb-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #4b5563; font-weight: 800; padding: 10px 8px 4px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #9ca3af; cursor: pointer; margin-bottom: 2px; text-decoration: none; transition: all .15s; }
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { background: rgba(180,83,9,.25); color: #fcd34d; }
+    .nav-icon { font-size: 15px; width: 20px; text-align: center; }
+    .nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+    .sb-footer { padding: 14px; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; }
+    .sb-avatar { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#b45309,#92400e); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; flex-shrink: 0; }
+    .sb-name { font-size: 13px; font-weight: 800; color: #fff; }
+    .sb-role { font-size: 11px; color: #6b7280; }
+
+    /* ── PAGE LAYOUT ── */
+    .main { flex: 1; display: flex; min-width: 0; overflow: hidden; height: 100vh; }
+
+    /* ── SETTINGS NAV ── */
+    .settings-nav { width: 230px; flex-shrink: 0; background: var(--white); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+
+    .sn-profile { padding: 20px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+    .sn-avatar { width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(135deg,#b45309,#92400e); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 16px; flex-shrink: 0; }
+    .sn-name { font-size: 14px; font-weight: 900; }
+    .sn-role { font-size: 11px; color: var(--gray); margin-top: 2px; font-weight: 700; }
+    .sn-plan { font-size: 10px; font-weight: 800; background: var(--gold-light); color: var(--gold); padding: 2px 8px; border-radius: 999px; margin-top: 4px; display: inline-block; }
+
+    .sn-section-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: var(--gray); padding: 14px 16px 6px; }
+
+    .sn-item { display: flex; align-items: center; gap: 10px; padding: 11px 16px; font-size: 13px; font-weight: 700; color: var(--gray); cursor: pointer; transition: all .15s; border-left: 3px solid transparent; }
+    .sn-item:hover { background: var(--bg); color: var(--dark); }
+    .sn-item.active { background: var(--gold-light); color: var(--gold); border-left-color: var(--gold); }
+    .sn-icon { font-size: 15px; width: 20px; text-align: center; }
+
+    .sn-divider { height: 1px; background: var(--border); margin: 6px 0; }
+
+    .sn-danger { display: flex; align-items: center; gap: 10px; padding: 11px 16px; font-size: 13px; font-weight: 700; color: var(--red); cursor: pointer; transition: all .15s; }
+    .sn-danger:hover { background: var(--red-light); }
+
+    /* ── SETTINGS CONTENT ── */
+    .settings-content { flex: 1; overflow-y: auto; padding: 28px 32px 60px; min-width: 0; }
+
+    .page-header { margin-bottom: 24px; }
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+
+    /* ── CARD ── */
+    .settings-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 18px; overflow: hidden; }
+    .card-header { padding: 20px 24px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+    .card-title { font-size: 15px; font-weight: 900; margin-bottom: 3px; }
+    .card-sub { font-size: 13px; color: var(--gray); }
+    .card-body { padding: 20px 24px; }
+    .card-footer { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: var(--bg); }
+
+    /* ── FORM ── */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--dark3); margin-bottom: 7px; }
+    .form-label .opt { font-weight: 600; color: var(--gray); font-size: 10px; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+    .form-input { width: 100%; padding: 11px 13px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; font-family: var(--font); color: var(--dark); background: var(--white); transition: all .15s; }
+    .form-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(180,83,9,.08); }
+    .form-input:disabled { background: var(--bg); color: var(--gray); cursor: not-allowed; }
+    textarea.form-input { resize: vertical; min-height: 90px; line-height: 1.6; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .input-hint { font-size: 12px; color: var(--gray); margin-top: 5px; font-weight: 600; }
+
+    /* ── BUTTONS ── */
+    .btn { padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--white); color: var(--dark); }
+    .btn:hover { background: var(--bg); }
+    .btn-gold { background: var(--gold); color: #fff; border-color: var(--gold); }
+    .btn-gold:hover { background: #92400e; }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-danger { color: var(--red); border-color: #fecaca; }
+    .btn-danger:hover { background: var(--red-light); }
+
+    /* ── AVATAR SECTION ── */
+    .avatar-section { display: flex; align-items: center; gap: 20px; padding-bottom: 22px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+    .avatar-big { width: 80px; height: 80px; border-radius: 20px; background: linear-gradient(135deg,#b45309,#92400e); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 28px; flex-shrink: 0; }
+    .avatar-name { font-size: 18px; font-weight: 900; margin-bottom: 4px; }
+    .avatar-meta { font-size: 13px; color: var(--gray); margin-bottom: 12px; }
+    .avatar-btns { display: flex; gap: 8px; }
+
+    /* ── TOGGLE ── */
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--border); }
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .toggle-label { font-size: 14px; font-weight: 700; }
+    .toggle-sub { font-size: 12px; color: var(--gray); margin-top: 2px; line-height: 1.5; }
+    .toggle { width: 42px; height: 24px; border-radius: 999px; background: var(--gold); position: relative; cursor: pointer; flex-shrink: 0; border: none; transition: background .2s; outline: none; }
+    .toggle::after { content: ''; width: 18px; height: 18px; background: #fff; border-radius: 50%; position: absolute; top: 3px; right: 3px; transition: right .2s; }
+    .toggle.off { background: var(--border); }
+    .toggle.off::after { right: 21px; }
+
+    /* ── BADGE ── */
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; display: inline-block; }
+    .badge-gold { background: var(--gold-light); color: var(--gold); border: 1px solid #fde68a; }
+    .badge-green { background: var(--green-light); color: #166534; }
+    .badge-amber { background: var(--amber-light); color: #92400e; }
+    .badge-gray { background: var(--bg); color: var(--dark3); }
+
+    /* ── REFERRAL LINK SECTION ── */
+    .link-display { display: flex; gap: 0; background: var(--bg); border: 1px solid var(--border); border-radius: 11px; overflow: hidden; margin-top: 10px; }
+    .link-url { flex: 1; padding: 11px 14px; font-size: 13px; font-weight: 700; color: var(--dark); background: transparent; border: none; outline: none; font-family: var(--font); }
+    .link-copy { padding: 11px 16px; background: var(--gold); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); border: none; transition: background .15s; white-space: nowrap; }
+    .link-copy:hover { background: #92400e; }
+
+    .qr-placeholder { width: 100px; height: 100px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 32px; flex-shrink: 0; }
+
+    /* ── BILLING INFO ── */
+    .plan-card { background: var(--dark); border-radius: 14px; padding: 22px; }
+    .plan-name { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 4px; }
+    .plan-price { font-size: 36px; font-weight: 900; color: #fff; letter-spacing: -1.5px; }
+    .plan-period { font-size: 14px; color: #9ca3af; font-weight: 700; }
+    .plan-renews { font-size: 12px; color: #6b7280; font-weight: 700; margin-top: 6px; }
+    .plan-credit { font-size: 13px; font-weight: 800; color: #fcd34d; margin-top: 8px; }
+    .plan-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .plan-btn { padding: 9px 16px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: var(--font); border: 1px solid rgba(255,255,255,.15); color: #d1d5db; background: rgba(255,255,255,.08); transition: all .15s; }
+    .plan-btn:hover { background: rgba(255,255,255,.15); }
+
+    .billing-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .billing-row:last-child { border-bottom: none; }
+    .billing-label { color: var(--gray); font-weight: 700; }
+    .billing-val { font-weight: 800; }
+
+    .invoice-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .invoice-row:last-child { border-bottom: none; }
+    .invoice-num { font-weight: 700; color: var(--gray); }
+    .invoice-date { color: var(--gray); font-weight: 600; }
+    .invoice-amount { font-weight: 900; }
+    .invoice-status { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .status-paid { background: var(--green-light); color: #166534; }
+    .status-credit { background: var(--gold-light); color: var(--gold); }
+
+    /* ── SESSIONS ── */
+    .session-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-radius: 11px; margin-bottom: 8px; }
+    .session-row.current { background: var(--green-light); border: 1px solid #bbf7d0; }
+    .session-row.other { background: var(--bg); border: 1px solid var(--border); }
+    .session-left { display: flex; gap: 10px; align-items: center; }
+    .session-icon { font-size: 20px; }
+    .session-name { font-size: 13px; font-weight: 800; }
+    .session-meta { font-size: 11px; font-weight: 700; margin-top: 2px; }
+    .session-row.current .session-meta { color: var(--green); }
+    .session-row.other .session-meta { color: var(--gray); }
+
+    /* ── DANGER ZONE ── */
+    .danger-zone { border: 1px solid #fecaca; border-radius: 14px; padding: 20px 24px; background: #fff5f5; margin-top: 8px; }
+    .danger-title { font-size: 14px; font-weight: 900; color: #991b1b; margin-bottom: 6px; }
+    .danger-sub { font-size: 13px; color: #b91c1c; margin-bottom: 14px; line-height: 1.6; }
+
+    /* ── TAB PANELS ── */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* ── MODAL ── */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--white); border-radius: 20px; padding: 28px; width: 100%; max-width: 440px; margin: 16px; box-shadow: 0 25px 60px rgba(0,0,0,.2); }
+    .modal-title { font-size: 18px; font-weight: 900; margin-bottom: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+    /* STRENGTH METER */
+    .pw-bars { display: flex; gap: 4px; margin: 8px 0 4px; }
+    .pw-bar { flex: 1; height: 4px; border-radius: 999px; background: var(--border); transition: background .2s; }
+
+    @media (max-width: 1000px) { .settings-nav { display: none; } }
+    @media (max-width: 720px) { .sidebar { display: none; } .settings-content { padding: 20px 16px 40px; } .form-row { grid-template-columns: 1fr; } }
+    @media (max-width:768px) { aside { display:none !important; } }
+  
+    /* dark-sidebar link palette (scoped) */
+    .sidebar .nav-item { color: rgba(255,255,255,.65); }
+    .sidebar .nav-item:hover { background: rgba(255,255,255,.08); color:#fff; }
+    .sidebar .nav-item.active { background: #b45309; color:#fff; }
+    .sidebar .nav-item.active .nav-count { background:#fff; color:#b45309; }
+    .sidebar .nav-section, .sidebar .nav-label { color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <header style="background:#1c1007;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)">
+    <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#b45309;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#fcd34d">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="realtor-notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#b45309;border-radius:50%;border:2px solid #111827"></div>
+      </a>
+      <div class="hw-avatar-btn" data-pp-initials onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#b45309;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">��</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#1c1007;border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Workspace</div>
+      <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:17px;height:17px"></i> Dashboard</a>
+    <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:17px;height:17px"></i> My Projects</a>
+      <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="users" style="width:17px;height:17px"></i> Clients</a>
+      <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-square" style="width:17px;height:17px"></i> Messages</a>
+      <a href="realtor-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:17px;height:17px"></i> Notifications</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Account</div>
+      <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:17px;height:17px"></i> Plan &amp; Billing</a>
+      <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#b45309;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:17px;height:17px"></i> Settings</a>
+  </div>
+
+  <!-- MAIN -->
+
+<div style="display:flex;min-height:calc(100vh - 60px)">
+    <aside style="width:224px;flex-shrink:0;background:#1c1007;padding:14px 12px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;display:flex;flex-direction:column">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Workspace</div>
+      <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:17px;height:17px"></i> Dashboard</a>
+    <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:17px;height:17px"></i> My Projects</a>
+      <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="users" style="width:17px;height:17px"></i> Clients</a>
+      <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-square" style="width:17px;height:17px"></i> Messages</a>
+      <a href="realtor-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:17px;height:17px"></i> Notifications</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Account</div>
+      <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:17px;height:17px"></i> Plan &amp; Billing</a>
+      <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#b45309;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:17px;height:17px"></i> Settings</a>
+    </aside>
+  <div style="flex:1;min-width:0">
+  <div class="main">
+
+    <!-- SETTINGS NAV -->
+    <div class="settings-nav">
+      <div class="sn-profile">
+        <div class="sn-avatar hw-avatar-btn" data-pp-initials">��</div>
+        <div>
+          <div class="sn-name" data-pp-name>Account</div>
+          <div class="sn-role" id="rs-nav-role">Realtor</div>
+          <div class="sn-plan">Realtor Pro · <span data-pp-price-per="realtor_monthly">$24.99/mo</span></div>
+        </div>
+      </div>
+
+      <div class="sn-section-label">Profile</div>
+      <div class="sn-item active" onclick="switchTab('profile', this)"><span class="sn-icon">👤</span> Profile & brokerage</div>
+      <div class="sn-item" onclick="switchTab('verification', this)"><span class="sn-icon">🛡️</span> Verification</div>
+      <div class="sn-item" onclick="switchTab('referral', this)"><span class="sn-icon">🔗</span> Referral link</div>
+      <div class="sn-item" onclick="switchTab('contractors', this)"><span class="sn-icon">🔨</span> Preferred contractors</div>
+      <div class="sn-item" onclick="switchTab('notifications', this)"><span class="sn-icon">🔔</span> Notifications</div>
+
+      <div class="sn-section-label">Security</div>
+      <div class="sn-item" onclick="switchTab('security', this)"><span class="sn-icon">🛡️</span> Security</div>
+      <div class="sn-item" onclick="switchTab('connected', this)"><span class="sn-icon">🔗</span> Connected accounts</div>
+
+
+    </div>
+
+    <!-- SETTINGS CONTENT -->
+    <div class="settings-content">
+
+      <div class="page-header">
+        <div class="page-title" id="page-title">Profile & brokerage</div>
+        <div class="page-sub" id="page-sub">Keep your professional info accurate — it appears on your public profile and all projects you post.</div>
+      </div>
+
+      <!-- ═══ PROFILE TAB ═══ -->
+      <div class="tab-section active" id="tab-profile">
+
+        <div class="settings-card">
+          <div class="card-body">
+            <div class="avatar-section">
+              <div class="avatar-big" id="rs-avatar" data-pp-initials>··</div>
+              <div>
+                <div class="avatar-name" id="rs-avatar-name">Realtor</div>
+                <div class="avatar-meta" id="rs-avatar-meta">Realtor Pro</div>
+                <div class="avatar-btns">
+                  <button class="btn btn-sm" onclick="document.getElementById('rs-photo-file').click()">Upload photo</button>
+                  <input type="file" id="rs-photo-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="rsUploadPhoto(this)">
+                  <button class="btn btn-sm btn-danger" onclick="rsRemovePhoto()">Remove</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">First name</label><input class="form-input" id="rs-first" placeholder="First name" /></div>
+              <div class="form-group"><label class="form-label">Last name</label><input class="form-input" id="rs-last" placeholder="Last name" /></div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Email address</label><input class="form-input" id="rs-email" type="email" readonly /></div>
+              <div class="form-group"><label class="form-label">Phone number</label><input class="form-input" id="rs-phone" type="tel" placeholder="(555) 000-0000" /></div>
+            </div>
+
+            <div class="form-group"><label class="form-label">Headline <span class="opt">(shown on your public profile)</span></label><input class="form-input" id="rs-headline" placeholder="e.g. RI Realtor · Residential sales" /><div class="input-hint">Shown at the top of your public realtor profile and next to projects you post.</div></div>
+
+            <div class="form-group"><label class="form-label">Professional bio <span class="opt">(optional)</span></label><textarea class="form-input" id="rs-bio" placeholder="Tell clients and pros about your experience…"></textarea></div>
+
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">City</label><input class="form-input" id="rs-city" placeholder="Your city" /></div>
+              <div class="form-group"><label class="form-label">State</label><select class="form-input" id="rs-state" data-pp-state></select></div>
+            </div>
+
+            <div class="form-group" style="margin-top:4px">
+              <label class="form-label">Public profile visibility</label>
+              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:700;color:#374151">
+                <input type="checkbox" id="rs-visibility" checked style="width:16px;height:16px;accent-color:#b45309" onchange="rsToggleVisibility(this)">
+                Show my profile on the public Find-a-Pro page
+              </label>
+              <div class="input-hint">Only verified realtors appear in the directory. Turn this off to hide your public profile entirely.</div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn" onclick="rsCancel(this)">Cancel</button>
+            <button class="btn btn-gold" onclick="saveChanges(this)">Save changes</button>
+          </div>
+        </div>
+
+        <!-- BROKERAGE INFO -->
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Brokerage information</div>
+              <div class="card-sub">Displayed on your public realtor profile and next to projects you post.</div>
+            </div>
+            <span class="badge badge-green" id="rs-brok-badge" style="display:none">✓ Verified</span>
+          </div>
+          <div class="card-body">
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Brokerage name</label><input class="form-input" id="rs-brokerage" placeholder="e.g. Keller Williams RI" /></div>
+              <div class="form-group"><label class="form-label">Office location</label><input class="form-input" id="rs-office" placeholder="City, State" /></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Real estate license #</label><input class="form-input" id="rs-license" placeholder="e.g. RI-RES-0041882" /></div>
+              <div class="form-group"><label class="form-label">License state</label><select class="form-input" id="rs-license-state" data-pp-state></select></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">License expiry</label><input class="form-input" id="rs-license-exp" type="date" /></div>
+              <div class="form-group"><label class="form-label">Years in real estate</label><select class="form-input" id="rs-years"><option value="1">1–2 years</option><option value="3">3–5 years</option><option value="6">6–10 years</option><option value="10">10+ years</option></select></div>
+            </div>
+            <div class="form-group"><label class="form-label">Brokerage website <span class="opt">(optional)</span></label><input class="form-input" id="rs-website" type="url" placeholder="https://…" /></div>
+          </div>
+          <div class="card-footer">
+            <button class="btn" onclick="rsCancel(this)">Cancel</button>
+            <button class="btn btn-gold" onclick="saveChanges(this)">Save brokerage info</button>
+          </div>
+        </div>
+
+        <!-- SERVICE AREA -->
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Service area</div>
+              <div class="card-sub">Where you work — helps match you with the right contractors and clients.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label">Primary service areas</label>
+              <div id="rs-areas" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+                <button type="button" class="btn btn-sm" style="font-size:11px" onclick="rsAddChip('rs-areas')">+ Add city</button>
+              </div>
+            </div>
+            <div class="form-group"><label class="form-label">Specializations <span class="opt">(optional)</span></label>
+              <div id="rs-specialties" style="display:flex;flex-wrap:wrap;gap:8px">
+                <button type="button" class="btn btn-sm" style="font-size:11px" onclick="rsAddChip('rs-specialties')">+ Add</button>
+              </div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-gold" onclick="saveChanges(this)">Save</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ REFERRAL LINK TAB ═══ -->
+      <div class="tab-section" id="tab-referral">
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Your master referral link</div>
+              <div class="card-sub">Share this with any client at any time. Anyone who signs up through it is tracked in your referral dashboard.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="form-label" style="display:block;margin-bottom:7px">Your link</div>
+              <div class="link-display">
+                <input class="link-url" id="rs-ref-link" value="" readonly />
+                <button class="link-copy" onclick="copyLink(this)">Copy</button>
+              </div>
+              <div class="input-hint">This link never changes. You can share it anywhere — email signatures, closing cards, social media.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Default welcome message</div>
+              <div class="card-sub">Pre-filled when you generate a personalized closing gift link. You can always customize per client.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Default message</label>
+              <textarea class="form-input" id="rs-welcome" placeholder="Your default welcome message to clients…"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Signature</label>
+              <input class="form-input" id="rs-signature" placeholder="— Your name, Brokerage · phone" />
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-gold" onclick="saveChanges(this)">Save message</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ PREFERRED CONTRACTORS TAB ═══ -->
+      <div class="tab-section" id="tab-contractors">
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Preferred contractors</div>
+              <div class="card-sub">Your trusted pros — surfaced when you post projects and share with clients.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-row" style="margin-bottom:16px">
+              <div class="form-group" style="flex:1">
+                <label class="form-label">Find a pro by name</label>
+                <input class="form-input" id="rs-pref-search" placeholder="Search directory…" oninput="rsSearchPros(this.value)" />
+              </div>
+            </div>
+            <div id="rs-pref-search-results" style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px"></div>
+            <div id="rs-pref-list" style="display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:13px;color:var(--gray);font-weight:600">Loading…</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ NOTIFICATIONS TAB ═══ -->
+      <div class="tab-section" id="tab-notifications">
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Client activity</div><div class="card-sub">Stay informed about what your referred clients are doing.</div></div></div>
+          <div class="card-body">
+            <div class="toggle-row"><div><div class="toggle-label">Client joins via referral link</div><div class="toggle-sub">When a client signs up using one of your links</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Client posts their first project</div><div class="toggle-sub">When a referred client posts a project for the first time</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Client receives a quote</div><div class="toggle-sub">When any of your clients gets a new quote on a project</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Client accepts a quote</div><div class="toggle-sub">When a client hires a pro through the platform</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Client job completed</div><div class="toggle-sub">When a project is marked complete</div></div><button class="toggle off" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Client hasn't posted in 30 days</div><div class="toggle-sub">Prompt to send a nudge to re-engage inactive referrals</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Inspection & deal alerts</div><div class="card-sub">Time-sensitive notifications around active transactions.</div></div></div>
+          <div class="card-body">
+            <div class="toggle-row"><div><div class="toggle-label">Inspection deadline approaching</div><div class="toggle-sub">Alert 3 days, 1 day, and day-of an inspection response deadline</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Project has no quotes after 24 hours</div><div class="toggle-sub">Alert if a posted project isn't receiving responses</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Client hasn't viewed a quote in 48 hours</div><div class="toggle-sub">Prompt you to follow up with the client</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Pro sends a message on active project</div><div class="toggle-sub">When a contractor messages about a project you're managing</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Referral & billing</div><div class="card-sub">Credits, billing, and subscription notifications.</div></div></div>
+          <div class="card-body">
+            <div class="toggle-row"><div><div class="toggle-label">New referral credit earned</div><div class="toggle-sub">When a monthly credit is applied to your account</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Upcoming billing reminder</div><div class="toggle-sub">3 days before your next billing date</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Platform updates & new features</div><div class="toggle-sub">New tools and improvements to Property Pros</div></div><button class="toggle off" onclick="this.classList.toggle('off')"></button></div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Delivery channels</div></div></div>
+          <div class="card-body">
+            <div class="toggle-row"><div><div class="toggle-label">In-app notifications</div><div class="toggle-sub">Alerts inside Property Pros</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Email notifications</div><div class="toggle-sub" id="rs-email-channel-sub">Sent to your account email</div></div><button class="toggle" onclick="this.classList.toggle('off')"></button></div>
+            <div class="toggle-row"><div><div class="toggle-label">Desktop notifications</div><div class="toggle-sub">Browser desktop alerts for new messages</div></div><button class="toggle off" onclick="this.classList.toggle('off')"></button></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ BILLING TAB ═══ -->
+      <!-- ═══ SECURITY TAB ═══ -->
+      <div class="tab-section" id="tab-security">
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Change password</div></div></div>
+          <div class="card-body">
+            <div class="form-group"><label class="form-label">Current password</label><input class="form-input" id="rs-pw-cur" type="password" placeholder="••••••••" /></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">New password</label><input class="form-input" type="password" placeholder="Min 8 characters" id="pw-new" oninput="checkPw()" /></div>
+              <div class="form-group"><label class="form-label">Confirm new password</label><input class="form-input" id="rs-pw-conf" type="password" placeholder="••••••••" /></div>
+            </div>
+            <div id="pw-meter" style="display:none">
+              <div class="pw-bars">
+                <div class="pw-bar" id="pb1"></div>
+                <div class="pw-bar" id="pb2"></div>
+                <div class="pw-bar" id="pb3"></div>
+                <div class="pw-bar" id="pb4"></div>
+              </div>
+              <div id="pw-label" style="font-size:12px;font-weight:700;color:var(--gray)">Enter a password</div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn" onclick="rsCancel(this)">Cancel</button>
+            <button class="btn btn-gold" onclick="rsChangePassword(this)">Update password</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Two-factor authentication</div></div><span class="badge badge-amber" id="rs-twofa-badge">Not enabled</span></div>
+          <div class="card-body">
+            <div class="toggle-row"><div><div class="toggle-label">Email sign-in codes</div><div class="toggle-sub" id="rs-twofa-sub">A 6-digit code is emailed to you on each login</div></div><button class="toggle off" id="rs-twofa-toggle" onclick="rsTwofaToggle()"></button></div>
+            <div id="rs-twofa-confirm" style="display:none;padding:12px 0 4px;border-top:1px solid var(--border);margin-top:10px">
+              <div style="font-size:12.5px;color:var(--gray);font-weight:700;margin-bottom:10px">Click “Email me a code”, then enter the 6-digit code from your inbox to turn 2FA on.</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button class="btn btn-sm" id="rs-twofa-send" onclick="rsTwofaSendCode(this)">Email me a code</button>
+                <input id="rs-twofa-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="width:130px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:14px;font-weight:800;letter-spacing:3px;text-align:center;font-family:inherit">
+                <button class="btn btn-sm btn-gold" onclick="rsTwofaConfirm(this)">Verify &amp; turn on</button>
+                <button class="btn btn-sm" onclick="rsTwofaCancel()">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Active sessions</div></div></div>
+          <div class="card-body">
+            <div id="rs-sessions" style="display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;color:var(--gray);font-weight:700">Loading sessions…</div></div>
+            <div style="margin-top:10px;text-align:right"><button class="btn btn-sm btn-danger" id="rs-revoke-btn" style="display:none" onclick="rsRevokeOthers(this)">Sign out all other devices</button></div>
+          </div>
+        </div>
+
+        <div class="danger-zone">
+          <div class="danger-title">Danger zone</div>
+          <div class="danger-sub">Deleting your account removes your profile, all client data, referral links, and billing history permanently. This cannot be undone.</div>
+          <button class="btn btn-sm btn-danger" onclick="openModal('deleteModal')">Delete my account</button>
+        </div>
+
+      </div>
+
+      <!-- ═══ CONNECTED TAB ═══ -->
+      <div class="tab-section" id="tab-connected">
+
+        <div class="settings-card">
+          <div class="card-header"><div><div class="card-title">Connected accounts</div><div class="card-sub">Use these for faster sign-in or to import client data.</div></div></div>
+          <div class="card-body">
+            <div style="display:flex;flex-direction:column;gap:0">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--border)">
+                <div style="display:flex;align-items:center;gap:12px"><div style="width:40px;height:40px;border-radius:10px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px">🌐</div><div><div style="font-size:14px;font-weight:800">Google</div><div style="font-size:12px;color:var(--gray);margin-top:2px" id="rs-google-meta">Not connected</div></div></div>
+                <button class="btn btn-sm" id="rs-google-btn">Connect</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ VERIFICATION TAB ═══ -->
+      <div class="tab-section" id="tab-verification">
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Realtor verification</div>
+              <div class="card-sub">Upload your real estate license so an admin can review and verify you.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <!-- Status banner (shown once a submission exists) -->
+            <div id="rv-status" style="display:none"></div>
+            <!-- Submission form (shown before submitting, or after a denial) -->
+            <div id="rv-form">
+              <div class="form-group">
+                <label class="form-label">Real estate license # <span class="opt">(optional)</span></label>
+                <input class="form-input" id="rv-license-number" placeholder="e.g. RI-RES-0041882" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Real estate license <span style="color:var(--red)">*</span></label>
+                <input type="file" id="rv-license-file" accept="image/*,application/pdf" class="form-input" style="padding:9px" />
+                <div class="input-hint" id="rv-license-file-name">Upload a photo or PDF of your active real estate license.</div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Supporting documents <span class="opt">(optional)</span></label>
+                <input type="file" id="rv-other" accept="image/*,application/pdf" multiple class="form-input" style="padding:9px" />
+                <div class="input-hint" id="rv-other-name">Certifications, association membership, or ID — anything that helps confirm you.</div>
+              </div>
+            </div>
+          </div>
+          <div class="card-footer" id="rv-footer">
+            <button class="btn btn-gold" id="rv-submit" onclick="rvSubmit(this)">Submit for review</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+
+  <!-- DELETE MODAL -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal">
+      <div class="modal-title">Delete your account?</div>
+      <div style="background:var(--red-light);border:1px solid #fecaca;border-radius:12px;padding:16px;margin-bottom:18px">
+        <div style="font-size:14px;font-weight:800;color:#991b1b;margin-bottom:6px">⚠ This cannot be undone</div>
+        <div style="font-size:13px;color:#b91c1c;line-height:1.7">All client data, referral links, messages, referral credits, and billing history will be permanently deleted.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type DELETE to confirm</label>
+        <input class="form-input" type="text" placeholder="DELETE" id="rs-delete-confirm" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('deleteModal')">Keep my account</button>
+        <button class="btn btn-sm" style="background:#991b1b;color:#fff;border-color:#991b1b" id="rs-delete-btn">Delete everything</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tabMeta = {
+      profile:       { title: 'Profile & brokerage',     sub: 'Keep your professional info accurate — it appears on your public profile and all projects you post.' },
+      verification:  { title: 'Realtor verification',     sub: 'Upload your real estate license for admin review and approval.' },
+      referral:      { title: 'Referral link',            sub: 'Manage your referral links and customize the welcome message clients receive.' },
+      contractors:   { title: 'Preferred contractors',    sub: 'Build a shortlist of trusted pros you recommend to clients.' },
+      notifications: { title: 'Notifications',            sub: 'Choose what you hear about and how you want to be notified.' },
+      billing:       { title: 'Plan & billing',           sub: 'Manage your Realtor Pro subscription, payment method, and invoices.' },
+      security:      { title: 'Security',                 sub: 'Manage your password, 2FA, and active sessions.' },
+      connected:     { title: 'Connected accounts',      sub: 'Link third-party accounts for faster sign-in.' },
+    };
+
+    function switchTab(tab, el) {
+      document.querySelectorAll('.tab-section').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.sn-item').forEach(n => n.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      el.classList.add('active');
+      const meta = tabMeta[tab];
+      if (meta) {
+        document.getElementById('page-title').textContent = meta.title;
+        document.getElementById('page-sub').textContent = meta.sub;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+    function saveChanges(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '✓ Saved!';
+      btn.style.background = 'var(--green)';
+      btn.style.borderColor = 'var(--green)';
+      setTimeout(() => { btn.textContent = orig; btn.style.background = ''; btn.style.borderColor = ''; }, 2000);
+    }
+
+    function copyLink(btn) {
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copied!';
+      btn.style.background = 'var(--green)';
+      setTimeout(() => { btn.textContent = orig; btn.style.background = ''; }, 2000);
+    }
+
+    function checkPw() {
+      const pw = document.getElementById('pw-new').value;
+      const meter = document.getElementById('pw-meter');
+      meter.style.display = pw ? 'block' : 'none';
+      let score = 0;
+      if (pw.length >= 8) score++;
+      if (/[A-Z]/.test(pw)) score++;
+      if (/[0-9]/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+      const colors = ['', 'var(--red)', 'var(--amber)', 'var(--amber)', 'var(--green)'];
+      const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('pb' + i).style.background = i <= score ? colors[score] : 'var(--border)';
+      }
+      document.getElementById('pw-label').textContent = labels[score] || 'Enter a password';
+      document.getElementById('pw-label').style.color = colors[score] || 'var(--gray)';
+    }
+  </script>
+
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+  </div>
+</div>
+  <script>
+  function toggleHwMenu() {
+    const drawer = document.getElementById('hw-drawer');
+    const overlay = document.getElementById('hw-overlay');
+    const isOpen = drawer.style.display === 'flex';
+    drawer.style.display = isOpen ? 'none' : 'flex';
+    overlay.style.display = isOpen ? 'none' : 'block';
+    document.body.style.overflow = isOpen ? '' : 'hidden';
+  }
+  function closeHwMenu() {
+    document.getElementById('hw-drawer').style.display = 'none';
+    document.getElementById('hw-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/prices.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/geoform.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+  // ── Realtor settings: load + save every tab to the DB (mirrors the contractor settings page).
+  //    Fields without a realtor_profiles column (license, website, city/state, referral copy) are
+  //    persisted in the profile's `contact` JSON — exactly how the contractor page stores extras.
+  (function () {
+    var PREFS = {}, SETTINGS = {}, ME = null;
+    function $(id) { return document.getElementById(id); }
+    function val(id) { var e = $(id); return e ? e.value.trim() : ''; }
+    function setV(id, v) { var e = $(id); if (e) e.value = v == null ? '' : v; }
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    function slug(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+    function jsonArr(s) { if (Array.isArray(s)) return s; try { var a = JSON.parse(s); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+    function parseContact(c) { if (c && typeof c === 'object') return c; try { var o = JSON.parse(c); if (o && typeof o === 'object') return o; } catch (e) {} return {}; }
+    function initials(s) { var p = (s || '').trim().split(/\s+/).filter(Boolean); return ((p[0] || '').charAt(0) + (p[1] || '').charAt(0)).toUpperCase() || (s || '?').slice(0, 2).toUpperCase(); }
+
+    // ---- Photo ----
+    function setPhoto(key, name) {
+      var el = $('rs-avatar'); if (!el) return;
+      if (key) { el.style.overflow = 'hidden'; el.innerHTML = '<img src="' + PP.api.fileUrl(key) + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block">'; }
+      else { el.innerHTML = ''; el.textContent = initials(name); }
+    }
+    window.rsUploadPhoto = async function (input) {
+      var f = input.files && input.files[0]; if (!f) return; input.value = '';
+      try {
+        var up = await PP.api.upload(f, 'profile');
+        await PP.api.realtors.updateProfile({ photo_key: up.key });
+        // Also set it as the account avatar so the top-right icon updates everywhere.
+        try { await PP.api.auth.updateMe({ avatar_key: up.key }); } catch (e) {}
+        setPhoto(up.key);
+        if (PP.applyAvatar) PP.applyAvatar(up.key);
+        PP.ui.toast('✓ Photo updated');
+      } catch (e) { PP.ui.toast(e.message || 'Could not upload photo', 'error'); }
+    };
+    window.rsRemovePhoto = async function () {
+      try {
+        await PP.api.realtors.updateProfile({ photo_key: '' });
+        try { await PP.api.auth.updateMe({ avatar_key: null }); } catch (e) {}
+        setPhoto(null, val('rs-first') + ' ' + val('rs-last'));
+        PP.ui.toast('Photo removed');
+      }
+      catch (e) { PP.ui.toast(e.message || 'Could not remove photo', 'error'); }
+    };
+
+    // ---- Chips (service areas / specializations) ----
+    function chip(text) {
+      return '<span data-chip style="background:var(--dark);color:#fff;font-size:12px;font-weight:800;padding:5px 12px;border-radius:999px;display:flex;align-items:center;gap:6px">' + esc(text) + ' <span style="cursor:pointer;opacity:.6" onclick="this.parentElement.remove()">×</span></span>';
+    }
+    function renderChips(containerId, arr) {
+      var host = $(containerId); if (!host) return;
+      [].slice.call(host.querySelectorAll('[data-chip]')).forEach(function (n) { n.remove(); });
+      var addBtn = host.querySelector('button');
+      (arr || []).forEach(function (t) { var d = document.createElement('div'); d.innerHTML = chip(t); host.insertBefore(d.firstChild, addBtn); });
+    }
+    function collectChips(containerId) {
+      var host = $(containerId); if (!host) return [];
+      return [].slice.call(host.querySelectorAll('[data-chip]')).map(function (n) { return n.textContent.replace(/\s*×\s*$/, '').trim(); }).filter(Boolean);
+    }
+    window.rsAddChip = function (containerId) {
+      var v = prompt(containerId === 'rs-areas' ? 'Add a city or area (e.g. Providence, RI)' : 'Add a specialization'); if (!v) return;
+      var host = $(containerId); var addBtn = host.querySelector('button');
+      var d = document.createElement('div'); d.innerHTML = chip(v.trim()); host.insertBefore(d.firstChild, addBtn);
+    };
+
+    // ---- Notification / 2FA toggles (persist in matrix._settings) ----
+    function managedToggles() { return [].slice.call(document.querySelectorAll('#tab-notifications .toggle, #tab-security .toggle')); }
+    function toggleKey(t) { var r = t.closest('.toggle-row'); var l = r && r.querySelector('.toggle-label'); return 't_' + slug(l ? l.textContent : 'x'); }
+    function applyToggles() { managedToggles().forEach(function (t) { var k = toggleKey(t); if (SETTINGS.toggles && typeof SETTINGS.toggles[k] === 'boolean') t.classList.toggle('off', !SETTINGS.toggles[k]); }); }
+    function collectToggles() { SETTINGS.toggles = SETTINGS.toggles || {}; managedToggles().forEach(function (t) { SETTINGS.toggles[toggleKey(t)] = !t.classList.contains('off'); }); }
+
+    // ---- Active sessions ----
+    function deviceLabel(ua) { ua = ua || ''; var os = /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : ''; var br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser'; return br + (os ? ' on ' + os : ''); }
+    async function loadSessions() {
+      var host = $('rs-sessions'); if (!host) return;
+      try {
+        var res = await PP.api.auth.sessions(); var list = res.sessions || [];
+        if (!list.length) { host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:700">No active sessions.</div>'; return; }
+        host.innerHTML = list.map(function (s) {
+          var meta = (s.current ? '● This device' : 'Signed in ' + (s.created_at ? new Date(s.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '')) + (s.ip ? ' · ' + esc(s.ip) : '');
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid ' + (s.current ? '#bbf7d0' : 'var(--border)') + ';border-radius:10px;background:' + (s.current ? '#f0fdf4' : 'var(--white)') + '">' +
+            '<div><div style="font-size:13px;font-weight:800">' + esc(deviceLabel(s.user_agent)) + '</div><div style="font-size:12px;color:' + (s.current ? '#16a34a' : 'var(--gray)') + ';font-weight:700">' + meta + '</div></div>' +
+            (s.current ? '<span style="font-size:11px;font-weight:800;color:#16a34a">Current</span>' : '') + '</div>';
+        }).join('');
+        var others = list.filter(function (s) { return !s.current; }).length; var b = $('rs-revoke-btn'); if (b) b.style.display = others > 0 ? '' : 'none';
+      } catch (e) { host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:700">Could not load sessions.</div>'; }
+    }
+    window.rsRevokeOthers = async function (btn) {
+      if (!confirm('Sign out all other devices?')) return;
+      var orig = btn.textContent;
+      try { btn.disabled = true; btn.textContent = 'Signing out…'; await PP.api.auth.revokeOtherSessions(); PP.ui.toast('Signed out other devices'); await loadSessions(); }
+      catch (e) { PP.ui.toast(e.message || 'Could not sign out', 'error'); }
+      finally { btn.disabled = false; btn.textContent = orig; }
+    };
+
+    // ---- Change password ----
+    window.rsChangePassword = async function (btn) {
+      var c = val('rs-pw-cur'), n = val('pw-new'), k = val('rs-pw-conf');
+      if (n.length < 8) return PP.ui.toast('New password must be at least 8 characters', 'error');
+      if (n !== k) return PP.ui.toast('New passwords do not match', 'error');
+      var orig = btn.textContent;
+      try { btn.disabled = true; btn.textContent = 'Updating…'; await PP.api.auth.changePassword(c, n); PP.ui.toast('Password updated'); setV('rs-pw-cur', ''); setV('pw-new', ''); setV('rs-pw-conf', ''); }
+      catch (e) { PP.ui.toast(e.message || 'Could not update password', 'error'); }
+      finally { btn.disabled = false; btn.textContent = orig; }
+    };
+
+    // ---- Connected accounts ----
+    function applyConnected() {
+      var meta = $('rs-google-meta'), btn = $('rs-google-btn'); if (!meta || !btn) return;
+      if (ME && ME.auth_provider === 'google') { meta.textContent = (ME.email || '') + ' · Connected'; btn.textContent = 'Connected'; btn.disabled = true; btn.style.opacity = '.6'; }
+      else { meta.textContent = 'Not connected'; btn.textContent = 'Connect'; btn.onclick = function () { location.href = '/api/auth/google?role=realtor'; }; }
+    }
+
+    // ---- Two-factor authentication (email codes) ----
+    function applyTwofaState(on) {
+      var badge = $('rs-twofa-badge'), tgl = $('rs-twofa-toggle');
+      if (badge) {
+        badge.textContent = on ? 'Enabled' : 'Not enabled';
+        badge.className = 'badge ' + (on ? 'badge-green' : 'badge-amber');
+      }
+      if (tgl) tgl.classList.toggle('off', !on);
+      var box = $('rs-twofa-confirm'); if (box && on) box.style.display = 'none';
+    }
+    window.rsTwofaToggle = async function () {
+      var on = ME && ME.twofa_enabled;
+      if (on) {
+        var pw = prompt('Enter your password to turn off two-factor authentication:');
+        if (!pw) return;
+        try {
+          await PP.api.auth.twofaDisable(pw);
+          if (ME) ME.twofa_enabled = false;
+          applyTwofaState(false);
+          PP.ui.toast('Two-factor authentication turned off');
+        } catch (e) { PP.ui.toast(e.message || 'Could not turn off 2FA', 'error'); }
+      } else {
+        var box = $('rs-twofa-confirm');
+        if (box) box.style.display = box.style.display === 'none' ? '' : 'none';
+      }
+    };
+    window.rsTwofaSendCode = async function (btn) {
+      try {
+        btn.disabled = true; btn.textContent = 'Sending…';
+        var r = await PP.api.auth.twofaSendEnable();
+        PP.ui.toast('✓ Code emailed to ' + (r.sent_to || 'you'));
+        var wait = (r && r.retry_after) || 10;
+        var t = setInterval(function () {
+          wait--; btn.textContent = wait > 0 ? 'Resend in ' + wait + 's' : 'Email me a code';
+          if (wait <= 0) { clearInterval(t); btn.disabled = false; }
+        }, 1000);
+      } catch (e) {
+        btn.disabled = false; btn.textContent = 'Email me a code';
+        PP.ui.toast(e.message || 'Could not send the code', 'error');
+      }
+    };
+    window.rsTwofaConfirm = async function (btn) {
+      var code = val('rs-twofa-code');
+      if (code.length !== 6) { PP.ui.toast('Enter the 6-digit code from your email', 'error'); return; }
+      try {
+        btn.disabled = true;
+        await PP.api.auth.twofaConfirm(code);
+        if (ME) ME.twofa_enabled = true;
+        applyTwofaState(true);
+        setV('rs-twofa-code', '');
+        PP.ui.toast('✓ Two-factor authentication is on');
+      } catch (e) { PP.ui.toast(e.message || 'Incorrect code', 'error'); }
+      finally { btn.disabled = false; }
+    };
+    window.rsTwofaCancel = function () {
+      var box = $('rs-twofa-confirm'); if (box) box.style.display = 'none';
+      setV('rs-twofa-code', '');
+    };
+
+    // ---- Cancel buttons: discard unsaved edits (password card just clears its fields) ----
+    window.rsCancel = function (btn) {
+      var sec = btn && btn.closest('#tab-security');
+      if (sec) { setV('rs-pw-cur', ''); setV('pw-new', ''); setV('rs-pw-conf', ''); if (window.checkPw) try { checkPw(); } catch (e) {} return; }
+      load();
+      PP.ui.toast('Changes discarded');
+    };
+
+    // ---- Notification toggles auto-save on flip (no separate Save needed) ----
+    var _tglTimer = null;
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('.toggle');
+      if (!t || !t.closest('#tab-notifications')) return;
+      if (_tglTimer) clearTimeout(_tglTimer);
+      _tglTimer = setTimeout(function () {
+        collectToggles(); PREFS._settings = SETTINGS;
+        PP.api.notifications.savePreferences(PREFS)
+          .then(function () { PP.ui.toast('✓ Notification preferences saved'); })
+          .catch(function (err) { PP.ui.toast(err.message || 'Could not save', 'error'); });
+      }, 400);
+    });
+
+    // ---- Load everything ----
+    async function load() {
+      ME = (PP.auth && PP.auth.current && PP.auth.current()) || null;
+      try {
+        var r = await PP.api.realtors.myProfile(); var p = r.profile || {}; var contact = parseContact(p.contact);
+        var full = (p.full_name || (ME && ME.full_name) || '').trim(); var parts = full.split(/\s+/);
+        setV('rs-first', parts.shift() || ''); setV('rs-last', parts.join(' ') || '');
+        setV('rs-email', p.email || (ME && ME.email) || '');
+        setV('rs-phone', (ME && ME.phone) || contact.phone || '');
+        setV('rs-headline', p.headline || '');
+        setV('rs-bio', p.bio || '');
+        setV('rs-city', contact.city || '');
+        if ($('rs-state')) $('rs-state').value = contact.state || '';
+        setV('rs-brokerage', p.brokerage || '');
+        setV('rs-office', contact.office || '');
+        setV('rs-license', contact.license_no || '');
+        if ($('rs-license-state')) $('rs-license-state').value = contact.license_state || '';
+        setV('rs-license-exp', contact.license_expiry || '');
+        if ($('rs-years')) { var y = p.years_experience != null ? Number(p.years_experience) : null; $('rs-years').value = y == null ? '' : (y >= 10 ? '10' : y >= 6 ? '6' : y >= 3 ? '3' : '1'); }
+        setV('rs-website', contact.website || '');
+        renderChips('rs-areas', jsonArr(p.areas_served));
+        renderChips('rs-specialties', jsonArr(p.specialties));
+        if ($('rs-visibility')) $('rs-visibility').checked = (p.visibility || 'live') === 'live';
+        setPhoto(p.photo_key, full);
+        setV('rs-slug', contact.referral_slug || (full ? slug(full).replace(/_/g, '-') : ''));
+        setV('rs-welcome', contact.welcome_message || '');
+        setV('rs-signature', contact.signature || '');
+        var refInput = $('rs-ref-link');
+        try {
+          var link = await PP.api.referrals.link();
+          if (refInput && link && link.url) refInput.value = link.url;
+        } catch (e) {
+          if (refInput && ME && ME.id) refInput.value = location.origin + '/login.html?role=homeowner';
+        }
+        if ($('rs-avatar-name')) $('rs-avatar-name').textContent = full || 'Realtor';
+        if ($('rs-nav-role')) $('rs-nav-role').textContent = 'Realtor' + (p.brokerage ? ' · ' + p.brokerage : '');
+        if ($('rs-email-channel-sub') && ME && ME.email) $('rs-email-channel-sub').textContent = 'Sent to ' + ME.email;
+        applyTwofaState(!!(ME && ME.twofa_enabled));
+        applyConnected();
+        loadPreferred();
+        // Brokerage "Verified" badge reflects the real license-verification state.
+        PP.api.realtors.verification().then(function (vr) {
+          var b = $('rs-brok-badge');
+          if (b && vr && vr.verification && vr.verification.status === 'approved') b.style.display = '';
+        }).catch(function () {});
+      } catch (e) {}
+      try { var pr = await PP.api.notifications.getPreferences(); PREFS = (pr && (pr.preferences || pr)) || {}; SETTINGS = PREFS._settings || {}; applyToggles(); } catch (e) {}
+      loadSessions();
+    }
+
+    // ---- Public profile visibility (saves immediately on toggle) ----
+    window.rsToggleVisibility = async function (cb) {
+      var vis = cb.checked ? 'live' : 'hidden';
+      try {
+        await PP.api.realtors.setVisibility(vis);
+        PP.ui.toast(vis === 'live' ? '✓ Your public profile is visible' : 'Your public profile is now hidden');
+      } catch (e) {
+        cb.checked = !cb.checked; // revert on failure
+        PP.ui.toast(e.message || 'Could not update visibility', 'error');
+      }
+    };
+
+    // ---- Save (any "Save" button persists the whole profile) ----
+    window.saveChanges = async function (btn) {
+      var orig = btn ? btn.textContent : '';
+      try {
+        if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+        var state = $('rs-state') ? $('rs-state').value : '';
+        var years = $('rs-years') ? parseInt($('rs-years').value, 10) : NaN;
+        var contact = {
+          phone: val('rs-phone'), website: val('rs-website'), city: val('rs-city'), state: state,
+          office: val('rs-office'), license_no: val('rs-license'),
+          license_state: ($('rs-license-state') ? $('rs-license-state').value : ''), license_expiry: val('rs-license-exp'),
+          referral_slug: val('rs-slug'), welcome_message: val('rs-welcome'), signature: val('rs-signature'),
+        };
+        await PP.api.realtors.updateProfile({
+          headline: val('rs-headline'), bio: val('rs-bio'), brokerage: val('rs-brokerage'),
+          years_experience: isNaN(years) ? null : years,
+          areas_served: collectChips('rs-areas'), specialties: collectChips('rs-specialties'),
+          contact: JSON.stringify(contact),
+        });
+        var full = [val('rs-first'), val('rs-last')].filter(Boolean).join(' ');
+        await PP.api.auth.updateMe({ full_name: full || undefined, phone: val('rs-phone') });
+        collectToggles(); PREFS._settings = SETTINGS;
+        try { await PP.api.notifications.savePreferences(PREFS); } catch (e) {}
+        if ($('rs-avatar-name')) $('rs-avatar-name').textContent = full || 'Realtor';
+        if (btn) { btn.textContent = '✓ Saved!'; btn.style.background = 'var(--green)'; btn.style.borderColor = 'var(--green)'; }
+        PP.ui.toast('✓ Settings saved');
+      } catch (err) { PP.ui.toast(err.message || 'Could not save', 'error'); if (btn) btn.textContent = orig; }
+      finally { if (btn) { btn.disabled = false; setTimeout(function () { btn.textContent = orig; btn.style.background = ''; btn.style.borderColor = ''; }, 2000); } }
+    };
+
+    // ---- Preferred contractors ----
+    var _prefSearchTimer = null;
+    async function loadPreferred() {
+      var host = $('rs-pref-list'); if (!host) return;
+      try {
+        var r = await PP.api.realtors.preferred();
+        var list = (r && r.contractors) || [];
+        if (!list.length) {
+          host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:600">No preferred contractors yet — search above to add pros you trust.</div>';
+          return;
+        }
+        host.innerHTML = list.map(function (c) {
+          var cats = (c.categories || []).slice(0, 2).join(', ');
+          return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:#fff">' +
+            '<div><div style="font-size:14px;font-weight:800">' + esc(c.name || 'Pro') + '</div>' +
+            '<div style="font-size:12px;color:var(--gray);font-weight:600">' + esc(cats || c.email || '') + '</div></div>' +
+            '<button class="btn btn-sm btn-danger" onclick="rsRemovePreferred(\'' + esc(c.pro_id) + '\', this)">Remove</button></div>';
+        }).join('');
+      } catch (e) {
+        host.innerHTML = '<div style="font-size:13px;color:var(--red);font-weight:600">Could not load shortlist.</div>';
+      }
+    }
+    window.rsSearchPros = function (q) {
+      clearTimeout(_prefSearchTimer);
+      var host = $('rs-pref-search-results'); if (!host) return;
+      if (!q || q.trim().length < 2) { host.innerHTML = ''; return; }
+      _prefSearchTimer = setTimeout(async function () {
+        try {
+          var r = await PP.api.pros.directory({ q: q.trim() });
+          var pros = (r && r.pros) || [];
+          if (!pros.length) { host.innerHTML = '<div style="font-size:12px;color:var(--gray);font-weight:600">No pros found.</div>'; return; }
+          host.innerHTML = pros.slice(0, 6).map(function (p) {
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:9px">' +
+              '<div><div style="font-size:13px;font-weight:800">' + esc(p.business_name || p.full_name || 'Pro') + '</div>' +
+              '<div style="font-size:11px;color:var(--gray)">' + esc((p.categories || []).slice(0, 2).join(', ')) + '</div></div>' +
+              '<button class="btn btn-sm btn-gold" onclick="rsAddPreferred(\'' + esc(p.user_id || p.id) + '\', this)">Add</button></div>';
+          }).join('');
+        } catch (e) { host.innerHTML = ''; }
+      }, 300);
+    };
+    window.rsAddPreferred = async function (proId, btn) {
+      if (!proId) return;
+      try {
+        if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
+        await PP.api.realtors.addPreferred(proId);
+        PP.ui.toast('Added to your shortlist');
+        $('rs-pref-search-results').innerHTML = '';
+        $('rs-pref-search').value = '';
+        loadPreferred();
+      } catch (e) { PP.ui.toast(e.message || 'Could not add', 'error'); if (btn) { btn.disabled = false; btn.textContent = 'Add'; } }
+    };
+    window.rsRemovePreferred = async function (proId, btn) {
+      try {
+        if (btn) btn.disabled = true;
+        await PP.api.realtors.removePreferred(proId);
+        PP.ui.toast('Removed from shortlist');
+        loadPreferred();
+      } catch (e) { PP.ui.toast(e.message || 'Could not remove', 'error'); if (btn) btn.disabled = false; }
+    };
+
+    // ---- Copy referral link ----
+    window.copyLink = function (btn) {
+      var v = val('rs-ref-link'); if (!v) { PP.ui.toast('No link yet', 'error'); return; }
+      var done = function () { var o = btn.textContent; btn.textContent = '✓ Copied!'; btn.style.background = 'var(--green)'; setTimeout(function () { btn.textContent = o; btn.style.background = ''; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () { PP.ui.toast('Copy this link: ' + v); });
+      else PP.ui.toast('Copy this link: ' + v);
+    };
+
+    document.addEventListener('pp:auth', load);
+  })();
+  </script>
+
+  <script>
+  // ── Realtor verification tab: upload license → admin review (no tiers). Mirrors the
+  //    contractor verification flow; submissions land in the shared admin Approvals queue. ──
+  (function () {
+    function $(id) { return document.getElementById(id); }
+    function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+    function render(v) {
+      var status = $('rv-status'), form = $('rv-form'), footer = $('rv-footer'), sub = $('rv-submit');
+      if (!status || !form) return;
+      if (v && v.license_number && $('rv-license-number')) $('rv-license-number').value = v.license_number;
+
+      if (!v || !v.status || v.status === 'none') {
+        status.style.display = 'none';
+        form.style.display = '';
+        if (footer) footer.style.display = '';
+        if (sub) { sub.disabled = false; sub.style.opacity = ''; sub.textContent = 'Submit for review'; }
+        return;
+      }
+      status.style.display = '';
+      if (v.status === 'approved') {
+        form.style.display = 'none';
+        if (footer) footer.style.display = 'none';
+        status.innerHTML = '<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px">' +
+          '<div style="font-size:26px">✅</div><div><div style="font-size:15px;font-weight:900;color:#16a34a">Verified realtor</div>' +
+          '<div style="font-size:12px;color:#374151;font-weight:700">Our team has confirmed your real estate license.</div></div></div>';
+      } else if (v.status === 'pending') {
+        form.style.display = 'none';
+        if (footer) footer.style.display = 'none';
+        status.innerHTML = '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px">' +
+          '<div style="font-size:26px">⏳</div><div><div style="font-size:15px;font-weight:900;color:#b45309">Under review</div>' +
+          '<div style="font-size:12px;color:#374151;font-weight:700">We\'ll email you when an admin approves or denies it (usually 1–2 business days).</div></div></div>';
+      } else { // denied
+        form.style.display = '';
+        if (footer) footer.style.display = '';
+        if (sub) { sub.disabled = false; sub.style.opacity = ''; sub.textContent = 'Resubmit for review'; }
+        status.innerHTML = '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px;margin-bottom:16px">' +
+          '<div style="font-size:15px;font-weight:900;color:var(--red)">❌ Not approved</div>' +
+          (v.notes ? '<div style="font-size:12px;color:#374151;font-weight:700;margin-top:4px">Reason: ' + esc(v.notes) + '</div>' : '') +
+          '<div style="font-size:12px;color:#374151;font-weight:700;margin-top:4px">Update your documents below and resubmit.</div></div>';
+        // A license was already uploaded with the denied submission — resubmitting keeps it
+        // unless a new file is attached.
+        if (v.business_license_key) {
+          hasLicenseDoc = true;
+          var hint = $('rv-license-file-name');
+          if (hint && !hint.dataset.chosen) hint.textContent = 'Your previous upload is kept — attach a file only if you\'re replacing it.';
+        }
+      }
+    }
+    var hasLicenseDoc = false;
+
+    async function load() {
+      try { var r = await PP.api.realtors.verification(); render(r.verification); } catch (e) { /* leave the form as-is */ }
+    }
+
+    window.rvSubmit = async function (btn) {
+      var lf = $('rv-license-file');
+      var hasNewFile = !!(lf && lf.files.length);
+      // First submission needs the license file; a resubmit reuses the prior upload.
+      if (!hasNewFile && !hasLicenseDoc) { PP.ui.toast('Please upload your real estate license', 'error'); return; }
+      var orig = btn.textContent;
+      try {
+        btn.disabled = true; btn.textContent = 'Uploading…';
+        var up = hasNewFile ? await PP.api.upload(lf.files[0], 'verification') : null;
+        var others = [];
+        var of = $('rv-other');
+        if (of && of.files.length) { for (var i = 0; i < of.files.length; i++) { var r = await PP.api.upload(of.files[i], 'verification'); others.push(r.key); } }
+        await PP.api.realtors.submitVerification({
+          license_number: ($('rv-license-number') ? $('rv-license-number').value.trim() : ''),
+          license_key: up ? up.key : undefined, other_keys: others,
+        });
+        PP.ui.toast('✓ Submitted for review');
+        await load();
+      } catch (e) { PP.ui.toast(e.message || 'Could not submit', 'error'); btn.disabled = false; btn.textContent = orig; }
+    };
+
+    ['rv-license-file', 'rv-other'].forEach(function (id) {
+      var e = $(id); if (!e) return;
+      e.addEventListener('change', function () {
+        var h = $(id + '-name'); if (h) h.textContent = e.files.length ? (e.files.length > 1 ? e.files.length + ' files selected' : e.files[0].name) : '';
+      });
+    });
+
+    document.addEventListener('pp:auth', load);
+
+    var rsDel = document.getElementById('rs-delete-btn');
+    if (rsDel) rsDel.onclick = async function () {
+      var confirm = (document.getElementById('rs-delete-confirm').value || '').trim();
+      if (confirm !== 'DELETE') { PP.ui.toast('Type DELETE to confirm', 'error'); return; }
+      try {
+        await PP.api.auth.deleteAccount('DELETE');
+        PP.ui.toast('Account deleted');
+        location.href = 'index.html';
+      } catch (e) { PP.ui.toast(e.message || 'Could not delete account', 'error'); }
+    };
+  })();
+  </script>
+</body>
+</html>

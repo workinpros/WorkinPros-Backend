@@ -1,0 +1,59 @@
+# Deploy target for the vvazquez9801 Cloudflare account (workers.dev site + its D1).
+# The main wrangler.toml belongs to the montyvillmix99 account's workflow — the two
+# accounts each keep their own config so sessions stop overwriting each other's ids.
+# Usage:  npm run deploy:vv | db:migrate:vv | worker:dev:vv
+name = "propertypros"
+account_id = "df2adaac3feeda49df2f6d92c7eecae5"  # vvazquez9801
+main = "worker/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Cloudflare Email Sending — transactional email (verification, password reset, notifications)
+# via the Worker binding. No third-party API key. Declared at the top level (must come before any
+# [table] header in TOML). One-time setup by the client:
+#   wrangler email sending enable <your-domain>
+# then set EMAIL_FROM to a verified address on that domain (e.g. noreply@<your-domain>).
+# Until then, the email adapter logs to the console instead of sending.
+send_email = [
+  { name = "EMAIL" }
+]
+
+# Static assets: the existing prototype HTML lives in ./public and is served directly.
+# Real .html files exist, so no SPA fallback — unknown paths return the 404 page.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Clean URLs: "/" serves index.html and "/login.html" 301s to "/login". The prototype's existing
+# ".html" links keep working (they redirect to the clean path).
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+
+# D1 — create with:  wrangler d1 create propertypros-db   then paste the id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "propertypros-db"
+# propertypros-db on the vvazquez9801 Cloudflare account. Deploys/migrations from
+# this machine use:  npm run deploy:vv / db:migrate:vv / worker:dev:vv
+database_id = "1a7001d5-9613-4301-abf5-768d09aacdc3"
+migrations_dir = "worker/db/migrations"
+
+# R2 — create with:  wrangler r2 bucket create propertypros-media
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "propertypros-media"
+
+# Background jobs (review release, deadline reminders, notification fan-out, token cleanup).
+[triggers]
+crons = ["0 * * * *"]   # hourly; the scheduled() handler decides which jobs run
+
+[vars]
+# Preview/staging Worker — NOT the production launch target. Keep out of production guards.
+WORKER_ENV = "staging"
+PUBLIC_ORIGIN = "https://propertypros.vvazquez9801.workers.dev"
+# Set to a verified sender on your onboarded Email Sending domain to turn email live:
+# EMAIL_FROM = "noreply@yourdomain.com"
+# Stripe test/live keys: Admin → API Keys, or `wrangler secret put` — never commit keys here.
+
+[env.local]
+[env.local.vars]
+WORKER_ENV = "local"

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billing & Membership — Property Pros</title>
+  <meta name="description" content="Property Pros billing — free for property owners, always." />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6; --white: #fff;
+      --green: #16a34a; --green-light: #f0fdf4;
+      --gold: #b45309; --gold-dark: #92400e; --gold-light: #fef3c7;
+      --font: 'Manrope', sans-serif;
+      --display: 'Playfair Display', serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── TOP HEADER (property owner style) ── */
+    header {
+      background: var(--white); border-bottom: 1px solid var(--border);
+      padding: 0 32px; height: 60px; display: flex; align-items: center;
+      justify-content: space-between; position: sticky; top: 0; z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; }
+    .brand-name { font-size: 16px; font-weight: 900; color: var(--dark); }
+    .brand-name span { color: var(--red); }
+    .header-nav { display: flex; gap: 4px; }
+    .header-link { padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--gray); transition: all .15s; }
+    .header-link:hover { background: var(--bg); color: var(--dark); }
+    .header-link.active { background: var(--bg); color: var(--dark); font-weight: 800; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--green); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; cursor: pointer; }
+
+    /* ── PAGE LAYOUT ── */
+    .page { max-width: 860px; margin: 0 auto; padding: 32px 24px 80px; }
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 4px; }
+    .page-sub { font-size: 14px; color: var(--gray); font-weight: 700; margin-bottom: 28px; }
+
+    /* ── DEMO STATE SWITCHER ── */
+    .state-switch { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .ss-label { font-size: 11px; font-weight: 800; color: var(--gray); text-transform: uppercase; letter-spacing: 1px; }
+    .ss-opts { display: flex; gap: 6px; }
+    .ss-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; font-weight: 800; cursor: pointer; font-family: var(--font); background: var(--white); color: var(--gray); transition: all .15s; }
+    .ss-btn.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+
+    /* ── CARD ── */
+    .card { background: var(--white); border: 1px solid var(--border); border-radius: 18px; margin-bottom: 16px; overflow: hidden; }
+    .card-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .card-title { font-size: 15px; font-weight: 900; margin-bottom: 3px; }
+    .card-sub { font-size: 13px; color: var(--gray); font-weight: 700; }
+    .card-body { padding: 20px 24px; }
+
+    /* ── BUTTONS ── */
+    .btn { padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-outline { border-color: var(--border); background: var(--white); color: var(--dark); }
+    .btn-outline:hover { background: var(--bg); }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover { background: #15803d; }
+    .btn-gold { background: var(--gold); color: #fff; }
+    .btn-gold:hover { background: var(--gold-dark); }
+    .btn-ghost-red { border-color: #fca5a5; color: var(--red); background: var(--red-light); }
+    .btn-ghost-red:hover { background: #fecaca; }
+
+    /* ════════════════════════════ */
+    /* NON-PLUS STATE              */
+    /* ════════════════════════════ */
+    #state-free { display: block; }
+
+    .free-hero { background: linear-gradient(135deg, var(--dark) 0%, #1f2937 100%); border-radius: 20px; padding: 36px; margin-bottom: 16px; position: relative; overflow: hidden; }
+    .free-hero::before { content: ''; position: absolute; top: -40px; right: -40px; width: 200px; height: 200px; border-radius: 50%; background: rgba(180,83,9,.15); }
+    .free-hero-eyebrow { font-size: 10px; font-weight: 900; letter-spacing: 2.5px; text-transform: uppercase; color: #fcd34d; margin-bottom: 12px; }
+    .free-hero h2 { font-family: var(--display); font-size: 32px; font-weight: 900; color: #fff; letter-spacing: -1px; line-height: 1.1; margin-bottom: 10px; }
+    .free-hero h2 em { color: #fcd34d; font-style: normal; }
+    .free-hero-sub { font-size: 15px; color: #9ca3af; font-weight: 700; line-height: 1.6; margin-bottom: 24px; max-width: 480px; }
+    .free-price { display: flex; align-items: baseline; gap: 6px; margin-bottom: 24px; }
+    .free-amount { font-size: 40px; font-weight: 900; color: #fff; letter-spacing: -1.5px; }
+    .free-period { font-size: 14px; font-weight: 700; color: #9ca3af; }
+    .free-note { font-size: 12px; color: #6b7280; font-weight: 700; margin-top: 4px; }
+    .free-features { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 28px; }
+    .ff { display: flex; align-items: flex-start; gap: 9px; }
+    .ff-dot { width: 18px; height: 18px; border-radius: 50%; background: rgba(251,191,36,.15); border: 1px solid rgba(251,191,36,.3); display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-size: 10px; color: #fcd34d; }
+    .ff-text { font-size: 13px; font-weight: 700; color: #d1d5db; line-height: 1.4; }
+    .free-cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .plus-cta-btn { padding: 13px 28px; background: linear-gradient(135deg, #d97706, #b45309); color: #fff; border: none; border-radius: 12px; font-size: 14px; font-weight: 900; cursor: pointer; font-family: var(--font); transition: all .2s; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 16px rgba(180,83,9,.4); }
+    .plus-cta-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(180,83,9,.5); }
+    .free-cta-note { font-size: 12px; color: #6b7280; font-weight: 700; }
+
+    .charity-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px; margin-bottom: 16px; }
+    .charity-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .charity-sub { font-size: 12px; color: var(--gray); font-weight: 700; line-height: 1.6; margin-bottom: 14px; }
+    .charity-orgs { display: flex; gap: 10px; flex-wrap: wrap; }
+    .charity-org { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); font-size: 12px; font-weight: 800; color: var(--dark2); }
+
+    /* ════════════════════════════ */
+    /* PLUS SUBSCRIBER STATE       */
+    /* ════════════════════════════ */
+    #state-plus { display: none; }
+
+    /* PLUS MEMBERSHIP CARD */
+    .plus-status-card { background: linear-gradient(135deg, #1c0f00, #2d1a00); border: 1px solid rgba(251,191,36,.2); border-radius: 18px; padding: 24px; margin-bottom: 16px; position: relative; overflow: hidden; }
+    .plus-status-card::before { content: ''; position: absolute; top: -30px; right: -30px; width: 160px; height: 160px; border-radius: 50%; background: rgba(180,83,9,.1); }
+    .plus-badge-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .plus-badge { background: linear-gradient(135deg, #d97706, #b45309); color: #fff; font-size: 11px; font-weight: 900; padding: 5px 12px; border-radius: 999px; letter-spacing: .5px; display: inline-flex; align-items: center; gap: 6px; }
+    .plus-status-label { font-size: 12px; font-weight: 800; color: #fcd34d; }
+    .plus-status-name { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: -0.5px; margin-bottom: 4px; }
+    .plus-status-meta { font-size: 13px; color: #9ca3af; font-weight: 700; margin-bottom: 16px; }
+    .plus-details-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .plus-detail { background: rgba(255,255,255,.06); border-radius: 11px; padding: 12px 14px; }
+    .plus-detail-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; color: #6b7280; margin-bottom: 5px; }
+    .plus-detail-val { font-size: 15px; font-weight: 900; color: #fff; }
+    .plus-detail-sub { font-size: 11px; font-weight: 700; color: #9ca3af; margin-top: 2px; }
+    .plus-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .plus-action-btn { padding: 8px 16px; border-radius: 9px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; border: none; display: inline-flex; align-items: center; gap: 6px; }
+    .pab-gold { background: rgba(251,191,36,.15); color: #fcd34d; border: 1px solid rgba(251,191,36,.2) !important; }
+    .pab-gold:hover { background: rgba(251,191,36,.25); }
+    .pab-danger { background: rgba(239,68,68,.1); color: #f87171; border: 1px solid rgba(239,68,68,.15) !important; }
+    .pab-danger:hover { background: rgba(239,68,68,.18); }
+
+    /* CHARITY SELECTION */
+    .charity-select-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px; margin-bottom: 16px; }
+    .cs-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .cs-sub { font-size: 12px; color: var(--gray); font-weight: 700; line-height: 1.6; margin-bottom: 16px; }
+    .cs-highlight { font-size: 13px; font-weight: 900; color: var(--gold); background: var(--gold-light); border: 1px solid #fde68a; padding: 8px 14px; border-radius: 9px; margin-bottom: 14px; display: inline-flex; align-items: center; gap: 7px; }
+    .cs-orgs { display: flex; flex-direction: column; gap: 10px; }
+    .cs-org { border: 2px solid var(--border); border-radius: 13px; padding: 14px 16px; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: all .2s; }
+    .cs-org.selected { border-color: var(--gold); background: var(--gold-light); }
+    .cs-org-icon { font-size: 28px; flex-shrink: 0; }
+    .cs-org-name { font-size: 14px; font-weight: 900; color: var(--dark); margin-bottom: 3px; }
+    .cs-org-desc { font-size: 12px; color: var(--gray); font-weight: 700; }
+    .cs-org-radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--border); margin-left: auto; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all .2s; }
+    .cs-org.selected .cs-org-radio { border-color: var(--gold); background: var(--gold); }
+    .cs-org.selected .cs-org-radio::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #fff; }
+
+    /* PAYMENT METHOD */
+    .pm-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid #f9fafb; }
+    .pm-row:last-child { border-bottom: none; }
+    .pm-card-icon { width: 44px; height: 30px; border-radius: 6px; background: var(--dark); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; flex-shrink: 0; letter-spacing: .5px; }
+    .pm-card-icon.visa { background: #1a1f71; }
+    .pm-card-icon.mc { background: #eb001b; }
+    .pm-card-icon.amex { background: #2e77bc; }
+    .pm-info { flex: 1; }
+    .pm-name { font-size: 13px; font-weight: 800; color: var(--dark); margin-bottom: 2px; }
+    .pm-detail { font-size: 12px; color: var(--gray); font-weight: 700; }
+    .pm-default { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: var(--green-light); color: var(--green); border: 1px solid #bbf7d0; }
+    .pm-actions { display: flex; gap: 6px; }
+
+    /* BILLING HISTORY */
+    .invoice-row { display: flex; align-items: center; gap: 14px; padding: 13px 0; border-bottom: 1px solid #f9fafb; }
+    .invoice-row:last-child { border-bottom: none; }
+    .invoice-icon { width: 36px; height: 36px; border-radius: 9px; background: var(--bg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .invoice-info { flex: 1; }
+    .invoice-desc { font-size: 13px; font-weight: 800; color: var(--dark); margin-bottom: 2px; }
+    .invoice-date { font-size: 12px; color: var(--gray); font-weight: 700; }
+    .invoice-amount { font-size: 14px; font-weight: 900; color: var(--dark); margin-right: 10px; }
+    .invoice-status { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .status-paid { background: var(--green-light); color: var(--green); border: 1px solid #bbf7d0; }
+    .status-pending { background: var(--gold-light); color: var(--gold); border: 1px solid #fde68a; }
+    .invoice-dl { color: var(--gray); cursor: pointer; transition: color .15s; }
+    .invoice-dl:hover { color: var(--red); }
+
+    /* CANCEL FLOW */
+    .cancel-card { background: var(--red-light); border: 1px solid #fecaca; border-radius: 14px; padding: 18px 20px; }
+    .cancel-title { font-size: 13px; font-weight: 900; color: #7f1d1d; margin-bottom: 5px; display: flex; align-items: center; gap: 7px; }
+    .cancel-desc { font-size: 12px; color: #991b1b; font-weight: 700; line-height: 1.6; margin-bottom: 12px; }
+    .cancel-what-lose { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .cwl-item { font-size: 12px; font-weight: 700; color: #991b1b; display: flex; align-items: center; gap: 7px; }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 28px; right: 28px; background: var(--dark); color: #fff; padding: 13px 20px; border-radius: 12px; font-size: 13px; font-weight: 800; z-index: 100; display: flex; align-items: center; gap: 8px; transform: translateY(20px); opacity: 0; transition: all .25s; pointer-events: none; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 80; align-items: center; justify-content: center; padding: 20px; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--white); border-radius: 20px; max-width: 460px; width: 100%; padding: 28px; }
+    .modal h3 { font-size: 18px; font-weight: 900; margin-bottom: 8px; }
+    .modal p { font-size: 13px; color: var(--gray); font-weight: 700; line-height: 1.6; margin-bottom: 20px; }
+    .modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+    .input-group { margin-bottom: 14px; }
+    .input-group label { display: block; font-size: 12px; font-weight: 800; color: var(--dark2); margin-bottom: 6px; }
+    .input-group input { width: 100%; padding: 10px 13px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; font-family: var(--font); color: var(--dark); }
+    .input-group input:focus { outline: none; border-color: var(--gold); }
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    @media (max-width: 640px) {
+      header { padding: 0 16px; }
+      .header-nav { display: none; }
+      .free-features { grid-template-columns: 1fr; }
+      .plus-details-grid { grid-template-columns: 1fr 1fr; }
+      .charity-orgs { flex-direction: column; }
+    }
+    body { display:flex; flex-direction:column; min-height:100vh; }
+  
+  .hw-rail{} @media(max-width:640px){.hw-rail{display:none!important}}
+</style>
+</head>
+<body>
+<header style="background:#14532d;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.1)">
+  <a href="property-owner-dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+    <div style="width:32px;height:32px;border-radius:9px;background:#16a34a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+    <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#86efac">Property</span> Pros</div>
+  </a>
+  <div style="display:flex;align-items:center;gap:6px">
+    <a href="property-owner-notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+      <i data-lucide="bell" style="width:18px;height:18px"></i>
+      <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#16a34a;border-radius:50%;border:2px solid #14532d"></div>
+    </a>
+    <div onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">MS</div>
+    <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+      <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+    </button>
+  </div>
+</header>
+<div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+<div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#14532d;border-left:1px solid rgba(255,255,255,.08);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Main</div>
+      <a href="property-owner-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Dashboard</a>
+      <a href="property-owner-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:16px;height:16px"></i> My Projects</a>
+      <a href="property-owner-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Messages</a>
+      <a href="saved-pros.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bookmark" style="width:16px;height:16px"></i> Saved Pros</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Account</div>
+      <a href="property-owner-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:16px;height:16px"></i> Notifications</a>
+      <a href="property-owner-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#16a34a;text-decoration:none;margin-bottom:2px"><i data-lucide="credit-card" style="width:16px;height:16px"></i> Billing</a>
+      <a href="property-owner-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="settings" style="width:16px;height:16px"></i> Settings</a>
+        <div class="hw-drawer-footer" style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)">
+        <div class="hw-drawer-user" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px">
+          <div class="hw-drawer-avatar" style="width:36px;height:36px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;flex-shrink:0">··</div>
+          <div>
+            <div class="hw-drawer-username" style="font-size:13px;font-weight:800;color:#fff">&nbsp;</div>
+            <div class="hw-drawer-role" style="font-size:11px;color:#86efac;font-weight:700">Property Owner</div>
+          </div>
+        </div>
+        <a href="login.html" class="hw-drawer-logout" data-logout style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:800;color:#f87171;text-decoration:none"><i data-lucide="log-out" style="width:16px;height:16px"></i> Log out</a>
+      </div>
+</div>
+<div style="flex:1;background:var(--bg)">
+<div class="hw-layout" style="display:flex;align-items:flex-start">
+    <aside class="hw-rail" style="width:220px;flex-shrink:0;background:#14532d;padding:18px 12px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;display:flex;flex-direction:column">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Main</div>
+      <a href="property-owner-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Dashboard</a>
+      <a href="property-owner-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:16px;height:16px"></i> My Projects</a>
+      <a href="property-owner-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Messages</a>
+      <a href="saved-pros.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bookmark" style="width:16px;height:16px"></i> Saved Pros</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Account</div>
+      <a href="property-owner-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:16px;height:16px"></i> Notifications</a>
+      <a href="property-owner-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#16a34a;text-decoration:none;margin-bottom:2px"><i data-lucide="credit-card" style="width:16px;height:16px"></i> Billing</a>
+      <a href="property-owner-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="settings" style="width:16px;height:16px"></i> Settings</a>
+    </aside>
+    <div style="flex:1;min-width:0"><div class="page">
+  <div class="page-title">Billing</div>
+  <div class="page-sub">Property Pros is free for property owners — nothing to manage here.</div>
+
+  <div style="background:var(--white);border:1px solid var(--border);border-radius:18px;padding:32px 28px;max-width:640px">
+    <div style="width:52px;height:52px;border-radius:14px;background:var(--green-light,#f0fdf4);display:flex;align-items:center;justify-content:center;font-size:24px;margin-bottom:16px">✓</div>
+    <div style="font-size:18px;font-weight:900;margin-bottom:8px">You're on the free plan — forever</div>
+    <div style="font-size:14px;color:var(--gray);font-weight:700;line-height:1.7;margin-bottom:18px">
+      Property Owners never pay to use Property Pros. Post projects, get quotes, book pros, and message
+      them directly — no subscription, no fees, no commissions.
+    </div>
+    <a href="post-project.html" style="display:inline-flex;align-items:center;gap:8px;background:var(--green,#16a34a);color:#fff;border-radius:11px;padding:12px 20px;font-size:14px;font-weight:900;text-decoration:none">Post a project — free →</a>
+  </div>
+
+
+</div></div>
+  </div><!-- /page -->
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"><i data-lucide="check-circle" size="16" style="color:var(--green)"></i> <span id="toast-msg">Done</span></div>
+
+<!-- ── CANCEL MODAL ── -->
+
+
+<script>
+function setState(state, el) {
+  document.querySelectorAll('.ss-btn').forEach(b => b.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.getElementById('state-free').style.display = state === 'free' ? 'block' : 'none';
+  document.getElementById('state-plus').style.display = state === 'plus' ? 'block' : 'none';
+}
+
+function openCancelModal() { document.getElementById('modal-cancel').classList.add('open'); lucide.createIcons(); }
+function openCharityModal() { document.getElementById('modal-charity').classList.add('open'); lucide.createIcons(); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function selectCharity(el) {
+  document.querySelectorAll('#cs-orgs .cs-org').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function selectModalCharity(el) {
+  el.closest('.modal-overlay').querySelectorAll('.cs-org').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+document.querySelectorAll('.qh-day').forEach(d => d.addEventListener('click', () => d.classList.toggle('on')));
+</script>
+<script>lucide.createIcons();</script>
+</div>
+
+<script>
+function toggleHwMenu() {
+  const drawer = document.getElementById('hw-drawer');
+  const overlay = document.getElementById('hw-overlay');
+  const isOpen = drawer.style.display === 'flex';
+  drawer.style.display = isOpen ? 'none' : 'flex';
+  overlay.style.display = isOpen ? 'none' : 'block';
+  document.body.style.overflow = isOpen ? '' : 'hidden';
+}
+function closeHwMenu() {
+  document.getElementById('hw-drawer').style.display = 'none';
+  document.getElementById('hw-overlay').style.display = 'none';
+  document.body.style.overflow = '';
+}
+</script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+</body>
+</html>

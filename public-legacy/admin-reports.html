@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reports — Property Pros Admin</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--chrome:#0f172a;--ink:#0f172a;--slate:#475569;--muted:#94a3b8;--line:#e2e8f0;--bg:#f1f5f9;--green:#16a34a;--red:#dc2626;--amber:#d97706}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{height:58px;background:var(--chrome);display:flex;align-items:center;gap:20px;padding:0 22px;position:sticky;top:0;z-index:30}
+  .brand{color:#fff;font-weight:900;font-size:15px}
+  nav{display:flex;gap:4px;margin-left:10px;flex:1}
+  nav a{color:#94a3b8;font-size:13px;font-weight:700;text-decoration:none;padding:7px 12px;border-radius:8px}
+  nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,.08)}
+  nav a.logout{margin-left:auto;color:#f87171}
+  .wrap{max-width:920px;margin:0 auto;padding:26px 22px}
+  h1{font-size:22px;margin-bottom:4px}.sub{color:var(--slate);font-size:13px;margin-bottom:18px}
+  .tabs{display:flex;gap:6px;margin-bottom:16px}
+  .tabs button{padding:8px 14px;border:1px solid var(--line);background:#fff;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer}
+  .tabs button.active{background:#0f172a;color:#fff;border-color:#0f172a}
+  .rep{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
+  .rep-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
+  .rep-type{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--slate)}
+  .rep-reason{font-size:14px;font-weight:700;margin:4px 0}
+  .rep-meta{font-size:12px;color:var(--muted)}
+  .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+  .acts button{padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer}
+  .acts .warn{color:var(--amber)}.acts .susp{color:var(--amber);border-color:#fde68a}.acts .ban{color:var(--red);border-color:#fecaca}
+  .empty{padding:40px;text-align:center;color:var(--muted);font-weight:700}
+  .resolved{font-size:12px;font-weight:800;color:var(--green)}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">PP Admin</div>
+    <nav>
+      <a href="admin-dashboard.html">Overview</a><a href="admin-users.html">Users</a>
+      <a href="admin-reports.html" class="active">Reports</a><a href="admin-charities.html">Charities</a>
+      <a href="admin-subscriptions.html">Subscriptions</a><a href="#" class="logout" data-logout>Log out</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <h1>Reports & moderation</h1>
+    <div class="sub">Community and automated flags. Resolve each with dismiss, warn, suspend, or ban.</div>
+    <div class="tabs"><button id="t-open" class="active" onclick="setTab('open')">Open</button><button id="t-resolved" onclick="setTab('resolved')">Resolved</button></div>
+    <div id="list"><div class="empty">Loading…</div></div>
+  </div>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script>
+    var tab = 'open';
+    function setTab(t) { tab = t; document.getElementById('t-open').classList.toggle('active', t === 'open'); document.getElementById('t-resolved').classList.toggle('active', t === 'resolved'); load(); }
+    function card(r) {
+      var acts = r.status === 'open'
+        ? '<div class="acts"><button onclick="resolve(\'' + r.id + '\',\'dismiss\')">Dismiss</button>' +
+          '<button class="warn" onclick="resolve(\'' + r.id + '\',\'warn\')">Warn</button>' +
+          '<button class="susp" onclick="resolve(\'' + r.id + '\',\'suspend\')">Suspend user</button>' +
+          '<button class="ban" onclick="resolve(\'' + r.id + '\',\'ban\')">Ban user</button></div>'
+        : '<div class="resolved">✓ Resolved: ' + PP.ui.escape(r.resolution || '') + '</div>';
+      return '<div class="rep"><div class="rep-top"><div>' +
+        '<div class="rep-type">' + PP.ui.escape(r.target_type) + ' report</div>' +
+        '<div class="rep-reason">' + PP.ui.escape(r.reason) + '</div>' +
+        '<div class="rep-meta">Target: ' + PP.ui.escape(r.target_id) + ' · ' + PP.ui.timeAgo(r.created_at) + '</div>' +
+        '</div></div>' + acts + '</div>';
+    }
+    async function load() {
+      try {
+        var res = await PP.api.admin.reports(tab);
+        var list = document.getElementById('list');
+        list.innerHTML = res.reports.length ? res.reports.map(card).join('') : '<div class="empty">No ' + tab + ' reports.</div>';
+      } catch (e) { PP.ui.toast(e.message || 'Could not load reports', 'error'); }
+    }
+    window.resolve = async function (id, resolution) {
+      var reason = prompt('Note (recorded in the audit log):') || '';
+      try { await PP.api.admin.resolveReport(id, resolution, reason); PP.ui.toast('Resolved'); load(); }
+      catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+    };
+    document.addEventListener('pp:auth', load);
+  </script>
+</body>
+</html>

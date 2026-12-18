@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Users — Property Pros Admin</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--chrome:#0f172a;--accent:#6366f1;--ink:#0f172a;--slate:#475569;--muted:#94a3b8;--line:#e2e8f0;--bg:#f1f5f9;--card:#fff;--green:#16a34a;--red:#dc2626;--amber:#d97706}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{height:58px;background:var(--chrome);display:flex;align-items:center;gap:20px;padding:0 22px;position:sticky;top:0;z-index:30}
+  .brand{color:#fff;font-weight:900;font-size:15px}
+  nav{display:flex;gap:4px;margin-left:10px}
+  nav a{color:#94a3b8;font-size:13px;font-weight:700;text-decoration:none;padding:7px 12px;border-radius:8px}
+  nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,.08)}
+  nav a.logout{margin-left:auto;color:#f87171}
+  .wrap{max-width:1100px;margin:0 auto;padding:26px 22px}
+  h1{font-size:22px;margin-bottom:4px}
+  .sub{color:var(--slate);font-size:13px;margin-bottom:18px}
+  .filters{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .filters input,.filters select{padding:9px 12px;border:1px solid var(--line);border-radius:9px;font-size:13px;background:#fff}
+  .filters input{flex:1;min-width:200px}
+  table{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden}
+  th,td{text-align:left;padding:12px 14px;font-size:13px;border-bottom:1px solid var(--line)}
+  th{background:#f8fafc;color:var(--slate);font-weight:800;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:none}
+  .role{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#4338ca;text-transform:capitalize}
+  .badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
+  .b-active{background:#f0fdf4;color:var(--green)}.b-suspended{background:#fffbeb;color:var(--amber)}.b-banned{background:#fef2f2;color:var(--red)}
+  .act{display:flex;gap:6px}
+  .act button{padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;font-size:12px;font-weight:700;cursor:pointer}
+  .act button:hover{background:#f8fafc}
+  .act .ban{color:var(--red);border-color:#fecaca}.act .re{color:var(--green);border-color:#bbf7d0}
+  .empty{padding:40px;text-align:center;color:var(--muted);font-weight:700}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">PP Admin</div>
+    <nav>
+      <a href="admin-dashboard.html">Overview</a>
+      <a href="admin-users.html" class="active">Users</a>
+      <a href="admin-reports.html">Reports</a>
+      <a href="admin-charities.html">Charities</a>
+      <a href="admin-subscriptions.html">Subscriptions</a>
+      <a href="#" class="logout" data-logout>Log out</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <h1>User management</h1>
+    <div class="sub">Search, filter, and moderate accounts. A ban revokes access and withdraws active work.</div>
+    <div class="filters">
+      <input id="q" placeholder="🔍 Search by name or email…" oninput="debouncedLoad()" />
+      <select id="role" onchange="load()"><option value="">All roles</option><option value="homeowner">Property Owner</option><option value="pro">Pro</option><option value="realtor">Realtor</option><option value="admin">Admin</option></select>
+      <select id="status" onchange="load()"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="banned">Banned</option></select>
+    </div>
+    <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script>
+    var t;
+    function debouncedLoad() { clearTimeout(t); t = setTimeout(load, 300); }
+    function row(u) {
+      var actions = u.status === 'banned'
+        ? '<button class="re" onclick="act(\'reinstate\',\'' + u.id + '\')">Reinstate</button>'
+        : (u.role === 'admin' ? '<span style="color:#94a3b8;font-size:12px">—</span>'
+          : '<button onclick="act(\'suspend\',\'' + u.id + '\')">Suspend</button>' +
+            '<button class="ban" onclick="act(\'ban\',\'' + u.id + '\')">Ban</button>' +
+            (u.status === 'suspended' ? '<button class="re" onclick="act(\'reinstate\',\'' + u.id + '\')">Reinstate</button>' : ''));
+      return '<tr><td>' + PP.ui.escape(u.full_name || '—') + '</td><td>' + PP.ui.escape(u.email) + '</td>' +
+        '<td><span class="role">' + u.role + '</span></td>' +
+        '<td><span class="badge b-' + u.status + '">' + u.status + '</span></td>' +
+        '<td>' + PP.ui.date(u.created_at) + '</td><td><div class="act">' + actions + '</div></td></tr>';
+    }
+    async function load() {
+      try {
+        var res = await PP.api.admin.users({
+          q: document.getElementById('q').value, role: document.getElementById('role').value, status: document.getElementById('status').value,
+        });
+        var rows = document.getElementById('rows');
+        rows.innerHTML = res.users.length ? res.users.map(row).join('') : '<tr><td colspan="6" class="empty">No users found.</td></tr>';
+      } catch (e) { PP.ui.toast(e.message || 'Could not load users', 'error'); }
+    }
+    window.act = async function (action, id) {
+      var reason = action === 'reinstate' ? '' : (prompt('Reason (recorded in the audit log):') || '');
+      if (action !== 'reinstate' && !reason) return;
+      try {
+        if (action === 'suspend') await PP.api.admin.suspendUser(id, reason);
+        else if (action === 'ban') await PP.api.admin.banUser(id, reason);
+        else await PP.api.admin.reinstateUser(id, reason);
+        PP.ui.toast('Done'); load();
+      } catch (e) { PP.ui.toast(e.message || 'Action failed', 'error'); }
+    };
+    document.addEventListener('pp:auth', load);
+  </script>
+</body>
+</html>

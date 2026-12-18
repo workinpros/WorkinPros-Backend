@@ -1,0 +1,428 @@
+--- a/mobile/src/threadStore.ts
++++ b/mobile/src/threadStore.ts
+@@ -129,10 +129,32 @@
+   return setThreadCacheOwner(userId, { now: true });
+ }
+ 
++// Preload bookkeeping (Nov 12, preload + reveal). freshThisSession: threads
++// whose messages came from the server during THIS app session (an open or
++// a preload) — a copy loaded from the phone is not fresh until refreshed.
++// openThreads: chats on screen right now; a preload never overwrites them.
++const freshThisSession = new Set<string>();
++const openThreads = new Map<string, number>();
++export function isThreadFreshThisSession(id: string): boolean {
++  return freshThisSession.has(id);
++}
++export function isThreadOpen(id: string): boolean {
++  return (openThreads.get(id) || 0) > 0;
++}
++export function markThreadOpen(id: string): () => void {
++  openThreads.set(id, (openThreads.get(id) || 0) + 1);
++  return () => {
++    const n = (openThreads.get(id) || 1) - 1;
++    if (n > 0) openThreads.set(id, n);
++    else openThreads.delete(id);
++  };
++}
++
+ export function cacheThread(id: string, partial: Partial<ThreadEntry>, ownerId?: string | null) {
+   // Wrong-account writes (a reply landing after sign-out or a switch)
+   // are dropped, never mixed into the new account's cache.
+   if (!ownerId || ownerId !== cacheOwner) return;
++  if (partial.msgs) freshThisSession.add(id);
+   // Step 10 (Q3): the reopen cache keeps at most the newest 200 rows —
+   // enough for an instant paint, bounded as threads grow.
+   const capped = partial.msgs && partial.msgs.length > 200 ? { ...partial, msgs: partial.msgs.slice(-200) } : partial;
+@@ -294,6 +316,7 @@
+ // next account starts clean; its own saved copies load on demand.
+ function forgetInMemory() {
+   threadCache.clear();
++  freshThisSession.clear();
+   draftByConversation.clear();
+   pendingByConversation.clear();
+   draftsHydratedFor = null;
+--- /dev/null
++++ b/mobile/src/threadPrefetch.ts
+@@ -0,0 +1,71 @@
++import { AppState } from 'react-native';
++import { api } from './api';
++import { cacheThread, getThreadCacheEntry, isThreadFreshThisSession, isThreadOpen } from './threadStore';
++
++// Preload the top chats while the Inbox is on screen (Nov 12), so a first
++// tap paints from the phone like Instagram. Rules:
++// - writes ONLY through cacheThread(owner): per-account keys, caps,
++//   persistence and the sign-out / switch wipes all apply unchanged;
++// - read-only GETs (history page, peer card, proposals): never marks
++//   anything read, never touches unread counts, never seeds a cursor;
++// - one chat at a time (its three GETs in parallel), foreground only,
++//   cancelled when the Inbox loses focus; never overwrites an open chat;
++// - skips a chat already fresh: refreshed from the server in this app
++//   session AND its newest saved message is within 2s of the inbox row's
++//   last activity (conversations.last_message_at is stamped a few ms after
++//   the message itself, so an exact match would never hold).
++export const PREFETCH_TOP = 5;
++let generation = 0;
++
++export function cancelThreadPrefetch(): void {
++  generation += 1;
++}
++
++function needsPrefetch(row: any, ownerId: string): boolean {
++  const id = typeof row?.id === 'string' ? row.id : '';
++  if (!id || isThreadOpen(id)) return false;
++  const entry = getThreadCacheEntry(id, ownerId);
++  if (!entry || !entry.msgs.length || !entry.card || !entry.proposalsKnown) return true;
++  if (!isThreadFreshThisSession(id)) return true;
++  const last = Date.parse(String(row?.last_message_at || ''));
++  const newest = Date.parse(String(entry.msgs[entry.msgs.length - 1]?.created_at || ''));
++  if (!Number.isFinite(last)) return false;
++  return !Number.isFinite(newest) || last - newest > 2000;
++}
++
++export function prefetchTopThreads(rows: any[], ownerId: string | null | undefined): void {
++  if (!ownerId || !Array.isArray(rows) || !rows.length) return;
++  const gen = ++generation;
++  const queue = rows.slice(0, PREFETCH_TOP).filter((row) => needsPrefetch(row, ownerId));
++  if (!queue.length) return;
++  void (async () => {
++    for (const row of queue) {
++      if (gen !== generation || AppState.currentState !== 'active') return;
++      if (!needsPrefetch(row, ownerId)) continue;
++      const id = String(row.id);
++      try {
++        const [h, card, props] = await Promise.all([
++          api.messages.history(id),
++          api.messages.peer(id).catch(() => null),
++          api.messages.appointmentProposals(id).catch(() => null),
++        ]);
++        // Keep what was fetched even if a newer pass started; never write
++        // over a chat that is open on screen.
++        if (isThreadOpen(id)) continue;
++        const msgs: any[] = Array.isArray(h?.messages) ? h.messages : [];
++        const list: any[] | null = Array.isArray(props) ? props : Array.isArray(props?.proposals) ? props.proposals : null;
++        cacheThread(
++          id,
++          {
++            msgs,
++            ...(card ? { card } : {}),
++            ...(list ? { proposals: list, proposalsKnown: true } : {}),
++          },
++          ownerId,
++        );
++      } catch {
++        // A failed preload is invisible: the chat simply opens the normal way.
++      }
++    }
++  })();
++}
+--- a/mobile/src/screens/thread/MessageRow.tsx
++++ b/mobile/src/screens/thread/MessageRow.tsx
+@@ -148,9 +148,9 @@
+             <View style={{ width: 28 }} />
+           )}
+           <View style={{ flexShrink: 1, gap: 4 }}>
+-            {!grouped && peerName ? (
++            {!grouped ? (
+               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+-                <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flexShrink: 1, color: t.text, fontWeight: '700', fontSize: 13 }}>{peerName}</Text>
++                <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flexShrink: 1, color: t.text, fontWeight: '700', fontSize: 13 }}>{peerName || '\u00A0'}</Text>
+                 {when ? <Text maxFontSizeMultiplier={1.2} style={{ color: t.textMuted, fontSize: 12 }}>{when}</Text> : null}
+               </View>
+             ) : null}
+--- a/mobile/src/screens/messageScreens.tsx
++++ b/mobile/src/screens/messageScreens.tsx
+@@ -54,7 +54,8 @@
+ import { StatusPill } from '../dashVisual';
+ import { projectStatusLabel } from '../labels';
+ import { Avatar, Button, Empty, ErrorBox, Screen, Skeleton, useTkn } from '../ui';
+-import { cacheThread, ensureThreadCache, getDraft, getThreadCacheEntry, hydrateDrafts, writeDraft , getSavedPending, hydratePending, savePending } from '../threadStore';
++import { cacheThread, ensureThreadCache, getDraft, getThreadCacheEntry, hydrateDrafts, markThreadOpen, writeDraft , getSavedPending, hydratePending, savePending } from '../threadStore';
++import { cancelThreadPrefetch, prefetchTopThreads } from '../threadPrefetch';
+ import { ChatLocalPhoto, ChatPhoto, ChatPhotoViewer } from './thread/photos';
+ import { KB_BREATHE, ThreadChatScrollView, ThreadGestureArea, ThreadKbRoot, ThreadSticky } from './thread/keyboard';
+ import { BounceAvatar, MessageRow } from './thread/MessageRow';
+@@ -69,6 +70,18 @@
+   const shown = useRef(false);
+   const reads = useRef(createReadGate()).current;
+   const rowsSig = useRef('');
++  // Preload (Nov 12): while this list is on screen, warm the top chats
++  // into the thread cache so a first tap paints from the phone.
++  const rowsRef = useRef<any[]>([]);
++  const focusedRef = useRef(false);
++  const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const schedulePrefetch = () => {
++    if (prefetchTimer.current) clearTimeout(prefetchTimer.current);
++    prefetchTimer.current = setTimeout(() => {
++      prefetchTimer.current = null;
++      if (focusedRef.current) prefetchTopThreads(rowsRef.current, user?.id);
++    }, 400);
++  };
+ 
+   const load = useCallback(async () => {
+     await runRead(
+@@ -84,6 +97,8 @@
+         if (sig !== rowsSig.current) {
+           rowsSig.current = sig;
+           setRows(nextRows);
++          rowsRef.current = Array.isArray(nextRows) ? nextRows : [];
++          schedulePrefetch();
+           // Warm the photo cache with the faces in this list so opening a
+           // chat does not start every picture download from zero.
+           const avatarUrls = (Array.isArray(nextRows) ? nextRows : [])
+@@ -106,15 +121,21 @@
+ 
+   useFocusEffect(
+     useCallback(() => {
++      focusedRef.current = true;
+       void load();
++      schedulePrefetch();
+       const unsub = subscribeUnread(() => {
+         void load();
+       });
+       const id = setInterval(load, 15000);
+       return () => {
++        focusedRef.current = false;
++        if (prefetchTimer.current) clearTimeout(prefetchTimer.current);
++        cancelThreadPrefetch();
+         unsub();
+         clearInterval(id);
+       };
++      // eslint-disable-next-line react-hooks/exhaustive-deps
+     }, [load]),
+   );
+ 
+@@ -165,7 +186,9 @@
+                   if (unread) {
+                     setRows((current) => current.map((row) => (row.id === c.id ? { ...row, unread: 0 } : row)));
+                   }
+-                  navigation.navigate('Thread', { id: c.id });
++                  // name/avatar ride along so the chat header (and peer rows)
++                  // render final on the first frame, before the peer card.
++                  navigation.navigate('Thread', { id: c.id, name: conversationName(c), avatar: c.other_avatar || c.peer_avatar || null });
+                 }}
+                 style={({ pressed }) => ({
+                   flexDirection: 'row',
+@@ -256,6 +279,8 @@
+ const THREAD_FLASHLIST = false;
+ // Request 2 (Nov 12): photos per chat pick — same cap as portfolio multi-add.
+ const CHAT_PHOTO_LIMIT = 8;
++// Nov 12: timeline items rendered before a thread lands (one layout batch).
++const OPEN_WINDOW = 30;
+ // Breathing room between the composer and the keyboard's suggestion bar when
+ // the keyboard is open (Instagram keeps a visible gap; ours sat flush).
+ // Library signs (verified in the package source, build 63): the sticky view
+@@ -273,6 +298,11 @@
+   const { id: routeId } = route.params;
+   const { user } = useAuth();
+   const id = routeId;
++  // From the inbox row (absent on push / deep-link opens): the peer's
++  // name and avatar, so the header and rows are final on frame one.
++  const routePeerName: string = typeof route.params?.name === 'string' ? route.params.name : '';
++  const routePeerAvatar: string | null = typeof route.params?.avatar === 'string' ? route.params.avatar : null;
++  useEffect(() => markThreadOpen(id), [id]);
+   // Step 2 guard: true only while THIS conversation's screen is the active
+   // (focused) one — focus-based, not just mounted, so a covered or replaced
+   // screen reads false. Async sends that wait on the user (the photo pick,
+@@ -344,6 +374,16 @@
+   const settlingRef = useRef(true);
+   const [landed, setLanded] = useState(false);
+   const landedRef = useRef(false);
++  // Open window (Nov 12): until the thread lands, only the newest
++  // OPEN_WINDOW timeline items render — one layout batch, so the first
++  // layout is the final one and the end is exact. After landing the
++  // older items stay hidden until the reader scrolls toward the top, then
++  // they are revealed 40 at a time from memory (the same prepend path,
++  // maintainVisibleContentPosition, that load-older already uses).
++  const [hiddenBefore, setHiddenBefore] = useState<number | null>(null);
++  const hiddenBeforeRef = useRef<number>(0);
++  const timelineLenRef = useRef(0);
++  const expandBusyRef = useRef(false);
+   // A cached reopen already holds its rows, card and proposals: it lands on
+   // the first quiet layout instead of waiting for the network.
+   const openReady = useRef({
+@@ -612,6 +652,7 @@
+   const kbMetrics = useRef({ y: 0, viewH: 0, contentH: 0 });
+   const kbContentH = useSharedValue(0);
+   const kbBaseH = useSharedValue(0);
++  const listHeightRef = useRef(0);
+   const kbPinned = useSharedValue(true);
+   const chatScrollRef = useRef<any>(null);
+   const extraContentPadding = useSharedValue(0);
+@@ -683,9 +724,25 @@
+     nearBottom.current = true;
+     kbPinned.value = true;
+   };
++  // Preload + reveal (Nov 12): the reveal waits for HISTORY only. The peer
++  // card and proposals no longer gate it; they only decide how long the
++  // post-reveal snap window lasts (300ms once both are in, else up to
++  // 1.5s), during which any late change re-pins to the end instantly
++  // instead of animating — so a late card can't start a crawl.
++  const scheduleSettleEnd = () => {
++    if (!landedRef.current || !settlingRef.current) return;
++    const r = openReady.current;
++    if (settleTailTimer.current) clearTimeout(settleTailTimer.current);
++    settleTailTimer.current = setTimeout(endSettle, r.card && r.proposals ? 300 : 1500);
++  };
+   const land = () => {
+     if (landedRef.current) return;
+     landedRef.current = true;
++    if (quietTimer.current) { clearTimeout(quietTimer.current); quietTimer.current = null; }
++    // Freeze the open window: the rows on screen stay exactly those rendered.
++    const hb = Math.max(0, timelineLenRef.current - OPEN_WINDOW);
++    hiddenBeforeRef.current = hb;
++    setHiddenBefore(hb);
+     scrollListToEnd(false);
+     // Reveal on the next frame so the end scroll is applied before the
+     // first visible frame.
+@@ -693,26 +750,38 @@
+       setLanded(true);
+       setListReady(true);
+     });
+-    settleTailTimer.current = setTimeout(endSettle, 500);
++    scheduleSettleEnd();
+   };
++  // Land once history is in AND the rows it produced have laid out (one
++  // short quiet). The open window (OPEN_WINDOW) keeps the first render to
++  // a single batch, so that layout is already the final one. If history
++  // changes nothing on screen (empty thread, identical copy), land anyway.
++  const contentSinceHistory = useRef(false);
+   const tryLand = () => {
+     if (landedRef.current || !settlingRef.current) return;
+-    const r = openReady.current;
+-    if (!r.history) return;
+-    const extrasIn = (r.card && r.proposals) || Date.now() - r.historyAt >= 1000;
++    if (!openReady.current.history || !contentSinceHistory.current) return;
+     if (quietTimer.current) clearTimeout(quietTimer.current);
++    // Re-armed by every layout change: lands 50ms after the LAST one.
+     quietTimer.current = setTimeout(() => {
+       quietTimer.current = null;
+-      if (extrasIn || Date.now() - openReady.current.historyAt >= 1000) land();
+-      else tryLand();
+-    }, extrasIn ? 100 : Math.max(100, 1000 - (Date.now() - r.historyAt)));
++      land();
++    }, 50);
+   };
+   const markOpenReady = (part: 'history' | 'card' | 'proposals') => {
+     const r = openReady.current;
+     if (r[part]) return;
+     r[part] = true;
+-    if (part === 'history') r.historyAt = Date.now();
+-    tryLand();
++    if (part === 'history') {
++      r.historyAt = Date.now();
++      if (!landedRef.current) {
++        if (quietTimer.current) clearTimeout(quietTimer.current);
++        quietTimer.current = setTimeout(() => {
++          quietTimer.current = null;
++          if (settlingRef.current) land();
++        }, 150);
++      }
++    }
++    if (landedRef.current) scheduleSettleEnd();
+   };
+   const markOpenReadyRef = useRef(markOpenReady);
+   markOpenReadyRef.current = markOpenReady;
+@@ -1446,8 +1515,8 @@
+             prevCreatedAt={prev?.created_at}
+             prevIsPhoto={prevKind === 'image'}
+             lastOwnId={lastOwnId}
+-            peerName={peer?.name}
+-            peerAvatar={peer?.avatar}
++            peerName={peer?.name || routePeerName}
++            peerAvatar={peer?.avatar ?? routePeerAvatar}
+             projectTitle={project?.title || undefined}
+             onOpenPeerProfile={openPeerProfile}
+             onOpenPhoto={openChatPhoto}
+@@ -1493,6 +1562,22 @@
+     items.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+     return items;
+   }, [displayMsgs, appointmentProposals, hasOlder]);
++  timelineLenRef.current = timeline.length;
++  // The list renders the open window until landing, then everything from
++  // hiddenBefore on (never fewer than OPEN_WINDOW newest items).
++  const windowStart = hiddenBefore === null
++    ? Math.max(0, timeline.length - OPEN_WINDOW)
++    : Math.min(hiddenBefore, Math.max(0, timeline.length - OPEN_WINDOW));
++  hiddenBeforeRef.current = hiddenBefore === null ? hiddenBeforeRef.current : windowStart;
++  const visibleTimeline = useMemo(() => (windowStart ? timeline.slice(windowStart) : timeline), [timeline, windowStart]);
++  const expandWindow = () => {
++    if (expandBusyRef.current || hiddenBeforeRef.current <= 0) return;
++    expandBusyRef.current = true;
++    const hb = Math.max(0, hiddenBeforeRef.current - 40);
++    hiddenBeforeRef.current = hb;
++    setHiddenBefore(hb);
++    setTimeout(() => { expandBusyRef.current = false; }, 250);
++  };
+   // Step 3 (CC-10 partial): memoized row maps + stable renderItem, so
+   // renders where the rows didn't change no longer hand the list fresh
+   // identities and re-render every mounted cell.
+@@ -1521,8 +1606,8 @@
+             </Pressable>
+           }
+         />
+-        {peer?.name ? (
+-          openPeerProfile ? (
++        {peer?.name || routePeerName ? (
++          peer?.name && openPeerProfile ? (
+             <Pressable accessibilityRole="button" accessibilityLabel={`Open ${peer.name} profile`} onPress={openPeerProfile} onPressIn={() => bouncePeer(1.2)} onPressOut={() => bouncePeer(1)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 }}>
+               <Animated.View style={{ transform: [{ scale: peerScale }] }}>
+                 <Avatar name={peer.name} uri={peer.avatar} size={32} />
+@@ -1531,8 +1616,8 @@
+             </Pressable>
+           ) : (
+             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 }}>
+-              <Avatar name={peer.name} uri={peer.avatar} size={32} />
+-              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flexShrink: 1, color: t.text, fontWeight: '700', fontSize: 16 }}>{peer.name}</Text>
++              <Avatar name={peer?.name || routePeerName} uri={peer?.avatar ?? routePeerAvatar} size={32} />
++              <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flexShrink: 1, color: t.text, fontWeight: '700', fontSize: 16 }}>{peer?.name || routePeerName}</Text>
+             </View>
+           )
+         ) : null}
+@@ -1594,6 +1679,14 @@
+         onLayout={(e) => {
+           const h = e.nativeEvent.layout.height;
+           if (h > kbBaseH.value) kbBaseH.value = h;
++          // A header that grows or shrinks after the reveal (a push-opened
++          // chat whose peer card / project strip arrives late) changes the
++          // list's height; keep the reader parked at the newest message.
++          const prevH = listHeightRef.current;
++          listHeightRef.current = h;
++          if (prevH && prevH !== h && landedRef.current && (settlingRef.current || nearBottom.current)) {
++            scrollListToEnd(false);
++          }
+         }}
+         contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8, flexGrow: 1 }}
+         keyboardShouldPersistTaps="handled"
+@@ -1602,6 +1695,7 @@
+           kbContentH.value = h;
+           if (settlingRef.current) {
+             scrollListToEnd(false);
++            if (openReady.current.history) contentSinceHistory.current = true;
+             tryLand();
+             return;
+           }
+@@ -1611,7 +1705,7 @@
+           if (!landedRef.current) land();
+           endSettle();
+         }}
+-        data={timeline}
++        data={visibleTimeline}
+         maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+         extraData={listExtra}
+         keyExtractor={(item) => item.kind + '-' + item.id}
+@@ -1647,11 +1741,13 @@
+             sawBottomRef.current = true;
+           }
+           if (contentOffset.y < 600 && sawBottomRef.current && !settlingRef.current) {
+-            void loadOlderRef.current();
++            // Rows already in memory first, then the server's older pages.
++            if (hiddenBeforeRef.current > 0) expandWindow();
++            else void loadOlderRef.current();
+           }
+         }}
+         scrollEventThrottle={16}
+-        initialNumToRender={24}
++        initialNumToRender={OPEN_WINDOW + 2}
+         windowSize={7}
+         maxToRenderPerBatch={24}
+       />

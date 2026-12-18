@@ -1,0 +1,12 @@
+{
+  "pdf_options": {
+    "format": "Letter",
+    "margin": {
+      "top": "18mm",
+      "bottom": "18mm",
+      "left": "16mm",
+      "right": "16mm"
+    },
+    "printBackground": true
+  }
+}

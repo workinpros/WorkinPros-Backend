@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Your Property Pros referral dashboard — track referrals and credits." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Referrals — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff; --green: #16a34a; --green-light: #f0fdf4;
+      --amber: #d97706; --amber-light: #fffbeb;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); display: block; min-height: 100vh; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── SIDEBAR ── */
+    .sidebar { width: 224px; min-height: 100vh; background: #1c1007; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
+    .sb-brand { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; }
+    .sb-logo { width: 36px; height: 36px; border-radius: 10px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; }
+    .sb-title { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .sb-title span { color: #f87171; }
+    .sb-badge { margin: 12px 16px 0; background: rgba(180,83,9,.2); border: 1px solid rgba(180,83,9,.35); border-radius: 8px; padding: 8px 12px; display: flex; align-items: center; gap: 8px; }
+    .sb-badge-dot { width: 7px; height: 7px; border-radius: 50%; background: #fcd34d; }
+    .sb-badge-text { font-size: 11px; font-weight: 800; color: #fcd34d; }
+    .sb-nav { padding: 14px 10px; flex: 1; overflow-y: auto; }
+    .sb-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #4b5563; font-weight: 800; padding: 10px 8px 4px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #9ca3af; cursor: pointer; margin-bottom: 2px; text-decoration: none; transition: all .15s; }
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { background: rgba(180,83,9,.25); color: #fcd34d; }
+    .nav-icon { font-size: 15px; width: 20px; text-align: center; }
+    .nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+    .sb-footer { padding: 14px; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; }
+    .sb-avatar { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg,#b45309,#92400e); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; flex-shrink: 0; }
+    .sb-name { font-size: 13px; font-weight: 800; color: #fff; }
+    .sb-role { font-size: 11px; color: #6b7280; }
+
+    /* ── MAIN ── */
+    .main { flex: 1; padding: 28px 32px 60px; overflow-y: auto; min-width: 0; }
+
+    /* ── TOPBAR ── */
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 14px; }
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+
+    .btn { padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--white); color: var(--dark); }
+    .btn:hover { background: var(--bg); }
+    .btn-gold { background: var(--gold); color: #fff; border-color: var(--gold); }
+    .btn-gold:hover { background: #92400e; }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-outline { background: var(--white); color: var(--dark); border-color: var(--border); }
+
+    /* ── YOUR LINK HERO ── */
+    .link-hero {
+      background: var(--dark); border-radius: 20px; padding: 32px 36px;
+      display: grid; grid-template-columns: 1fr auto;
+      gap: 32px; align-items: center; margin-bottom: 24px;
+      position: relative; overflow: hidden;
+    }
+
+    .link-hero::before { content: ''; position: absolute; top: -60px; right: -60px; width: 260px; height: 260px; border-radius: 50%; background: rgba(180,83,9,.15); }
+    .link-hero::after { content: ''; position: absolute; bottom: -80px; left: 200px; width: 200px; height: 200px; border-radius: 50%; background: rgba(220,38,38,.08); }
+
+    .lh-eyebrow { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #fcd34d; margin-bottom: 8px; }
+    .lh-title { font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px; margin-bottom: 6px; position: relative; z-index: 1; }
+    .lh-sub { font-size: 14px; color: #9ca3af; line-height: 1.7; margin-bottom: 18px; max-width: 480px; position: relative; z-index: 1; }
+
+    .link-box { display: flex; gap: 0; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; overflow: hidden; max-width: 480px; position: relative; z-index: 1; }
+    .link-url { flex: 1; padding: 12px 16px; font-size: 13px; font-weight: 700; color: #d1d5db; background: transparent; border: none; outline: none; font-family: var(--font); cursor: text; }
+    .link-copy-btn { padding: 12px 18px; background: var(--gold); color: #fff; font-size: 13px; font-weight: 900; cursor: pointer; font-family: var(--font); border: none; transition: background .15s; white-space: nowrap; }
+    .link-copy-btn:hover { background: #92400e; }
+
+    .lh-share { display: flex; gap: 8px; margin-top: 12px; position: relative; z-index: 1; }
+    .share-btn { padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 800; cursor: pointer; font-family: var(--font); border: 1px solid rgba(255,255,255,.15); color: #d1d5db; background: rgba(255,255,255,.07); transition: all .15s; }
+    .share-btn:hover { background: rgba(255,255,255,.14); color: #fff; }
+
+    .lh-right { position: relative; z-index: 1; text-align: center; flex-shrink: 0; }
+    .lh-stat-big { font-size: 52px; font-weight: 900; color: #fcd34d; letter-spacing: -2px; line-height: 1; }
+    .lh-stat-label { font-size: 12px; font-weight: 800; color: #6b7280; margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+
+    /* ── STATS STRIP ── */
+    .stats-strip { display: grid; grid-template-columns: repeat(5,1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; transition: all .2s; }
+    .stat-card:hover { border-color: var(--gold); }
+    .stat-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--gray); margin-bottom: 8px; }
+    .stat-num { font-size: 28px; font-weight: 900; letter-spacing: -1px; color: var(--dark); }
+    .stat-sub { font-size: 12px; color: var(--gray); font-weight: 700; margin-top: 4px; }
+    .stat-sub.up { color: var(--green); }
+    .stat-sub.gold { color: var(--gold); }
+
+    /* ── MAIN GRID ── */
+    .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; margin-bottom: 20px; }
+
+    /* ── CARD ── */
+    .card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .card-header { padding: 18px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .card-title { font-size: 15px; font-weight: 900; }
+    .card-sub { font-size: 12px; color: var(--gray); margin-top: 2px; }
+    .card-body { padding: 0 20px 20px; }
+    .card-body-pad { padding: 18px 20px; }
+
+    /* ── REFERRED CLIENTS TABLE ── */
+    .ref-table { width: 100%; border-collapse: collapse; }
+    .ref-th { padding: 12px 14px; text-align: left; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); border-bottom: 1px solid var(--border); background: var(--bg); }
+    .ref-tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background .12s; }
+    .ref-tr:last-child { border-bottom: none; }
+    .ref-tr:hover { background: var(--bg); }
+    .ref-td { padding: 13px 14px; font-size: 13px; font-weight: 700; color: var(--dark); vertical-align: middle; }
+    .ref-td.gray { color: var(--gray); }
+
+    .client-cell { display: flex; gap: 10px; align-items: center; }
+    .ref-avatar { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 11px; color: #fff; flex-shrink: 0; }
+    .ref-name { font-size: 13px; font-weight: 800; }
+    .ref-date { font-size: 11px; color: var(--gray); font-weight: 700; margin-top: 1px; }
+
+    .badge { font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 999px; display: inline-block; }
+    .badge-active { background: var(--green-light); color: #166534; }
+    .badge-inactive { background: var(--bg); color: var(--gray); }
+    .badge-new { background: var(--blue-light); color: #1e40af; }
+    .badge-pending { background: var(--amber-light); color: #92400e; }
+
+    /* ── ACTIVITY CHART ── */
+    .chart-wrap { padding: 0 20px 20px; }
+    .chart-bars { display: flex; gap: 6px; align-items: flex-end; height: 100px; margin-bottom: 8px; }
+    .chart-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .chart-bar { width: 100%; border-radius: 6px 6px 0 0; background: var(--gold); opacity: .7; transition: opacity .15s; min-height: 4px; }
+    .chart-bar:hover { opacity: 1; }
+    .chart-bar.this-month { opacity: 1; }
+    .chart-month { font-size: 10px; font-weight: 800; color: var(--gray); }
+
+    /* ── TIMELINE ── */
+    .timeline-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .timeline-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .tl-dot-wrap { display: flex; flex-direction: column; align-items: center; gap: 0; flex-shrink: 0; }
+    .tl-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+    .tl-line { width: 1px; flex: 1; background: var(--border); margin-top: 4px; }
+    .tl-content { flex: 1; min-width: 0; }
+    .tl-text { font-size: 13px; font-weight: 700; color: var(--dark); line-height: 1.5; }
+    .tl-text strong { font-weight: 900; }
+    .tl-time { font-size: 11px; color: var(--gray); font-weight: 700; margin-top: 3px; }
+
+    /* ── LINK GENERATOR ── */
+    .link-gen-form { display: flex; flex-direction: column; gap: 14px; }
+    .form-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--dark3); margin-bottom: 6px; display: block; }
+    .form-input { width: 100%; padding: 10px 13px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; font-family: var(--font); color: var(--dark); }
+    .form-input:focus { outline: none; border-color: var(--gold); }
+    textarea.form-input { resize: vertical; min-height: 80px; line-height: 1.6; }
+
+    .generated-link-wrap { background: var(--gold-light); border: 1px solid #fde68a; border-radius: 12px; padding: 14px 16px; margin-top: 4px; }
+    .gl-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: var(--gold); margin-bottom: 6px; }
+    .gl-url { font-size: 13px; font-weight: 800; color: var(--dark); margin-bottom: 10px; word-break: break-all; }
+    .gl-actions { display: flex; gap: 8px; }
+
+    /* ── CREDIT CARD ── */
+    .credit-card { background: var(--dark); border-radius: 16px; padding: 22px; }
+    .cc-title { font-size: 14px; font-weight: 900; color: #fff; margin-bottom: 4px; }
+    .cc-sub { font-size: 12px; color: #6b7280; margin-bottom: 18px; font-weight: 700; line-height: 1.5; }
+    .cc-balance { font-size: 36px; font-weight: 900; color: #fcd34d; letter-spacing: -1px; margin-bottom: 4px; }
+    .cc-balance-label { font-size: 11px; font-weight: 800; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 18px; }
+    .cc-breakdown { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+    .cc-row { display: flex; justify-content: space-between; font-size: 12px; }
+    .cc-row-label { color: #9ca3af; font-weight: 700; }
+    .cc-row-val { font-weight: 900; color: #fff; }
+    .cc-redeem-btn { width: 100%; padding: 10px; border-radius: 9px; background: rgba(180,83,9,.25); border: 1px solid rgba(180,83,9,.4); color: #fcd34d; font-size: 13px; font-weight: 900; cursor: pointer; font-family: var(--font); transition: all .15s; }
+    .cc-redeem-btn:hover { background: rgba(180,83,9,.4); }
+
+    /* ── HOW IT WORKS ── */
+    .how-step { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .how-step:last-child { border-bottom: none; padding-bottom: 0; }
+    .how-num { width: 30px; height: 30px; border-radius: 8px; background: var(--gold); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; flex-shrink: 0; }
+    .how-title { font-size: 13px; font-weight: 900; margin-bottom: 3px; }
+    .how-body { font-size: 12px; color: var(--gray); line-height: 1.6; font-weight: 600; }
+
+    /* ── FILTER TABS ── */
+    .filter-tabs { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .filter-tab { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--border); background: var(--white); color: var(--gray); cursor: pointer; transition: all .12s; }
+    .filter-tab:hover { border-color: var(--dark); color: var(--dark); }
+    .filter-tab.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+
+    /* ── MODAL ── */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--white); border-radius: 20px; padding: 28px; width: 100%; max-width: 480px; margin: 16px; box-shadow: 0 25px 60px rgba(0,0,0,.2); }
+    .modal-title { font-size: 18px; font-weight: 900; margin-bottom: 20px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+    .form-group { margin-bottom: 14px; }
+
+    @media (max-width: 1100px) { .main-grid { grid-template-columns: 1fr; } .stats-strip { grid-template-columns: repeat(3,1fr); } }
+    @media (max-width: 860px) { .link-hero { grid-template-columns: 1fr; } .lh-right { display: none; } }
+    @media (max-width: 720px) { .sidebar { display: none; } .main { padding: 20px 16px 40px; } .stats-strip { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width:768px) { aside { display:none !important; } }
+  
+    /* dark-sidebar link palette (scoped) */
+    .sidebar .nav-item { color: rgba(255,255,255,.65); }
+    .sidebar .nav-item:hover { background: rgba(255,255,255,.08); color:#fff; }
+    .sidebar .nav-item.active { background: #b45309; color:#fff; }
+    .sidebar .nav-item.active .nav-count { background:#fff; color:#b45309; }
+    .sidebar .nav-section, .sidebar .nav-label { color: #fcd34d; }
+  </style>
+<style data-pp-sidebar-override>
+/* Always-brown realtor sidebar — consistent with the rest of the realtor portal. */
+aside{background:#1c1007!important;border-right:1px solid rgba(255,255,255,.08)!important;border-top:none!important}
+aside a{color:rgba(255,255,255,.72)!important;background:transparent!important}
+aside a:hover{background:rgba(255,255,255,.06)!important;color:#fff!important}
+aside a[style*="fef3c7"]{background:#b45309!important;color:#fff!important}
+aside div[style*="color:#b45309"]{color:#fcd34d!important}
+</style>
+</head>
+<body>
+  <header style="background:#1c1007;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)">
+    <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#b45309;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#fcd34d">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="realtor-notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#b45309;border-radius:50%;border:2px solid #111827"></div>
+      </a>
+      <div class="hw-avatar-btn" data-pp-initials onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#b45309;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">��</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#1c1007;border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Main</div>
+    <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="briefcase" size="15"></i> My Projects</a>
+    <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="users" size="15"></i> My Clients</a>
+    <a href="realtor-post-project.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="file-plus" size="15"></i> Post a Project</a>
+    <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="message-circle" size="15"></i> Messages</a>
+    <a href="find-a-pro.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="search" size="15"></i> Find a Pro</a>
+    <div style="height:1px;background:rgba(255,255,255,.07);margin:8px 4px"></div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Account</div>
+    <a href="realtor-referrals.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.06);text-decoration:none;margin-bottom:2px;transition:background .15s"><i data-lucide="share-2" size="15"></i> Referrals</a>
+    <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="credit-card" size="15"></i> Plan & Billing</a>
+    <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="settings" size="15"></i> Settings</a>
+    <a href="notification-preferences.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="bell-ring" size="15"></i> Notification Prefs</a>
+    <div style="height:1px;background:rgba(255,255,255,.07);margin:8px 4px"></div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Help</div>
+    <a href="dispute-resolution.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="shield" size="15"></i> Dispute Help</a>
+    <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="life-buoy" size="15"></i> Support</a>
+    <div style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px">
+        <div class="hw-drawer-avatar" data-pp-initials style="width:36px;height:36px;border-radius:50%;background:#b45309;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff">··</div>
+        <div><div style="font-size:13px;font-weight:800;color:#fff" data-pp-name>Account</div><div style="font-size:11px;color:#6b7280" data-pp-role>Realtor</div></div>
+      </div>
+      <a href="index.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:800;color:#fcd34d;text-decoration:none;transition:background .15s" onmouseover="this.style.background='rgba(180,83,9,.15)'" onmouseout="this.style.background='transparent'"><i data-lucide="log-out" size="15"></i> Log out</a>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+
+<div style="display:flex;min-height:calc(100vh - 60px)">
+    <aside style="width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;border-top:3px solid #b45309;padding:20px 14px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto">
+      <div style="margin-bottom:20px">
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#b45309;padding:4px 8px 8px">Main</div>
+        <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="layout-dashboard" style="width:16px;height:16px;flex-shrink:0"></i> Dashboard</a>
+    <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="briefcase" style="width:16px;height:16px;flex-shrink:0"></i> My Projects</a>
+        <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="users" style="width:16px;height:16px;flex-shrink:0"></i> My Clients<span style="margin-left:auto;background:#b45309;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">12</span></a>
+        <a href="realtor-post-project.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="file-plus" style="width:16px;height:16px;flex-shrink:0"></i> Post a Project</a>
+        <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="message-circle" style="width:16px;height:16px;flex-shrink:0"></i> Messages<span style="margin-left:auto;background:#b45309;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">4</span></a>
+        <a href="find-a-pro.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="search" style="width:16px;height:16px;flex-shrink:0"></i> Find a Pro</a>
+      </div>
+      <div style="margin-bottom:20px">
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#b45309;padding:4px 8px 8px">Account</div>
+        <a href="realtor-referrals.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;background:#fef3c7;color:#b45309;font-weight:800;text-decoration:none;margin-bottom:2px"><i data-lucide="share-2" style="width:16px;height:16px;flex-shrink:0"></i> Referrals</a>
+        <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="credit-card" style="width:16px;height:16px;flex-shrink:0"></i> Plan & Billing</a>
+        <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:16px;height:16px;flex-shrink:0"></i> Settings</a>
+        <a href="notification-preferences.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="bell-ring" style="width:16px;height:16px;flex-shrink:0"></i> Notifications</a>
+      </div>
+      <div>
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#b45309;padding:4px 8px 8px">Help</div>
+        <a href="dispute-resolution.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="shield" style="width:16px;height:16px;flex-shrink:0"></i> Dispute help</a>
+        <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="life-buoy" style="width:16px;height:16px;flex-shrink:0"></i> Support</a>
+      </div>
+    </aside>
+  <div style="flex:1;min-width:0">
+  <div class="main">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="page-title">Referrals</div>
+        <div class="page-sub">Track every client you've referred and see how they're using Property Pros</div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn" onclick="openModal('generateModal')">🔗 Generate new link</button>
+        <button class="btn btn-gold" onclick="openModal('generateModal')">🎁 Create closing gift</button>
+      </div>
+    </div>
+
+    <!-- YOUR REFERRAL LINK HERO -->
+    <div class="link-hero">
+      <div>
+        <div class="lh-eyebrow">🔗 Your master referral link</div>
+        <div class="lh-title">Share this with every client at every closing.</div>
+        <div class="lh-sub">Anyone who signs up through your link is tracked here. Every project they post, every quote they receive, every job they complete — you see it all.</div>
+        <div class="link-box">
+          <input class="link-url" id="master-link" value="propertypros.com/ref/sarah-rivera" readonly />
+          <button class="link-copy-btn" onclick="copyLink('master-link', this)">Copy link</button>
+        </div>
+        <div class="lh-share">
+          <button class="share-btn" onclick="shareVia('email')">📧 Email clients</button>
+          <button class="share-btn" onclick="shareVia('sms')">💬 Send SMS</button>
+          <button class="share-btn" onclick="shareVia('qr')">📱 QR code</button>
+          <button class="share-btn" onclick="shareVia('customize')">✏️ Customize message</button>
+        </div>
+      </div>
+      <div class="lh-right">
+        <div class="lh-stat-big" id="ref-total-big">0</div>
+        <div class="lh-stat-label">Total clients referred</div>
+      </div>
+    </div>
+
+    <!-- STATS STRIP -->
+    <div class="stats-strip">
+      <div class="stat-card">
+        <div class="stat-label">Total referred</div>
+        <div class="stat-num" id="ref-stat-total">0</div>
+        <div class="stat-sub">clients you've invited</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active referrals</div>
+        <div class="stat-num" id="ref-stat-active">0</div>
+        <div class="stat-sub">posted a project</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pending</div>
+        <div class="stat-num" id="ref-stat-pending">0</div>
+        <div class="stat-sub">not yet active</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Monthly credit</div>
+        <div class="stat-num" id="ref-stat-monthly" style="color:var(--gold)">$0</div>
+        <div class="stat-sub gold">from active referrals</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Lifetime credits</div>
+        <div class="stat-num" id="ref-stat-lifetime" style="color:var(--gold)">$0</div>
+        <div class="stat-sub gold">referral credits earned</div>
+      </div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="main-grid">
+
+      <!-- LEFT: REFERRED CLIENTS TABLE -->
+      <div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Referred clients</div>
+              <div class="card-sub">All clients who signed up through your links</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn btn-sm" onclick="exportReferralsCsv()">Export CSV</button>
+              <button class="btn btn-sm btn-gold" onclick="openModal('generateModal')">+ New link</button>
+            </div>
+          </div>
+
+          <!-- FILTER TABS -->
+          <div class="filter-tabs">
+            <div class="filter-tab active" data-ref-filter="all" onclick="setFilter(this,'all')">All (<span id="ft-all">0</span>)</div>
+            <div class="filter-tab" data-ref-filter="active" onclick="setFilter(this,'active')">Active (<span id="ft-active">0</span>)</div>
+            <div class="filter-tab" data-ref-filter="pending" onclick="setFilter(this,'pending')">Not yet active (<span id="ft-pending">0</span>)</div>
+            <div class="filter-tab" data-ref-filter="month" onclick="setFilter(this,'month')">This month (<span id="ft-month">0</span>)</div>
+          </div>
+
+          <!-- TABLE -->
+          <div style="overflow-x:auto">
+            <table class="ref-table">
+              <thead>
+                <tr>
+                  <th class="ref-th">Client</th>
+                  <th class="ref-th">Joined via</th>
+                  <th class="ref-th">Status</th>
+                  <th class="ref-th">Projects</th>
+                  <th class="ref-th">Last active</th>
+                  <th class="ref-th">Action</th>
+                </tr>
+              </thead>
+              <tbody id="ref-tbody">
+              </tbody>
+            </table>
+          </div>
+
+          <div style="padding:14px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+            <div style="font-size:13px;color:var(--gray);font-weight:700" id="ref-showing">Showing 0 clients</div>
+            <button class="btn btn-sm" id="ref-load-more" style="display:none" onclick="loadMoreReferrals()">Load more →</button>
+          </div>
+        </div>
+
+        <!-- ACTIVITY CHART -->
+        <div class="card" style="margin-top:20px">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Referral activity</div>
+              <div class="card-sub">New clients referred per year</div>
+            </div>
+          </div>
+          <div class="chart-wrap" style="padding-top:20px">
+            <div class="chart-bars">
+              <div class="chart-bar-wrap"><div class="chart-bar" style="height:30%"></div><div class="chart-month">Oct</div></div>
+              <div class="chart-bar-wrap"><div class="chart-bar" style="height:20%"></div><div class="chart-month">Nov</div></div>
+              <div class="chart-bar-wrap"><div class="chart-bar" style="height:45%"></div><div class="chart-month">Dec</div></div>
+              <div class="chart-bar-wrap"><div class="chart-bar" style="height:35%"></div><div class="chart-month">Jan</div></div>
+              <div class="chart-bar-wrap"><div class="chart-bar" style="height:55%"></div><div class="chart-month">Feb</div></div>
+              <div class="chart-bar-wrap"><div class="chart-bar" style="height:70%"></div><div class="chart-month">Mar</div></div>
+              <div class="chart-bar-wrap"><div class="chart-bar this-month" style="height:100%"></div><div class="chart-month" style="color:var(--gold);font-weight:900">Apr</div></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--gray);font-weight:700;padding-top:8px;border-top:1px solid var(--border)">
+              <span>Best month: April 2026 — 6 new referrals</span>
+              <span style="color:var(--gold);font-weight:800">↑ 50% vs last month</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTIVITY FEED -->
+        <div class="card" style="margin-top:20px">
+          <div class="card-header">
+            <div class="card-title">Referral activity feed</div>
+            <div class="card-sub">What your referred clients are doing</div>
+          </div>
+          <div class="card-body-pad">
+            <div class="timeline-item">
+              <div class="tl-dot-wrap"><div class="tl-dot" style="background:var(--gold)"></div><div class="tl-line"></div></div>
+              <div class="tl-content">
+                <div class="tl-text"><strong>Thomas & Pat Williams</strong> joined Property Pros via your closing gift link</div>
+                <div class="tl-time">Today, 11:30 AM</div>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <div class="tl-dot-wrap"><div class="tl-dot" style="background:var(--red)"></div><div class="tl-line"></div></div>
+              <div class="tl-content">
+                <div class="tl-text"><strong>Liu & Chen Family</strong> received 3 quotes on their roof replacement project</div>
+                <div class="tl-time">Today, 9:42 AM</div>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <div class="tl-dot-wrap"><div class="tl-dot" style="background:var(--green)"></div><div class="tl-line"></div></div>
+              <div class="tl-content">
+                <div class="tl-text"><strong>Maria Rodriguez</strong> accepted a painting quote — $1,100 job completed</div>
+                <div class="tl-time">Yesterday, 8:15 AM</div>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <div class="tl-dot-wrap"><div class="tl-dot" style="background:var(--blue)"></div><div class="tl-line"></div></div>
+              <div class="tl-content">
+                <div class="tl-text"><strong>Robert Chen</strong> posted a new project — landscaping, $800–$1,500 budget</div>
+                <div class="tl-time">Apr 17, 6:45 PM</div>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <div class="tl-dot-wrap"><div class="tl-dot" style="background:var(--green)"></div><div class="tl-line"></div></div>
+              <div class="tl-content">
+                <div class="tl-text"><strong>Diana & Paul Moretti</strong> left a 5-star review for Northeast Blacktop — $3,200 job</div>
+                <div class="tl-time">Apr 15, 2:20 PM</div>
+              </div>
+            </div>
+            <div class="timeline-item">
+              <div class="tl-dot-wrap"><div class="tl-dot" style="background:var(--gold)"></div></div>
+              <div class="tl-content">
+                <div class="tl-text"><strong>Laura & Sam Patel</strong> joined via your closing gift link — no projects yet</div>
+                <div class="tl-time">Apr 10, 4:00 PM</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div style="display:flex;flex-direction:column;gap:20px">
+
+        <!-- GENERATE LINK CARD -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Generate a client link</div>
+              <div class="card-sub">Personalized for each closing</div>
+            </div>
+          </div>
+          <div class="card-body-pad">
+            <div class="link-gen-form">
+              <div>
+                <label class="form-label">Client name</label>
+                <input class="form-input" type="text" placeholder="e.g. Williams Family" id="gen-client" />
+              </div>
+              <div>
+                <label class="form-label">Context</label>
+                <select class="form-input" id="gen-context">
+                  <option>Closing gift — new property owner</option>
+                  <option>Pre-listing inspection repairs</option>
+                  <option>Post-inspection repairs</option>
+                  <option>General referral</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Welcome message <span style="font-weight:600;color:var(--gray);font-size:10px;text-transform:none;letter-spacing:0">(optional)</span></label>
+                <textarea class="form-input" id="gen-message" placeholder="Congratulations! Here's where I find all my trusted contractors..."></textarea>
+              </div>
+              <button class="btn btn-gold" style="width:100%;justify-content:center" onclick="generateLink()">Generate referral link →</button>
+            </div>
+
+            <div class="generated-link-wrap" id="generated-link" style="display:none">
+              <div class="gl-label">Your personalized link</div>
+              <div class="gl-url" id="gl-url">propertypros.com/ref/sarah-rivera/williams-closing</div>
+              <div class="gl-actions">
+                <button class="btn btn-sm btn-gold" onclick="copyGeneratedLink()">Copy link</button>
+                <button class="btn btn-sm" onclick="openModal('sendModal')">📧 Send email</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CREDITS CARD -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Referral credits</div>
+          </div>
+          <div class="card-body-pad">
+            <div class="credit-card">
+              <div class="cc-title">Your credit balance</div>
+              <div class="cc-sub">Earn $3 credit for every active referral — applied to your monthly subscription.</div>
+              <div class="cc-balance" id="ref-credit-balance">$0</div>
+              <div class="cc-balance-label">Available credits</div>
+              <div class="cc-breakdown">
+                <div class="cc-row"><span class="cc-row-label">Credits earned (all time)</span><span class="cc-row-val" id="ref-credit-lifetime">$0</span></div>
+                <div class="cc-row"><span class="cc-row-label">This month's credit</span><span class="cc-row-val" style="color:#fcd34d" id="ref-credit-monthly">+ $0</span></div>
+              </div>
+              <button class="cc-redeem-btn" onclick="openModal('redeemModal')">Apply credits to subscription →</button>
+            </div>
+            <div style="margin-top:14px;background:var(--gold-light);border:1px solid #fde68a;border-radius:10px;padding:12px 14px;font-size:12px;font-weight:700;color:#92400e" id="ref-credit-tip">
+              💡 Earn $3/mo per active referral — click Apply to use credits on your next bill.
+            </div>
+          </div>
+        </div>
+
+        <!-- HOW IT WORKS -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">How referral credits work</div>
+          </div>
+          <div class="card-body-pad">
+            <div class="how-step">
+              <div class="how-num">1</div>
+              <div>
+                <div class="how-title">You share a referral link</div>
+                <div class="how-body">Generate a personalized link for each client at closing — with your name and a custom welcome message.</div>
+              </div>
+            </div>
+            <div class="how-step">
+              <div class="how-num">2</div>
+              <div>
+                <div class="how-title">Client signs up and posts a project</div>
+                <div class="how-body">When a referred client creates a free account and posts their first project, they become an "active" referral.</div>
+              </div>
+            </div>
+            <div class="how-step">
+              <div class="how-num">3</div>
+              <div>
+                <div class="how-title">You earn $3 per active referral per year</div>
+                <div class="how-body">For every month a referred client is active on the platform, you earn a $3 credit toward your Realtor Pro subscription.</div>
+              </div>
+            </div>
+            <div class="how-step">
+              <div class="how-num">4</div>
+              <div>
+                <div class="how-title">Credits apply automatically</div>
+                <div class="how-body">Credits are applied to your next billing cycle automatically. With enough active referrals, your subscription pays for itself.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERATE LINK MODAL -->
+  <div class="modal-overlay" id="generateModal">
+    <div class="modal">
+      <div class="modal-title">🎁 Generate closing gift referral</div>
+      <div class="form-group">
+        <label class="form-label">Select client</label>
+        <select class="form-input">
+          <option>Thomas & Pat Williams — 22 Maple Drive</option>
+          <option>Liu & Chen Family — 142 Hillcrest Ave</option>
+          <option>Laura & Sam Patel — 9 Glenwood Ave</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Link purpose</label>
+        <select class="form-input">
+          <option>Closing gift — new property owner welcome</option>
+          <option>Post-inspection repairs</option>
+          <option>Pre-listing prep</option>
+          <option>General referral</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Personal message</label>
+        <textarea class="form-input" rows="3">Congratulations on your new home! This is where I send all my clients when they need a trusted contractor in Rhode Island. It's completely free — enjoy!</textarea>
+      </div>
+      <div style="background:var(--gold-light);border:1px solid #fde68a;border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;color:#92400e">
+        🔗 Generated link: propertypros.com/ref/sarah-rivera/williams-closing
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('generateModal')">Cancel</button>
+        <button class="btn btn-gold" onclick="generateFromModal()">Generate & copy 🔗</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NUDGE MODAL -->
+  <div class="modal-overlay" id="nudgeModal">
+    <div class="modal">
+      <div class="modal-title">Send a nudge</div>
+      <div style="background:var(--bg);border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:13px;font-weight:700;color:var(--dark3)">
+        <strong>Thomas & Pat Williams</strong> joined Property Pros 1 day ago but haven't posted a project yet. A friendly nudge can get them started.
+      </div>
+      <div class="form-group">
+        <label class="form-label">Message</label>
+        <textarea class="form-input" rows="4">Hi Thomas & Pat! Just checking in — I sent you a Property Pros link at your closing. It's the best way to find trusted local contractors in your area. Let me know if you need any help getting started! — Sarah</textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Send via</label>
+        <select class="form-input">
+          <option>Email (from Property Pros)</option>
+          <option>Copy message to clipboard</option>
+          <option>SMS template</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('nudgeModal')">Cancel</button>
+        <button class="btn btn-gold" onclick="sendNudge()">Send nudge 📧</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- REDEEM MODAL -->
+  <div class="modal-overlay" id="redeemModal">
+    <div class="modal">
+      <div class="modal-title">Apply credits to subscription</div>
+      <div style="display:flex;justify-content:space-between;background:var(--gold-light);border:1px solid #fde68a;border-radius:12px;padding:16px;margin-bottom:18px">
+        <div><div style="font-size:13px;font-weight:700;color:#92400e">Available credits</div><div style="font-size:28px;font-weight:900;color:var(--gold)">$87.00</div></div>
+        <div><div style="font-size:13px;font-weight:700;color:#92400e">Next bill</div><div style="font-size:28px;font-weight:900;color:var(--dark)" data-pp-price="realtor_monthly">$24.99</div></div>
+      </div>
+      <div style="font-size:14px;color:var(--gray);line-height:1.7;margin-bottom:18px">
+        Applying <span data-pp-price="realtor_monthly">$24.99</span> in credits will cover your next month's subscription entirely. Your remaining balance of <strong style="color:var(--dark)">$57.01</strong> will carry forward.
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('redeemModal')">Cancel</button>
+        <button class="btn btn-gold" onclick="applyRedeemCredits()">Apply credits →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SEND EMAIL MODAL -->
+  <div class="modal-overlay" id="sendModal">
+    <div class="modal">
+      <div class="modal-title">📧 Send referral link by email</div>
+      <div class="form-group">
+        <label class="form-label">To</label>
+        <input class="form-input" type="email" value="thomas.williams@gmail.com" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Subject</label>
+        <input class="form-input" value="A gift from your realtor — Property Pros" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Message preview</label>
+        <textarea class="form-input" rows="5">Hi Thomas & Pat,
+
+Congratulations on your new home at 22 Maple Drive! This is where I send all my clients when they need a trusted contractor in Rhode Island. It's completely free — enjoy!
+
+Your link: propertypros.com/ref/sarah-rivera/williams-closing
+
+— Sarah Rivera, Keller Williams RI</textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('sendModal')">Cancel</button>
+        <button class="btn btn-gold" onclick="sendReferralEmail()">Send email →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var __refAll = [], __refFilter = 'all', __refPage = 1, __refLink = '', __refNudgeName = '';
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+    function setFilter(el, mode) {
+      __refFilter = mode || 'all';
+      __refPage = 1;
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      if (el) el.classList.add('active');
+      renderRefTable();
+    }
+
+    function copyLink(inputId, btn) {
+      const val = document.getElementById(inputId).value;
+      navigator.clipboard.writeText(val).catch(() => {});
+      const orig = btn.textContent;
+      btn.textContent = '✓ Copied!';
+      btn.style.background = 'var(--green)';
+      setTimeout(() => { btn.textContent = orig; btn.style.background = ''; }, 2000);
+      if (PP && PP.ui) PP.ui.toast('Link copied');
+    }
+
+    function refMessage() {
+      return 'Hi! I wanted to share Property Pros — it\'s where I send clients to find trusted local contractors. It\'s completely free for property owners.\n\nYour link: ' + (__refLink || document.getElementById('master-link').value);
+    }
+
+    function shareVia(method) {
+      var link = __refLink || document.getElementById('master-link').value;
+      var body = refMessage();
+      if (method === 'email') {
+        window.location.href = 'mailto:?subject=' + encodeURIComponent('Property Pros — from your realtor') + '&body=' + encodeURIComponent(body);
+        if (PP && PP.ui) PP.ui.toast('Opening email…');
+      } else if (method === 'sms') {
+        window.location.href = 'sms:?body=' + encodeURIComponent(body.slice(0, 320));
+        if (PP && PP.ui) PP.ui.toast('Opening SMS…');
+      } else if (method === 'qr') {
+        window.open('https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(link), '_blank', 'noopener');
+        if (PP && PP.ui) PP.ui.toast('QR code opened');
+      } else if (method === 'customize') {
+        openModal('sendModal');
+      }
+    }
+
+    function generateLink() {
+      const client = document.getElementById('gen-client').value.trim();
+      const ctx = document.getElementById('gen-context').value;
+      const msg = document.getElementById('gen-message').value.trim();
+      const kind = /closing/i.test(ctx) ? 'closing_gift' : /inspection/i.test(ctx) ? 'inspection' : 'general';
+      if (!window.PP || !PP.api.referrals) return;
+      PP.api.referrals.createCode({ label: client || 'Referral link', kind: kind, welcome_message: msg || undefined }).then(function (r) {
+        document.getElementById('gl-url').textContent = r.url || '';
+        document.getElementById('generated-link').style.display = 'block';
+        if (PP.ui) PP.ui.toast('Referral link ready');
+      }).catch(function () {
+        if (PP.ui) PP.ui.toast('Could not create link — try again', 'error');
+      });
+    }
+
+    function generateFromModal() {
+      generateLink();
+      var url = document.getElementById('gl-url').textContent;
+      if (url) {
+        navigator.clipboard.writeText(url).catch(function () {});
+        if (PP && PP.ui) PP.ui.toast('Link copied to clipboard');
+      }
+      closeModal('generateModal');
+    }
+
+    function copyGeneratedLink() {
+      const url = document.getElementById('gl-url').textContent;
+      navigator.clipboard.writeText(url).catch(() => {});
+      const btn = event.target;
+      btn.textContent = '✓ Copied!';
+      setTimeout(() => btn.textContent = 'Copy link', 2000);
+      if (PP && PP.ui) PP.ui.toast('Link copied');
+    }
+
+    function sendReferralEmail() {
+      var modal = document.getElementById('sendModal');
+      var to = modal.querySelector('input[type=email]');
+      var subj = modal.querySelectorAll('.form-input')[1];
+      var body = modal.querySelector('textarea');
+      var mail = 'mailto:' + encodeURIComponent(to && to.value ? to.value : '') +
+        '?subject=' + encodeURIComponent(subj && subj.value ? subj.value : 'Property Pros referral') +
+        '&body=' + encodeURIComponent(body && body.value ? body.value : refMessage());
+      window.location.href = mail;
+      closeModal('sendModal');
+      if (PP && PP.ui) PP.ui.toast('Opening email…');
+    }
+
+    function sendNudge() {
+      var modal = document.getElementById('nudgeModal');
+      var msg = modal.querySelector('textarea');
+      var text = msg ? msg.value : refMessage();
+      navigator.clipboard.writeText(text).catch(function () {});
+      window.location.href = 'mailto:?subject=' + encodeURIComponent('Quick check-in — Property Pros') + '&body=' + encodeURIComponent(text);
+      closeModal('nudgeModal');
+      if (PP && PP.ui) PP.ui.toast('Nudge ready — email opened');
+    }
+
+    async function applyRedeemCredits() {
+      closeModal('redeemModal');
+      if (PP.pay && PP.pay.loading) PP.pay.loading('Applying credits to your subscription…');
+      try {
+        var res = await PP.api.referrals.applyCredits();
+        if (PP && PP.ui) PP.ui.toast('✓ $' + ((res.applied_cents || 0) / 100).toFixed(2) + ' applied to your subscription');
+        if (window.loadReferrals) window.loadReferrals();
+      } catch (e) {
+        if (PP && PP.ui) PP.ui.toast(e.message || 'No credits to apply', 'error');
+      }
+      if (PP.pay && PP.pay.loadingDone) PP.pay.loadingDone();
+    }
+
+    function exportReferralsCsv() {
+      if (!__refAll.length) { if (PP && PP.ui) PP.ui.toast('No referrals to export yet'); return; }
+      var rows = [['Name', 'Email', 'Status', 'Joined']];
+      __refAll.forEach(function (r) {
+        rows.push([r.full_name || '', r.email || '', r.status || '', r.user_created_at || r.created_at || '']);
+      });
+      var csv = rows.map(function (row) { return row.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
+      var a = document.createElement('a');
+      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.download = 'referrals.csv';
+      a.click();
+      if (PP && PP.ui) PP.ui.toast('CSV downloaded');
+    }
+
+    function loadMoreReferrals() {
+      __refPage++;
+      renderRefTable();
+    }
+
+    function openNudge(name) {
+      __refNudgeName = name || '';
+      var modal = document.getElementById('nudgeModal');
+      var box = modal.querySelector('[style*="background:var(--bg)"]');
+      if (box && name) box.innerHTML = '<strong>' + name + '</strong> signed up but hasn\'t posted a project yet. A friendly nudge can get them started.';
+      openModal('nudgeModal');
+    }
+  </script>
+
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+  </div>
+</div>
+  <script>
+  function toggleHwMenu() {
+    const drawer = document.getElementById('hw-drawer');
+    const overlay = document.getElementById('hw-overlay');
+    const isOpen = drawer.style.display === 'flex';
+    drawer.style.display = isOpen ? 'none' : 'flex';
+    overlay.style.display = isOpen ? 'none' : 'block';
+    document.body.style.overflow = isOpen ? '' : 'hidden';
+  }
+  function closeHwMenu() {
+    document.getElementById('hw-drawer').style.display = 'none';
+    document.getElementById('hw-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/prices.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    (function () {
+      function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+      function ini(name) {
+        var p = (name || '?').trim().split(/\s+/);
+        return ((p[0] || '?')[0] + (p[1] || '')[0]).toUpperCase();
+      }
+      function fmtDate(iso) {
+        if (!iso) return '—';
+        try { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return iso; }
+      }
+      function money(c) { return '$' + ((c || 0) / 100).toFixed(c % 100 === 0 ? 0 : 2); }
+      function statusBadge(s) {
+        if (s === 'active') return '<span class="badge badge-active">Active</span>';
+        return '<span class="badge badge-pending">Signed up</span>';
+      }
+      function renderRefTable() {
+        var tbody = document.getElementById('ref-tbody');
+        if (!tbody) return;
+        var now = new Date();
+        var monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+        var filtered = __refAll.filter(function (r) {
+          if (__refFilter === 'active') return r.status === 'active';
+          if (__refFilter === 'pending') return r.status !== 'active';
+          if (__refFilter === 'month') {
+            var d = new Date(r.user_created_at || r.created_at || 0);
+            return d >= monthStart;
+          }
+          return true;
+        });
+        var pageSize = 20 * __refPage;
+        var page = filtered.slice(0, pageSize);
+        var showing = document.getElementById('ref-showing');
+        if (showing) showing.textContent = 'Showing ' + page.length + ' of ' + filtered.length + ' clients';
+        var loadMore = document.getElementById('ref-load-more');
+        if (loadMore) loadMore.style.display = page.length < filtered.length ? '' : 'none';
+        if (!page.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="ref-td gray" style="text-align:center;padding:28px">No referred clients yet — share your link to get started.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = page.map(function (r) {
+          var name = r.full_name || r.email || 'Client';
+          var safeName = String(name).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          return '<tr class="ref-tr">' +
+            '<td class="ref-td"><div class="client-cell"><div class="ref-avatar" style="background:#b45309">' + esc(ini(name)) + '</div>' +
+            '<div><div class="ref-name">' + esc(name) + '</div><div class="ref-date">Joined ' + fmtDate(r.user_created_at || r.created_at) + '</div></div></div></td>' +
+            '<td class="ref-td gray">Referral link</td>' +
+            '<td class="ref-td">' + statusBadge(r.status) + '</td>' +
+            '<td class="ref-td gray">—</td>' +
+            '<td class="ref-td gray">' + fmtDate(r.activated_at || r.created_at) + '</td>' +
+            '<td class="ref-td">' + (r.status !== 'active' ? '<button class="btn btn-sm" onclick="openNudge(\'' + safeName + '\')">Send nudge</button>' : '<button class="btn btn-sm" onclick="location.href=\'realtor-clients.html\'">View clients</button>') + '</td></tr>';
+        }).join('');
+      }
+      async function loadReferrals() {
+        try {
+          var dash = await PP.api.referrals.dashboard();
+          var link = await PP.api.referrals.link();
+          var st = (dash && dash.stats) || {};
+          __refAll = (dash && dash.referrals) || [];
+          __refLink = (link && link.url) || '';
+          var master = document.getElementById('master-link');
+          if (master && link && link.url) master.value = link.url;
+          var big = document.getElementById('ref-total-big');
+          if (big) big.textContent = String(st.total || 0);
+          var set = function (id, v) { var el = document.getElementById(id); if (el) el.textContent = v; };
+          set('ref-stat-total', st.total || 0);
+          set('ref-stat-active', st.active || 0);
+          set('ref-stat-pending', st.pending || 0);
+          set('ref-stat-monthly', money(st.monthly_credit_cents || 0));
+          set('ref-stat-lifetime', money(st.lifetime_credit_cents || 0));
+          set('ft-all', st.total || 0);
+          set('ft-active', st.active || 0);
+          set('ft-pending', st.pending || 0);
+          var monthCount = __refAll.filter(function (r) {
+            var d = new Date(r.user_created_at || r.created_at || 0);
+            var now = new Date();
+            return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+          }).length;
+          set('ft-month', monthCount);
+          var bal = document.getElementById('ref-credit-balance');
+          if (bal) bal.textContent = money(st.available_credit_cents != null ? st.available_credit_cents : st.lifetime_credit_cents || 0);
+          set('ref-credit-lifetime', money(st.lifetime_credit_cents || 0));
+          var mo = document.getElementById('ref-credit-monthly');
+          if (mo) mo.textContent = '+ ' + money(st.monthly_credit_cents || 0);
+          var tip = document.getElementById('ref-credit-tip');
+          if (tip && st.active) {
+            tip.innerHTML = '💡 You\'re earning <strong>' + money(st.monthly_credit_cents || 0) + '/mo</strong> from <strong>' + st.active + '</strong> active referral' + (st.active === 1 ? '' : 's') + '.';
+          }
+          renderRefTable();
+        } catch (e) {
+          renderRefTable();
+        }
+      }
+      document.addEventListener('pp:auth', loadReferrals);
+      window.loadReferrals = loadReferrals;
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,625 @@
+diff -ruN a/mobile/src/photoStacks.test.ts b/mobile/src/photoStacks.test.ts
+--- a/mobile/src/photoStacks.test.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/mobile/src/photoStacks.test.ts	2026-11-12 09:05:26.219013765 +0000
+@@ -0,0 +1,71 @@
++import test from 'node:test';
++import assert from 'node:assert/strict';
++import { buildRenderItems, stackHeight, joinsStack, batchBase } from './photoStacks';
++
++const T = (s: number) => new Date(Date.UTC(2026, 10, 12, 15, 0, 0) + s * 1000).toISOString();
++let n = 0;
++const photo = (sender: string, sec: number, extra: any = {}) => ({ id: 'm' + (++n), sender_id: sender, created_at: T(sec), attachment_key: 'k' + n, attachment_mime: 'image/jpeg', body: '', ...extra });
++const text = (sender: string, sec: number) => ({ id: 'm' + (++n), sender_id: sender, created_at: T(sec), body: 'hi' });
++function run(msgs: any[], proposals: { at: string; id: string }[] = [], pendingIds = new Set<string>()) {
++  const items = [
++    ...msgs.map((m) => ({ at: pendingIds.has(m.id) ? '~' + m.created_at : m.created_at, kind: 'msg' as const, id: m.id })),
++    ...proposals.map((p) => ({ ...p, kind: 'proposal' as const })),
++  ].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
++  return buildRenderItems(items, new Map(msgs.map((m) => [m.id, m])));
++}
++const shape = (r: any[]) => r.map((i) => (i.kind === 'stack' ? 'S' + i.ids.length : i.kind[0]));
++
++test('slow batch (photos 70s apart) stays one stack by client_id base', () => {
++  const ms = [0, 70, 140].map((s, i) => photo('a', s, { client_id: `1700000000000-${i}-ab12cd` }));
++  assert.deepEqual(shape(run(ms)), ['S3']);
++});
++test('caption on first photo starts the stack; text on a later photo splits', () => {
++  const a = [photo('a', 0, { body: 'look', client_id: '1-0-x' }), photo('a', 1, { client_id: '1-1-y' })];
++  assert.deepEqual(shape(run(a)), ['S2']);
++  const b = [photo('a', 0, { client_id: '1-0-x' }), photo('a', 1, { body: 'and', client_id: '1-1-y' })];
++  assert.deepEqual(shape(run(b)), ['S1', 'S1']);
++});
++test('separate sends: within 60s merge, over 60s split', () => {
++  assert.deepEqual(shape(run([photo('a', 0, { client_id: '1-0-x' }), photo('a', 40, { client_id: '2-0-y' })])), ['S2']);
++  assert.deepEqual(shape(run([photo('a', 0, { client_id: '1-0-x' }), photo('a', 61, { client_id: '2-0-y' })])), ['S1', 'S1']);
++});
++test('text, proposal, or the other sender between photos breaks the stack', () => {
++  assert.deepEqual(shape(run([photo('a', 0), text('a', 1), photo('a', 2)])), ['S1', 'm', 'S1']);
++  assert.deepEqual(shape(run([photo('a', 0), photo('a', 2)], [{ at: T(1), id: 'p1' }])), ['S1', 'p', 'S1']);
++  assert.deepEqual(shape(run([photo('a', 0), photo('b', 1), photo('a', 2)])), ['S1', 'S1', 'S1']);
++});
++test('day divider breaks even the same batch', () => {
++  const late = { ...photo('a', 0, { client_id: '9-0-x' }), created_at: '2026-11-12T12:00:00.000Z' };
++  const next = { ...photo('a', 0, { client_id: '9-1-y' }), created_at: '2026-11-13T12:00:00.000Z' };
++  assert.equal(joinsStack(late, next), false);
++});
++test('legacy rows without client_id: 60s burst rule', () => {
++  assert.deepEqual(shape(run([photo('a', 0), photo('a', 30), photo('a', 89)])), ['S3']);
++  assert.deepEqual(shape(run([photo('a', 0), photo('a', 300)])), ['S1', 'S1']);
++});
++test('mid-upload: landed photo 1 + still-pending 2,3 (pinned last) = one stack, same key before and after landing', () => {
++  const cids = ['1700000000000-0-a', '1700000000000-1-b', '1700000000000-2-c'];
++  const temps = cids.map((c, i) => ({ id: 'local-' + c, sender_id: 'a', client_id: c, local_uri: 'file://' + i, body: '', created_at: T(i / 1000), pending: true }));
++  const before = run(temps, [], new Set(temps.map((t) => t.id)));
++  // photo 1 lands with a LATER server time than the pending local times
++  const landed = { id: 'srv1', sender_id: 'a', client_id: cids[0], attachment_key: 'k', attachment_mime: 'image/jpeg', body: '', created_at: T(9) };
++  const mid = [landed, temps[1], temps[2]];
++  const after = run(mid, [], new Set([temps[1].id, temps[2].id]));
++  assert.deepEqual(shape(before), ['S3']);
++  assert.deepEqual(shape(after), ['S3']);
++  assert.equal((after[0] as any).ids[0], 'srv1');
++  assert.equal(before[0].id, after[0].id);
++});
++test('a photo joining a single photo keeps the first item key (no remount)', () => {
++  const p1 = photo('a', 0, { client_id: '5-0-x' });
++  const one = run([p1]);
++  const two = run([p1, photo('a', 10, { client_id: '6-0-y' })]);
++  assert.equal(one[0].id, two[0].id);
++});
++test('batch ids parse; heights are a pure function of count', () => {
++  assert.equal(batchBase('1700-3-ab'), '1700');
++  assert.equal(batchBase('1700-ab'), null);
++  assert.equal(stackHeight(1), 160);
++  assert.equal(stackHeight(3), 3 * 160 + 2 * 2);
++  assert.equal(stackHeight(8), 8 * 160 + 7 * 2);
++});
+diff -ruN a/mobile/src/photoStacks.ts b/mobile/src/photoStacks.ts
+--- a/mobile/src/photoStacks.ts	1970-01-01 00:00:00.000000000 +0000
++++ b/mobile/src/photoStacks.ts	2026-11-12 09:05:26.218013765 +0000
+@@ -0,0 +1,88 @@
++import { attachmentKind, sameThreadDay } from './inbox';
++import { parsePayShare } from './pay';
++
++// Build 71 (Job B): consecutive photos from one sender render as ONE
++// connected card. Pure, render-time only — message objects are never
++// merged; the list just gets one render item per stack.
++//
++// The rule (a photo joins the stack above it when ALL hold):
++//   1. same sender, and nothing else (text, proposal, other sender) between;
++//   2. same day — a day divider always breaks a stack;
++//   3. it has no text of its own (a caption only ever starts a stack);
++//   4. EITHER it came from the same send (same client_id batch base —
++//      the app stamps every photo of one pick `${base}-${i}-${rand}`),
++//      OR it was sent within STACK_GAP_MS of the photo above it.
++// (4a) keeps a slow multi-photo upload together however long it takes
++// (each photo is uploaded one at a time, so server times can spread past
++// a minute on a weak connection); (4b) is the "burst" rule for separate
++// quick sends and for rows with no client_id (older builds).
++
++export const STACK_GAP_MS = 60_000;
++
++export type TimelineItem = { at: string; kind: 'msg' | 'proposal'; id: string };
++export type RenderItem =
++  | { kind: 'msg' | 'proposal'; id: string; at: string }
++  | { kind: 'stack'; id: string; at: string; ids: string[] };
++
++const BATCH = /^(\d+)-(\d+)-[a-z0-9]+$/i;
++
++export function batchBase(clientId: unknown): string | null {
++  const match = typeof clientId === 'string' ? BATCH.exec(clientId) : null;
++  return match ? match[1] : null;
++}
++
++export function isStackPhoto(m: any): boolean {
++  if (!m) return false;
++  const kind = m.attachment_key ? attachmentKind(m.attachment_mime, m.attachment_name) : m.local_uri ? 'image' : null;
++  if (kind !== 'image') return false;
++  // A payment share is never a photo, but be explicit: a share body is
++  // rendered as a card, not a caption.
++  return !(m.body && parsePayShare(String(m.body)));
++}
++
++const hasText = (m: any) => !!String(m?.body || '').trim();
++
++export function joinsStack(above: any, m: any): boolean {
++  if (!isStackPhoto(above) || !isStackPhoto(m)) return false;
++  if (above.sender_id == null || above.sender_id !== m.sender_id) return false;
++  if (hasText(m)) return false;
++  if (!sameThreadDay(above.created_at, m.created_at)) return false;
++  const a = batchBase(above.client_id);
++  if (a !== null && a === batchBase(m.client_id)) return true;
++  const gap = Date.parse(m.created_at) - Date.parse(above.created_at);
++  return Number.isFinite(gap) && gap >= 0 && gap <= STACK_GAP_MS;
++}
++
++// Every photo message becomes a stack item (a single photo is a stack of
++// one), so a photo never changes component or key when a second one
++// joins it — no remount, no image reload, no flash. The key comes from
++// the FIRST member's client_id (stable across the pending → sent swap,
++// when the id changes) or its id for rows without one.
++export function buildRenderItems(timeline: TimelineItem[], msgById: Map<string, any>): RenderItem[] {
++  const out: RenderItem[] = [];
++  let open: { item: Extract<RenderItem, { kind: 'stack' }>; last: any } | null = null;
++  for (const it of timeline) {
++    const m = it.kind === 'msg' ? msgById.get(it.id) : null;
++    if (!m || !isStackPhoto(m)) {
++      open = null;
++      out.push({ kind: it.kind, id: it.id, at: it.at });
++      continue;
++    }
++    if (open && joinsStack(open.last, m)) {
++      open.item.ids.push(it.id);
++      open.last = m;
++      continue;
++    }
++    const item = { kind: 'stack' as const, id: String(m.client_id || m.id || it.id), at: it.at, ids: [it.id] };
++    out.push(item);
++    open = { item, last: m };
++  }
++  return out;
++}
++
++// Stack height is a pure function of its photo count: n boxes of 160pt
++// with a 2pt seam between each. Nothing about it waits on an image load.
++export const STACK_PHOTO_W = 220;
++export const STACK_PHOTO_H = 160;
++export const STACK_SEAM = 2;
++export const stackHeight = (n: number) => (n <= 0 ? 0 : n * STACK_PHOTO_H + (n - 1) * STACK_SEAM);
+diff -ruN a/mobile/src/screens/messageScreens.tsx b/mobile/src/screens/messageScreens.tsx
+--- a/mobile/src/screens/messageScreens.tsx	2026-11-12 09:05:26.191013765 +0000
++++ b/mobile/src/screens/messageScreens.tsx	2026-11-12 09:05:26.211013765 +0000
+@@ -58,7 +58,9 @@
+ import { cancelThreadPrefetch, prefetchTopThreads } from '../threadPrefetch';
+ import { ChatLocalPhoto, ChatPhoto, ChatPhotoViewer } from './thread/photos';
+ import { KB_BREATHE, ThreadChatScrollView, ThreadGestureArea, ThreadKbRoot, ThreadSticky } from './thread/keyboard';
+-import { BounceAvatar, MessageRow } from './thread/MessageRow';
++import { BounceAvatar, MessageRow, PhotoStackRow } from './thread/MessageRow';
++import { OverlaySheet } from './thread/OverlaySheet';
++import { buildRenderItems, isStackPhoto, type TimelineItem } from '../photoStacks';
+ import { ProposalCard, SheetRow } from './thread/ProposalCard';
+ 
+ export function InboxScreen({ navigation }: any) {
+@@ -281,6 +283,9 @@
+ const CHAT_PHOTO_LIMIT = 8;
+ // Nov 12: timeline items rendered before a thread lands (one layout batch).
+ const OPEN_WINDOW = 30;
++// Build 71 (Job A): sheets that float over the thread instead of taking
++// space from the list. Only the + menu and its payment-link step for now.
++const isOverlaySheet = (s: string) => s === 'attach' || s === 'pay';
+ // Breathing room between the composer and the keyboard's suggestion bar when
+ // the keyboard is open (Instagram keeps a visible gap; ours sat flush).
+ // Library signs (verified in the package source, build 63): the sticky view
+@@ -1553,23 +1558,40 @@
+     [peer, me],
+   );
+   const timeline = useMemo(() => {
+-    const items: { at: string; kind: 'msg' | 'proposal'; id: string }[] = [
+-      ...displayMsgs.map((m: any) => ({ at: String(m?.created_at || ''), kind: 'msg' as const, id: String(m?.id || '') })),
++    // Build 71: not-yet-sent rows sort AFTER every server row ('~' sorts
++    // after any ISO date). Before, a photo that finished uploading took its
++    // server time and jumped below the photos of the same pick still
++    // uploading (their local times are earlier) — the bubbles reshuffled
++    // mid-send, and would have split a photo stack. Sent rows keep pure
++    // created_at order, as before.
++    const pendingIds = new Set(pending.map((m: any) => String(m?.id || '')));
++    const items: TimelineItem[] = [
++      ...displayMsgs.map((m: any) => {
++        const mid = String(m?.id || '');
++        const at = String(m?.created_at || '');
++        return { at: pendingIds.has(mid) ? '~' + at : at, kind: 'msg' as const, id: mid };
++      }),
+       ...appointmentProposals
+         .filter((pr: any) => !hasOlder || !displayMsgs.length || String(pr?.created_at || '') >= String(displayMsgs[0]?.created_at || ''))
+         .map((pr: any) => ({ at: String(pr?.created_at || ''), kind: 'proposal' as const, id: String(pr?.id || '') })),
+     ];
+     items.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
+     return items;
+-  }, [displayMsgs, appointmentProposals, hasOlder]);
+-  timelineLenRef.current = timeline.length;
++  }, [displayMsgs, pending, appointmentProposals, hasOlder]);
++  // Build 71 (Job B): photo runs collapse into one render item each, on
++  // the FULL timeline, before the open window is cut — so the window and
++  // hiddenBefore count render items, and a stack is never split by the
++  // window edge (it is either wholly in or wholly out).
++  const msgById = useMemo(() => new Map(displayMsgs.map((m: any) => [String(m?.id || ''), m])), [displayMsgs]);
++  const renderItems = useMemo(() => buildRenderItems(timeline, msgById), [timeline, msgById]);
++  timelineLenRef.current = renderItems.length;
+   // The list renders the open window until landing, then everything from
+   // hiddenBefore on (never fewer than OPEN_WINDOW newest items).
+   const windowStart = hiddenBefore === null
+-    ? Math.max(0, timeline.length - OPEN_WINDOW)
+-    : Math.min(hiddenBefore, Math.max(0, timeline.length - OPEN_WINDOW));
++    ? Math.max(0, renderItems.length - OPEN_WINDOW)
++    : Math.min(hiddenBefore, Math.max(0, renderItems.length - OPEN_WINDOW));
+   hiddenBeforeRef.current = hiddenBefore === null ? hiddenBeforeRef.current : windowStart;
+-  const visibleTimeline = useMemo(() => (windowStart ? timeline.slice(windowStart) : timeline), [timeline, windowStart]);
++  const visibleTimeline = useMemo(() => (windowStart ? renderItems.slice(windowStart) : renderItems), [renderItems, windowStart]);
+   const expandWindow = () => {
+     if (expandBusyRef.current || hiddenBeforeRef.current <= 0) return;
+     expandBusyRef.current = true;
+@@ -1589,9 +1611,41 @@
+     () => new Map(appointmentProposals.map((pr: any, i: number) => [String(pr?.id || ''), proposalRows[i]])),
+     [appointmentProposals, proposalRows],
+   );
++  // Build 71 (Job B): one PhotoStackRow per photo stack. Its prev-*
++  // context is the message just before its FIRST photo, exactly as a
++  // MessageRow's would be; non-photo rows are untouched (same memoized
++  // MessageRow elements as before).
++  const msgIndexById = useMemo(() => new Map(displayMsgs.map((m: any, i: number) => [String(m?.id || ''), i])), [displayMsgs]);
++  const stackElById = useMemo(() => {
++    const map = new Map<string, any>();
++    for (const item of renderItems) {
++      if (item.kind !== 'stack') continue;
++      const members = item.ids.map((mid) => msgById.get(mid)).filter(Boolean);
++      if (!members.length) continue;
++      const prev = displayMsgs[(msgIndexById.get(item.ids[0]) ?? 0) - 1];
++      map.set(
++        item.id,
++        <PhotoStackRow
++          key={item.id}
++          members={members}
++          me={me}
++          prevSenderId={prev?.sender_id}
++          prevCreatedAt={prev?.created_at}
++          prevIsPhoto={isStackPhoto(prev)}
++          lastOwnId={lastOwnId}
++          peerName={peer?.name || routePeerName}
++          peerAvatar={peer?.avatar ?? routePeerAvatar}
++          onOpenPeerProfile={openPeerProfile}
++          onOpenPhoto={openChatPhoto}
++          onRetry={retryMessage}
++        />,
++      );
++    }
++    return map;
++  }, [renderItems, msgById, msgIndexById, displayMsgs, me, peer, routePeerName, routePeerAvatar, lastOwnId, openPeerProfile, openChatPhoto, retryMessage]);
+   const renderRow = useCallback(
+-    ({ item }: any) => (item.kind === 'msg' ? msgElById.get(item.id) : proposalElById.get(item.id)) ?? null,
+-    [msgElById, proposalElById],
++    ({ item }: any) => (item.kind === 'msg' ? msgElById.get(item.id) : item.kind === 'stack' ? stackElById.get(item.id) : proposalElById.get(item.id)) ?? null,
++    [msgElById, stackElById, proposalElById],
+   );
+ 
+   return (
+@@ -1752,28 +1806,17 @@
+         maxToRenderPerBatch={24}
+       />
+       )}
+-      {sheet ? (
++      {/* Build 71 (Job A): the + menu ('attach') and its payment-link step
++          ('pay') float over the thread in <OverlaySheet> below. The sheets
++          left here are still in-flow and still resize the list when they
++          open (flagged, not changed in this build). */}
++      {sheet && !isOverlaySheet(sheet) ? (
+         <ScrollView
+           style={{ maxHeight: 420, backgroundColor: t.surface, borderTopWidth: 1, borderTopColor: t.border }}
+           contentContainerStyle={{ paddingVertical: 6 }}
+           keyboardShouldPersistTaps="always"
+           nestedScrollEnabled
+         >
+-          {sheet === 'attach' ? (
+-            <>
+-              <SheetRow label="Photo library" onPress={() => { setSheet(null); void pickAndSend(false); }} />
+-              <SheetRow label="Take photo" onPress={() => { setSheet(null); void pickAndSend(true); }} />
+-              <SheetRow label="Send payment link" onPress={choosePayLink} />
+-            </>
+-          ) : null}
+-          {sheet === 'pay' ? (
+-            <>
+-              <Text maxFontSizeMultiplier={1.2} style={{ color: t.textMuted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 8 }}>Choose a handle you already saved.</Text>
+-              {mineLinks.map((link) => (
+-                <SheetRow key={link.method} label={METHOD_LABEL[link.method] || link.method} onPress={() => { setSheet(null); confirmShare(link); }} />
+-              ))}
+-            </>
+-          ) : null}
+           {sheet === 'menu' ? (
+             <>
+               {peer?.role === 'pro' && peer.id ? <SheetRow label="View profile" onPress={() => { setSheet(null); navigation.navigate('ProProfile', { id: peer.id }); }} /> : null}
+@@ -1921,6 +1964,24 @@
+         </View>
+       ) : null}
+       </ThreadGestureArea>
++      <OverlaySheet visible={sheet !== null && isOverlaySheet(sheet)} onClose={closeSheet}>
++          {sheet === 'attach' ? (
++            <>
++              <SheetRow label="Photo library" onPress={() => { setSheet(null); void pickAndSend(false); }} />
++              <SheetRow label="Take photo" onPress={() => { setSheet(null); void pickAndSend(true); }} />
++              <SheetRow label="Send payment link" onPress={choosePayLink} />
++            </>
++          ) : null}
++          {sheet === 'pay' ? (
++            <>
++              <Text maxFontSizeMultiplier={1.2} style={{ color: t.textMuted, fontSize: 13, paddingHorizontal: 16, paddingVertical: 8 }}>Choose a handle you already saved.</Text>
++              {mineLinks.map((link) => (
++                <SheetRow key={link.method} label={METHOD_LABEL[link.method] || link.method} onPress={() => { setSheet(null); confirmShare(link); }} />
++              ))}
++            </>
++          ) : null}
++          <SheetRow label="Cancel" onPress={closeSheet} />
++      </OverlaySheet>
+       {viewer != null && chatPhotos.items.length ? (
+         <ChatPhotoViewer items={chatPhotos.items} index={viewer} onClose={() => setViewer(null)} />
+       ) : null}
+diff -ruN a/mobile/src/screens/thread/MessageRow.tsx b/mobile/src/screens/thread/MessageRow.tsx
+--- a/mobile/src/screens/thread/MessageRow.tsx	2026-11-12 09:05:26.190013765 +0000
++++ b/mobile/src/screens/thread/MessageRow.tsx	2026-11-12 09:05:26.210013765 +0000
+@@ -1,10 +1,11 @@
+ import { memo, useRef } from 'react';
+-import { Animated, Pressable, Text, View } from 'react-native';
++import { ActivityIndicator, Animated, Pressable, Text, View } from 'react-native';
+ import { Feather } from '@expo/vector-icons';
+ import { attachmentKind, dayHeading, formatChatTime, messageIsMine, sameThreadDay } from '../../inbox';
+ import { parsePayShare, type PayShare } from '../../pay';
+ import { Avatar, useTkn } from '../../ui';
+ import { ChatLocalPhoto, ChatPhoto } from './photos';
++import { STACK_PHOTO_H, STACK_PHOTO_W, STACK_SEAM, stackHeight } from '../../photoStacks';
+ 
+ // One conversation row, extracted from messageScreens.tsx (Step 11,
+ // Q10 / CC-10) and wrapped in React.memo: a thread re-render (a delta
+@@ -161,3 +162,148 @@
+     </View>
+   );
+ });
++
++// ---- Build 71 (Job B): connected photo card ----
++//
++// One render item for a run of photos from one sender (see
++// photoStacks.ts for the rule). Laid out like MessageRow — same day
++// heading, avatar/name line, alignment, time and Delivered/Read lines —
++// but the photos sit edge-to-edge in one card: outer corners rounded,
++// a 2pt seam between photos. The card's height is a pure function of the
++// photo count (n × 160 + (n − 1) × 2), fixed before any image loads.
++// A single photo is a stack of one and looks exactly like before.
++
++type PhotoStackRowProps = {
++  members: any[];
++  me: string;
++  prevSenderId?: any;
++  prevCreatedAt?: any;
++  prevIsPhoto?: boolean;
++  lastOwnId?: string;
++  peerName?: string | null;
++  peerAvatar?: string | null;
++  onOpenPeerProfile?: () => void;
++  onOpenPhoto: (id: any) => void;
++  onRetry: (m: any) => void;
++};
++
++function StackPhoto({ m, mine, onOpenPhoto, onRetry }: { m: any; mine: boolean; onOpenPhoto: (id: any) => void; onRetry: (m: any) => void }) {
++  const open = () => onOpenPhoto(m.id);
++  return (
++    <View style={{ width: STACK_PHOTO_W, maxWidth: '100%', height: STACK_PHOTO_H }}>
++      {m.attachment_key ? <ChatPhoto fileKey={m.attachment_key} onOpen={open} square /> : m.local_uri ? <ChatLocalPhoto uri={m.local_uri} onOpen={open} square /> : null}
++      {mine && m.pending && !m.failed ? (
++        <View pointerEvents="none" style={{ position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}>
++          <ActivityIndicator size="small" color="#FFFFFF" />
++        </View>
++      ) : null}
++      {mine && m.failed ? (
++        <Pressable
++          onPress={() => onRetry(m)}
++          hitSlop={4}
++          accessibilityRole="button"
++          accessibilityLabel="Photo not sent, tap to retry"
++          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingVertical: 6, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center' }}
++        >
++          <Text maxFontSizeMultiplier={1.2} style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Not sent · Tap to retry</Text>
++        </Pressable>
++      ) : null}
++    </View>
++  );
++}
++
++function PhotoStackRowImpl(props: PhotoStackRowProps) {
++  const { members, me, prevSenderId, prevCreatedAt, prevIsPhoto, lastOwnId, peerName, peerAvatar, onOpenPeerProfile, onOpenPhoto, onRetry } = props;
++  const t = useTkn();
++  const first = members[0];
++  const last = members[members.length - 1];
++  const mine = messageIsMine(first, me);
++  const showDay = prevCreatedAt == null || !sameThreadDay(prevCreatedAt, first.created_at);
++  const grouped = prevSenderId != null && prevSenderId === first.sender_id && sameThreadDay(prevCreatedAt, first.created_at);
++  const photoAfterPhoto = !!prevIsPhoto;
++  // The time shown is the LAST photo's — when the card was completed.
++  const when = formatChatTime(last.created_at);
++  const caption = String(first.body || '').trim() ? String(first.body) : '';
++  const card = (
++    <View
++      style={{
++        width: STACK_PHOTO_W,
++        maxWidth: '100%',
++        height: stackHeight(members.length),
++        borderRadius: 10,
++        overflow: 'hidden',
++        gap: STACK_SEAM,
++        alignSelf: mine ? 'flex-end' : 'flex-start',
++      }}
++    >
++      {members.map((m) => (
++        <StackPhoto key={String(m.client_id || m.id)} m={m} mine={mine} onOpenPhoto={onOpenPhoto} onRetry={onRetry} />
++      ))}
++    </View>
++  );
++  const bubbleContent = (
++    <>
++      {card}
++      {caption ? (
++        <View style={{ backgroundColor: mine ? '#E10600' : t.surface2, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}>
++          <Text maxFontSizeMultiplier={1.2} style={{ color: mine ? '#FFFFFF' : t.text, fontSize: 16, lineHeight: 22 }}>{caption}</Text>
++        </View>
++      ) : null}
++      {when && (mine || grouped) ? (
++        <Text maxFontSizeMultiplier={1.2} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', color: t.textMuted, fontSize: 11 }}>{when}</Text>
++      ) : null}
++      {mine && last.id === lastOwnId ? (
++        <Text maxFontSizeMultiplier={1.2} style={{ alignSelf: 'flex-end', color: t.textMuted, fontSize: 11 }}>{last.read_at ? 'Read' : 'Delivered'}</Text>
++      ) : null}
++    </>
++  );
++  return (
++    <View style={{ gap: 8, marginTop: photoAfterPhoto ? 8 : 0 }}>
++      {showDay && dayHeading(first.created_at) ? (
++        <Text maxFontSizeMultiplier={1.2} style={{ alignSelf: 'center', color: t.textMuted, fontSize: 12, fontWeight: '600', marginTop: 6 }}>{dayHeading(first.created_at)}</Text>
++      ) : null}
++      {mine ? (
++        <View style={{ alignSelf: 'flex-end', maxWidth: '84%', gap: 4 }}>{bubbleContent}</View>
++      ) : (
++        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'flex-start', maxWidth: '94%' }}>
++          {!grouped && peerName ? (
++            <BounceAvatar name={peerName} uri={peerAvatar} size={28} onPress={onOpenPeerProfile} label={`Open ${peerName} profile`} />
++          ) : (
++            <View style={{ width: 28 }} />
++          )}
++          <View style={{ flexShrink: 1, gap: 4 }}>
++            {!grouped ? (
++              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
++                <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flexShrink: 1, color: t.text, fontWeight: '700', fontSize: 13 }}>{peerName || '\u00A0'}</Text>
++                {when ? <Text maxFontSizeMultiplier={1.2} style={{ color: t.textMuted, fontSize: 12 }}>{when}</Text> : null}
++              </View>
++            ) : null}
++            {bubbleContent}
++          </View>
++        </View>
++      )}
++    </View>
++  );
++}
++
++// Memo: re-render only when a member message object, or one of the
++// row's other props, actually changed. `members` is a fresh array every
++// time the parent recomputes, so it is compared element by element.
++export function samePhotoStackProps(a: PhotoStackRowProps, b: PhotoStackRowProps): boolean {
++  if (a.members.length !== b.members.length) return false;
++  for (let i = 0; i < a.members.length; i++) if (a.members[i] !== b.members[i]) return false;
++  return (
++    a.me === b.me &&
++    a.prevSenderId === b.prevSenderId &&
++    a.prevCreatedAt === b.prevCreatedAt &&
++    a.prevIsPhoto === b.prevIsPhoto &&
++    a.lastOwnId === b.lastOwnId &&
++    a.peerName === b.peerName &&
++    a.peerAvatar === b.peerAvatar &&
++    a.onOpenPeerProfile === b.onOpenPeerProfile &&
++    a.onOpenPhoto === b.onOpenPhoto &&
++    a.onRetry === b.onRetry
++  );
++}
++
++export const PhotoStackRow = memo(PhotoStackRowImpl, samePhotoStackProps);
+diff -ruN a/mobile/src/screens/thread/OverlaySheet.tsx b/mobile/src/screens/thread/OverlaySheet.tsx
+--- a/mobile/src/screens/thread/OverlaySheet.tsx	1970-01-01 00:00:00.000000000 +0000
++++ b/mobile/src/screens/thread/OverlaySheet.tsx	2026-11-12 09:05:26.210013765 +0000
+@@ -0,0 +1,80 @@
++import { useEffect, useRef, useState, type ReactNode } from 'react';
++import { Animated, BackHandler, Pressable, ScrollView, View } from 'react-native';
++import { useSafeAreaInsets } from 'react-native-safe-area-context';
++import { useTkn } from '../../ui';
++
++// Build 71 (Job A): the + menu as a sheet that floats OVER the thread.
++// The old menu was an in-flow ScrollView between the message list and
++// the composer: opening it took up to 420pt from the list's height, so
++// the list resized, re-laid out and re-pinned (the jump / white flash),
++// and closing it did the same in reverse. This sheet is absolutely
++// positioned over the whole screen, so the list's frame never changes:
++// no resize, no re-layout, no scroll — open or closed.
++//
++// Not a RN <Modal>: a Modal still dismissing when a row opens the photo
++// picker / camera / an Alert is a known iOS presentation conflict (the
++// second presentation silently fails). A plain absolute View has no
++// presentation, so "Photo library" / "Take photo" open the picker
++// exactly as they did before.
++//
++// Children are kept through the slide-out so the sheet doesn't go blank
++// while it leaves; the backdrop stops taking touches the moment the
++// sheet starts closing.
++export function OverlaySheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
++  const t = useTkn();
++  const inset = useSafeAreaInsets();
++  const [mounted, setMounted] = useState(visible);
++  const shown = useRef(new Animated.Value(visible ? 1 : 0)).current;
++  const lastChildren = useRef<ReactNode>(children);
++  if (visible) lastChildren.current = children;
++
++  useEffect(() => {
++    if (visible) {
++      setMounted(true);
++      Animated.timing(shown, { toValue: 1, duration: 200, useNativeDriver: true }).start();
++      return;
++    }
++    Animated.timing(shown, { toValue: 0, duration: 160, useNativeDriver: true }).start(({ finished }) => {
++      if (finished) setMounted(false);
++    });
++  }, [visible, shown]);
++
++  useEffect(() => {
++    if (!visible) return;
++    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
++      onClose();
++      return true;
++    });
++    return () => sub.remove();
++  }, [visible, onClose]);
++
++  if (!mounted) return null;
++  const translateY = shown.interpolate({ inputRange: [0, 1], outputRange: [360, 0] });
++  return (
++    <View pointerEvents={visible ? 'auto' : 'none'} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
++      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.25)', opacity: shown }}>
++        <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={onClose} style={{ flex: 1 }} />
++      </Animated.View>
++      <Animated.View
++        style={{
++          transform: [{ translateY }],
++          backgroundColor: t.surface,
++          borderTopLeftRadius: 14,
++          borderTopRightRadius: 14,
++          borderTopWidth: 1,
++          borderColor: t.border,
++          paddingBottom: Math.max(inset.bottom, 8),
++          shadowColor: '#000',
++          shadowOpacity: 0.15,
++          shadowRadius: 10,
++          shadowOffset: { width: 0, height: -2 },
++          elevation: 8,
++        }}
++      >
++        <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ paddingVertical: 6 }} keyboardShouldPersistTaps="always" bounces={false}>
++          {visible ? children : lastChildren.current}
++        </ScrollView>
++      </Animated.View>
++    </View>
++  );
++}
+diff -ruN a/mobile/src/screens/thread/photos.tsx b/mobile/src/screens/thread/photos.tsx
+--- a/mobile/src/screens/thread/photos.tsx	2026-11-12 09:05:26.190013765 +0000
++++ b/mobile/src/screens/thread/photos.tsx	2026-11-12 09:05:26.210013765 +0000
+@@ -36,16 +36,18 @@
+   return source;
+ }
+ 
+-export function ChatLocalPhoto({ uri, onOpen }: { uri: string; onOpen: () => void }) {
++// `square` (build 71): no own corner radius — inside a photo stack the
++// stack clips the outer corners and the inner edges meet at the seam.
++export function ChatLocalPhoto({ uri, onOpen, square }: { uri: string; onOpen: () => void; square?: boolean }) {
+   const t = useTkn();
+   return (
+     <Pressable accessibilityRole="imagebutton" accessibilityLabel="Open photo" onPress={onOpen}>
+-      <Image source={{ uri }} contentFit="cover" style={{ width: 220, maxWidth: '100%', height: 160, borderRadius: 10, backgroundColor: t.surface2 }} />
++      <Image source={{ uri }} contentFit="cover" style={{ width: 220, maxWidth: '100%', height: 160, borderRadius: square ? 0 : 10, backgroundColor: t.surface2 }} />
+     </Pressable>
+   );
+ }
+ 
+-export function ChatPhoto({ fileKey, onOpen }: { fileKey: string; onOpen: () => void }) {
++export function ChatPhoto({ fileKey, onOpen, square }: { fileKey: string; onOpen: () => void; square?: boolean }) {
+   const source = useAuthedSource(fileKey);
+   const t = useTkn();
+   // PA-30: keep the photo box on screen from the start with a spinner in
+@@ -64,7 +66,7 @@
+   };
+   return (
+     <Pressable accessibilityRole="imagebutton" accessibilityLabel={failed ? 'Photo failed to load, tap to retry' : 'Open photo'} onPress={failed ? retry : onOpen}>
+-      <View style={{ width: 220, maxWidth: '100%', height: 160, borderRadius: 10, backgroundColor: t.surface2, overflow: 'hidden' }}>
++      <View style={{ width: 220, maxWidth: '100%', height: 160, borderRadius: square ? 0 : 10, backgroundColor: t.surface2, overflow: 'hidden' }}>
+         {source && !failed ? (
+           <Image key={attempt} source={source} contentFit="cover" style={{ width: '100%', height: '100%' }} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />
+         ) : null}

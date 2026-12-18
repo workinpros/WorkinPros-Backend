@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    // Already signed in? Skip the login page and go straight to the dashboard.
+    // Uses the readable role hint cookie set on login; runs before render so no flash.
+    (function () {
+      // ?add=<role> is the "open another portal account" flow — a signed-in user is
+      // expected here, so never bounce them to their dashboard.
+      if (/[?&]add=/.test(location.search)) return;
+      var m = document.cookie.match(/(?:^|;\s*)pp_authed=([^;]+)/);
+      if (!m) return;
+      var dash = { homeowner: 'property-owner-dashboard.html', pro: 'dashboard.html', realtor: 'realtor-dashboard.html', admin: 'admin-dashboard.html' }[decodeURIComponent(m[1])];
+      if (dash) location.replace(dash);
+    })();
+  </script>
+<meta name="description" content="Log in or sign up for Property Pros — the flat-rate marketplace for home services in Rhode Island." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log in — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff;
+      --green: #16a34a; --green-light: #f0fdf4;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --font: 'Manrope', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); min-height: 100vh; display: flex; align-items: stretch; }
+    .page { display: none; width: 100%; }
+    .page.active { display: flex; }
+    .split { display: flex; width: 100%; min-height: 100vh; }
+
+    /* LEFT */
+    .left-panel { width: 42%; background: var(--dark); display: flex; flex-direction: column; padding: 40px 48px; position: relative; overflow: hidden; flex-shrink: 0; }
+    .left-panel::before { content: ''; position: absolute; top: -80px; right: -80px; width: 320px; height: 320px; border-radius: 50%; background: rgba(220,38,38,.12); }
+    .left-panel::after { content: ''; position: absolute; bottom: -100px; left: -60px; width: 280px; height: 280px; border-radius: 50%; background: rgba(220,38,38,.07); }
+    .left-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 60px; position: relative; z-index: 1; }
+    .left-logo { width: 42px; height: 42px; border-radius: 12px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 15px; color: #fff; }
+    .left-brand-name { font-size: 20px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .left-brand-name span { color: #f87171; }
+    .left-content { flex: 1; display: flex; flex-direction: column; justify-content: center; position: relative; z-index: 1; }
+    .left-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #f87171; margin-bottom: 14px; }
+    .left-title { font-size: 34px; font-weight: 900; color: #fff; letter-spacing: -1.5px; line-height: 1.1; margin-bottom: 14px; }
+    .left-sub { font-size: 15px; color: #9ca3af; line-height: 1.7; max-width: 340px; margin-bottom: 32px; }
+    .left-features { display: flex; flex-direction: column; gap: 14px; }
+    .left-feat { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #d1d5db; font-weight: 700; }
+    .feat-icon { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+    .left-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 48px; position: relative; z-index: 1; }
+    .left-stat { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 14px; }
+    .left-stat-num { font-size: 20px; font-weight: 900; color: #fff; }
+    .left-stat-label { font-size: 11px; color: #6b7280; font-weight: 700; margin-top: 3px; }
+
+    /* RIGHT */
+    .right-panel { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 32px; background: var(--white); overflow-y: auto; }
+    .form-box { width: 100%; max-width: 440px; }
+    .form-header { margin-bottom: 24px; }
+    .form-title { font-size: 24px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .form-sub { font-size: 14px; color: var(--gray); }
+    .form-sub a { color: var(--red); font-weight: 800; text-decoration: none; cursor: pointer; }
+    .form-sub a:hover { text-decoration: underline; }
+
+    .social-btns { display: flex; gap: 10px; margin-bottom: 18px; }
+    .social-btn { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--white); font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); display: flex; align-items: center; justify-content: center; gap: 8px; transition: all .15s; color: var(--dark); }
+    .social-btn:hover { background: var(--bg); border-color: var(--dark); }
+    .divider { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 12px; font-weight: 700; color: var(--gray); }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--dark2); margin-bottom: 6px; }
+    .form-input { width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; font-family: var(--font); color: var(--dark); background: var(--white); transition: all .15s; }
+    .form-input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgba(220,38,38,.08); }
+    .form-input.gi:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(180,83,9,.08); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .input-wrap { position: relative; }
+    .input-icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 16px; color: var(--gray); }
+
+    /* ROLE CARDS */
+    .role-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 24px; }
+    .role-card { padding: 16px 10px; border: 2px solid var(--border); border-radius: 14px; cursor: pointer; transition: all .18s; text-align: center; }
+    .role-card:hover { border-color: var(--dark3); }
+    .role-card.sel-hw { border-color: var(--green); background: var(--green-light); }
+    .role-card.sel-pro { border-color: var(--red); background: var(--red-light); }
+    .role-card.sel-rt { border-color: var(--gold); background: var(--gold-light); }
+    .role-icon { font-size: 26px; margin-bottom: 8px; }
+    .role-name { font-size: 13px; font-weight: 900; margin-bottom: 3px; }
+    .role-price { font-size: 11px; font-weight: 800; margin-top: 8px; }
+
+    /* STEPS */
+    .steps-bar { display: flex; align-items: center; margin-bottom: 24px; }
+    .step { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; }
+    .step-num { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; flex-shrink: 0; transition: all .2s; }
+    .step.done .step-num { background: var(--green); color: #fff; }
+    .step.active .step-num { background: var(--red); color: #fff; }
+    .step.active-g .step-num { background: var(--gold); color: #fff; }
+    .step.pending .step-num { background: var(--border); color: var(--gray); }
+    .step-label { color: var(--gray); }
+    .step.active .step-label, .step.active-g .step-label { color: var(--dark); font-weight: 900; }
+    .step.done .step-label { color: var(--green); }
+    .step-line { flex: 1; height: 2px; background: var(--border); margin: 0 8px; transition: background .3s; }
+    .step-line.done { background: var(--green); }
+
+    .form-step { display: none; }
+    .form-step.active { display: block; }
+
+    /* BUTTONS */
+    .submit-btn { width: 100%; padding: 14px; border-radius: 12px; background: var(--red); color: #fff; border: none; font-size: 15px; font-weight: 900; cursor: pointer; font-family: var(--font); transition: all .15s; margin-top: 4px; }
+    .submit-btn:hover { background: var(--red-dark); transform: translateY(-1px); }
+    .submit-btn.dark { background: var(--dark); }
+    .submit-btn.dark:hover { background: var(--dark2); }
+    .submit-btn.gold { background: var(--gold); }
+    .submit-btn.gold:hover { background: #92400e; }
+    .submit-btn.green { background: var(--green); }
+    .submit-btn.green:hover { background: #15803d; }
+    .btn-row { display: flex; gap: 10px; }
+    .btn-back { flex-shrink: 0; padding: 14px 18px; border-radius: 12px; background: var(--dark); color: #fff; border: none; font-size: 14px; font-weight: 800; cursor: pointer; font-family: var(--font); }
+    .btn-back:hover { background: var(--dark2); }
+    .btn-back.gold { background: var(--gold); }
+    .btn-back.gold:hover { background: #92400e; }
+
+    .card-section { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .card-section-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--dark2); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+    .card-icons { display: flex; gap: 5px; }
+    .cip { font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 4px; color: #fff; }
+    .ci-visa { background: #1a1f71; font-style: italic; }
+    .ci-mc { background: #eb001b; }
+    .ci-amex { background: #007bc1; }
+
+    .terms { font-size: 11px; color: var(--gray); text-align: center; margin-top: 14px; line-height: 1.7; }
+    .terms a { color: var(--red); text-decoration: none; font-weight: 700; }
+    .forgot-link { font-size: 13px; color: var(--red); font-weight: 800; cursor: pointer; }
+    .forgot-link:hover { text-decoration: underline; }
+
+    .trial-badge { background: var(--green-light); border: 1px solid #bbf7d0; border-radius: 12px; padding: 12px 16px; font-size: 13px; font-weight: 700; color: var(--green); margin-bottom: 14px; text-align: center; }
+    .trial-badge.g { background: var(--gold-light); border-color: #fde68a; color: var(--gold); }
+
+    .info-box { border-radius: 11px; padding: 12px 14px; font-size: 13px; font-weight: 700; margin-bottom: 14px; line-height: 1.6; }
+    .info-box.blue { background: var(--blue-light); border: 1px solid #bfdbfe; color: #1e40af; }
+    .info-box.gold { background: var(--gold-light); border: 1px solid #fde68a; color: #92400e; }
+    .info-box.green { background: var(--green-light); border: 1px solid #bbf7d0; color: #166534; }
+
+    .success-box { text-align: center; padding: 20px 0; }
+    .success-icon { width: 72px; height: 72px; border-radius: 50%; background: var(--green-light); display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 18px; border: 3px solid #bbf7d0; animation: popIn .4s ease; }
+    .success-icon.g { background: var(--gold-light); border-color: #fde68a; }
+    @keyframes popIn { 0%{transform:scale(.5);opacity:0} 70%{transform:scale(1.1)} 100%{transform:scale(1);opacity:1} }
+    .success-title { font-size: 22px; font-weight: 900; margin-bottom: 8px; }
+    .success-sub { font-size: 14px; color: var(--gray); line-height: 1.7; max-width: 340px; margin: 0 auto 24px; }
+
+    .svc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+    .svc-card { padding: 11px 12px; border: 2px solid var(--border); border-radius: 11px; cursor: pointer; transition: all .15s; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; }
+    .svc-card:hover { border-color: var(--red); }
+    .svc-card.on { border-color: var(--red); background: var(--red-light); color: var(--red); }
+
+    @media (max-width: 860px) { .left-panel { display: none; } .right-panel { padding: 28px 20px; } }
+    @media (max-width: 480px) { .role-grid { grid-template-columns: 1fr; } .form-row { grid-template-columns: 1fr; } .svc-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN -->
+  <div class="page active" id="page-login">
+    <div class="split">
+      <div class="left-panel">
+        <div class="left-brand"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content">
+          <div class="left-eyebrow">Welcome back</div>
+          <div class="left-title">Your next job is waiting.</div>
+          <div class="left-sub">Log in to manage your leads, messages, clients, and schedule — all in one place.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon"><i data-lucide="home"></i></div> New leads in your area today</div>
+            <div class="left-feat"><div class="feat-icon"><i data-lucide="message-circle"></i></div> Messages waiting for your reply</div>
+            <div class="left-feat"><div class="feat-icon"><i data-lucide="calendar"></i></div> Jobs scheduled this week</div>
+          </div>
+        </div>
+        <div class="left-stats">
+          <div class="left-stat"><div class="left-stat-num">100%</div><div class="left-stat-label">Vetted pros</div></div>
+          <div class="left-stat"><div class="left-stat-num">2-way</div><div class="left-stat-label">Reviews</div></div>
+          <div class="left-stat"><div class="left-stat-num">RI</div><div class="left-stat-label">Now live</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="form-header">
+            <div class="form-title">Log in to your account</div>
+            <div class="form-sub">New here? <a onclick="showPage('page-choose')">Create a free account</a></div>
+          </div>
+          <div class="social-btns">
+            <button class="social-btn" onclick="location.href='/api/auth/google'"><svg width="16" height="16" viewBox="0 0 48 48" style="flex-shrink:0"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continue with Google</button>
+          </div>
+          <div class="divider">or continue with email</div>
+          <div class="form-group"><label class="form-label">Email address</label><input class="form-input" type="email" placeholder="you@example.com" /></div>
+          <div class="form-group">
+            <label class="form-label" style="display:flex;justify-content:space-between;align-items:center">Password <a class="forgot-link">Forgot password?</a></label>
+            <div class="input-wrap"><input class="form-input" type="password" placeholder="••••••••" id="login-pw" /><span class="input-icon" onclick="togglePw('login-pw')"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:20px"><input type="checkbox" id="remember" style="width:16px;height:16px;cursor:pointer" /><label for="remember" style="font-size:13px;font-weight:700;color:var(--gray);cursor:pointer">Keep me logged in</label></div>
+          <div style="text-align:right;margin-bottom:12px"><a href="forgot-password.html" style="font-size:12px;font-weight:800;color:var(--red);text-decoration:none">Forgot password?</a></div>
+          <button class="submit-btn" id="login-btn" onclick="PP.pages.login(this)">Log in</button>
+          <div class="terms">By logging in you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHOOSE ACCOUNT TYPE -->
+  <div class="page" id="page-choose">
+    <div class="split">
+      <div class="left-panel">
+        <div class="left-brand"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content">
+          <div class="left-eyebrow">Get started</div>
+          <div class="left-title">Choose how you use Property Pros.</div>
+          <div class="left-sub">Three types of accounts — each built for a different role in the home services world.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon"><i data-lucide="home"></i></div> Property Owners post projects free — always</div>
+            <div class="left-feat"><div class="feat-icon"><i data-lucide="hammer"></i></div> Service pros get unlimited leads for <span data-pp-price-per="pro_monthly">$9.99/mo</span></div>
+            <div class="left-feat"><div class="feat-icon"><i data-lucide="briefcase"></i></div> Realtors manage clients & contractors for <span data-pp-price-per="realtor_monthly">$24.99/mo</span></div>
+          </div>
+        </div>
+        <div class="left-stats">
+          <div class="left-stat"><div class="left-stat-num">Free</div><div class="left-stat-label">Property Owners</div></div>
+          <div class="left-stat"><div class="left-stat-num" data-pp-price="pro_monthly">$9.99</div><div class="left-stat-label">Pros / month</div></div>
+          <div class="left-stat"><div class="left-stat-num" data-pp-price="realtor_monthly">$24.99</div><div class="left-stat-label">Realtors / month</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="form-header">
+            <div class="form-title">Who are you signing up as?</div>
+            <div class="form-sub">Already have an account? <a onclick="showPage('page-login')">Log in</a></div>
+          </div>
+          <div class="role-grid">
+            <div class="role-card" id="role-homeowner" onclick="selectRole('homeowner')">
+              <div class="role-icon"><i data-lucide="home"></i></div>
+              <div class="role-name">Property Owners</div>
+              <div style="font-size:11px;color:var(--gray);font-weight:700;line-height:1.4">I need a trusted pro for my home</div>
+              <div class="role-price" style="color:var(--green)">✓ Free forever</div>
+            </div>
+            <div class="role-card" id="role-pro" onclick="selectRole('pro')">
+              <div class="role-icon"><i data-lucide="hammer"></i></div>
+              <div class="role-name">Service Pro</div>
+              <div style="font-size:11px;color:var(--gray);font-weight:700;line-height:1.4">I offer home improvement services</div>
+              <div class="role-price" style="color:var(--red)"><span data-pp-price="pro_monthly">$9.99</span> / month</div>
+            </div>
+            <div class="role-card" id="role-realtor" onclick="selectRole('realtor')">
+              <div class="role-icon"><i data-lucide="briefcase"></i></div>
+              <div class="role-name">Realtor</div>
+              <div style="font-size:11px;color:var(--gray);font-weight:700;line-height:1.4">I manage contractors for clients</div>
+              <div class="role-price" style="color:var(--gold)"><span data-pp-price="realtor_monthly">$24.99</span> / month</div>
+            </div>
+          </div>
+          <button class="submit-btn" id="choose-btn" onclick="goToSignup()" style="opacity:.4;pointer-events:none">Continue →</button>
+          <div class="terms" style="margin-top:14px">By continuing you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROPERTY OWNER SIGNUP -->
+  <div class="page" id="page-signup-homeowner">
+    <div class="split">
+      <div class="left-panel">
+        <div class="left-brand"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content">
+          <div class="left-eyebrow">Property Owner signup</div>
+          <div class="left-title">Find your next trusted pro.</div>
+          <div class="left-sub">Create your free account in under 2 minutes. Post your first project today and start receiving quotes from verified local contractors.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon">📋</div> Post unlimited projects for free</div>
+            <div class="left-feat"><div class="feat-icon">💬</div> Compare quotes and message pros directly</div>
+            <div class="left-feat"><div class="feat-icon">⭐</div> Read real verified ratings from completed jobs</div>
+          </div>
+        </div>
+        <div class="left-stats">
+          <div class="left-stat"><div class="left-stat-num">$0</div><div class="left-stat-label">Cost to join</div></div>
+          <div class="left-stat"><div class="left-stat-num">2 hrs</div><div class="left-stat-label">Avg. first quote</div></div>
+          <div class="left-stat"><div class="left-stat-num">4.8★</div><div class="left-stat-label">Avg. pro rating</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="form-header">
+            <div class="form-title">Create your free account</div>
+            <div class="form-sub">Already have an account? <a onclick="showPage('page-login')">Log in</a></div>
+          </div>
+          <div class="info-box green">🏠 Property Owner accounts are always free. No credit card, no subscription, no catch.</div>
+          <div class="social-btns">
+            <button class="social-btn" onclick="location.href='/api/auth/google?role=homeowner'"><svg width="16" height="16" viewBox="0 0 48 48" style="flex-shrink:0"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continue with Google</button>
+          </div>
+          <div class="divider">or sign up with email</div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">First name</label><input class="form-input" placeholder="First name" /></div>
+            <div class="form-group"><label class="form-label">Last name</label><input class="form-input" placeholder="Last name" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Email address</label><input class="form-input" type="email" placeholder="you@example.com" /></div>
+          <div class="form-group"><label class="form-label">Phone-Number </label><input class="form-input" type="tel" pattern="[0-9]{3}-[0-9]{3}-[0-9]{4}"placeholder="401-500-5555"/></div>
+          <div class="form-row">
+            <div class="form-group"><label class="form-label">Zip code</label><input class="form-input" placeholder="Your zip code" id="hw-zip" data-pp-zip autocomplete="postal-code" inputmode="numeric" maxlength="10" /></div>
+            <div class="form-group"><label class="form-label">State</label><select class="form-input" id="hw-state" data-pp-state autocomplete="address-level1"></select></div>
+          </div>
+          <div class="form-group"><label class="form-label">Password</label><div class="input-wrap"><input class="form-input" type="password" placeholder="Min 8 characters" id="hw-pw" /><span class="input-icon" onclick="togglePw('hw-pw')"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span></div></div>
+          <label style="display:flex;align-items:flex-start;gap:9px;margin:4px 0 12px;font-size:12.5px;font-weight:600;color:var(--gray);cursor:pointer;line-height:1.5">
+            <input type="checkbox" id="tos-homeowner" style="margin-top:2px;width:15px;height:15px;accent-color:#16a34a;flex-shrink:0">
+            <span>I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span>
+          </label>
+          <button class="submit-btn green" onclick="goToVerify('homeowner')">Create free account →</button>
+          <div class="terms"><a onclick="showPage('page-choose')" style="color:var(--gray)">← Choose a different account type</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRO SIGNUP (4 STEPS) -->
+  <div class="page" id="page-signup-pro">
+    <div class="split">
+      <div class="left-panel">
+        <div class="left-brand"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content">
+          <div class="left-eyebrow">Service Pro signup</div>
+          <div class="left-title">Grow your business with better leads.</div>
+          <div class="left-sub"><span data-pp-price="pro_monthly">$9.99</span>/month flat. Unlimited leads. Every feature included. No per-lead charges, no tiers, ever.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon">⚡</div> Unlimited leads in your service area</div>
+            <div class="left-feat"><div class="feat-icon">✅</div> Verified badge with license review</div>
+            <div class="left-feat"><div class="feat-icon">📊</div> Full dashboard — quotes, scheduling, analytics</div>
+          </div>
+        </div>
+        <div class="left-stats">
+          <div class="left-stat"><div class="left-stat-num" data-pp-price="pro_monthly">$9.99</div><div class="left-stat-label">Flat monthly</div></div>
+          <div class="left-stat"><div class="left-stat-num">14 days</div><div class="left-stat-label">Free trial</div></div>
+          <div class="left-stat"><div class="left-stat-num">$0</div><div class="left-stat-label">Per lead</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="steps-bar">
+            <div class="step active" id="p-s1"><div class="step-num">1</div><div class="step-label">Account</div></div>
+            <div class="step-line" id="p-l1"></div>
+            <div class="step pending" id="p-s2"><div class="step-num">2</div><div class="step-label">Business</div></div>
+            <div class="step-line" id="p-l2"></div>
+            <div class="step pending" id="p-s3"><div class="step-num">3</div><div class="step-label">Services</div></div>
+            <div class="step-line" id="p-l3"></div>
+            <div class="step pending" id="p-s4"><div class="step-num">4</div><div class="step-label">Payment</div></div>
+          </div>
+
+          <!-- Step 1 -->
+          <div class="form-step active" id="p-c1">
+            <div class="form-header"><div class="form-title">Create your account</div><div class="form-sub">Already have one? <a onclick="showPage('page-login')">Log in</a></div></div>
+            <div class="social-btns"><button class="social-btn" onclick="location.href='/api/auth/google?role=pro'"><svg width="16" height="16" viewBox="0 0 48 48" style="flex-shrink:0"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continue with Google</button></div>
+            <div class="divider">or sign up with email</div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">First name</label><input class="form-input" placeholder="First name" /></div>
+              <div class="form-group"><label class="form-label">Last name</label><input class="form-input" placeholder="Last name" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Email</label><input class="form-input" type="email" placeholder="you@example.com" /></div>
+            <div class="form-group"><label class="form-label">Phone</label><input class="form-input" type="tel" placeholder="(555) 000-0000" /></div>
+            <div class="form-group"><label class="form-label">Password</label><div class="input-wrap"><input class="form-input" type="password" placeholder="Min 8 characters" id="pro-pw" /><span class="input-icon" onclick="togglePw('pro-pw')"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span></div></div>
+            <button class="submit-btn" onclick="goProStep(2)">Continue →</button>
+            <div class="terms"><a onclick="showPage('page-choose')" style="color:var(--gray)">← Choose a different account type</a></div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="form-step" id="p-c2">
+            <div class="form-header"><div class="form-title">Your business</div><div class="form-sub">Tell property owners who you are and where you work.</div></div>
+            <div class="form-group"><label class="form-label">Business name</label><input class="form-input" placeholder="e.g. Hernandez Roofing LLC" /></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">City</label><input class="form-input" placeholder="Your city" id="pro-city" autocomplete="address-level2" /></div>
+              <div class="form-group"><label class="form-label">Zip code</label><input class="form-input" placeholder="Your zip" id="pro-zip" data-pp-zip autocomplete="postal-code" inputmode="numeric" maxlength="10" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">State</label><select class="form-input" id="pro-state" data-pp-state autocomplete="address-level1"></select></div>
+            <div class="form-group"><label class="form-label">Service radius</label><select class="form-input"><option>Within 10 miles</option><option>Within 25 miles</option><option selected>Within 50 miles</option><option>Within 100 miles</option><option>Statewide</option></select></div>
+            <div class="form-group"><label class="form-label">Years in business</label><select class="form-input"><option>Less than 1 year</option><option>1–2 years</option><option selected>3–5 years</option><option>5–10 years</option><option>10+ years</option></select></div>
+            <div class="btn-row"><button class="btn-back" onclick="goProStep(1)">← Back</button><button class="submit-btn" onclick="goProStep(3)" style="flex:1">Continue →</button></div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="form-step" id="p-c3">
+            <div class="form-header"><div class="form-title">Your services</div><div class="form-sub">Select every trade you offer — you'll only receive matching leads.</div></div>
+            <div class="svc-grid" id="signup-svc-grid" style="max-height:320px;overflow-y:auto">
+              <div class="svc-card" onclick="this.classList.toggle('on')"><span>🏠</span> Roofing</div>
+              <div class="svc-card" onclick="this.classList.toggle('on')"><span>🧱</span> Masonry</div>
+              <div class="svc-card" onclick="this.classList.toggle('on')"><span>🌿</span> Landscaping</div>
+              <div class="svc-card" onclick="this.classList.toggle('on')"><span>⚡</span> Electrical</div>
+              <div class="svc-card" onclick="this.classList.toggle('on')"><span>🚿</span> Plumbing</div>
+              <div class="svc-card" onclick="this.classList.toggle('on')"><span>🚛</span> Junk removal</div>
+              <div class="svc-card" id="svc-other" onclick="ppToggleOther(this)"><span>⚙️</span> Other</div>
+            </div>
+            <div class="form-group" id="other-svc-wrap" style="display:none;margin-top:12px">
+              <label class="form-label">What service do you provide? <span style="color:var(--red)">*</span></label>
+              <input class="form-input" id="other-svc-name" placeholder="e.g. Pressure washing, Pool service" maxlength="50" />
+              <div style="font-size:11px;color:var(--gray);margin-top:5px;font-weight:600">New services are reviewed by our team — you can bid with it as soon as it's approved.</div>
+            </div>
+            <div class="btn-row"><button class="btn-back" onclick="goProStep(2)">← Back</button><button class="submit-btn" onclick="goProStep(4)" style="flex:1">Continue →</button></div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="form-step" id="p-c4">
+            <div class="form-header"><div class="form-title">Activate your plan</div><div class="form-sub">One flat price — unlimited leads, every feature.</div></div>
+            <div class="trial-badge">🔒 <strong><span data-pp-price="pro_monthly">$9.99</span>/month</strong> — cancel anytime, no contracts</div>
+            <div class="info-box blue">💡 <strong><span data-pp-price="pro_monthly">$9.99</span>/month flat</strong> — unlimited leads, every feature, no per-lead fees. One price, no surprises.</div>
+            <div class="card-section">
+              <div class="card-section-title">Payment <div class="card-icons"><div class="cip ci-visa">VISA</div><div class="cip ci-mc">MC</div><div class="cip ci-amex">AMEX</div></div></div>
+              <div style="font-size:13px;font-weight:600;color:var(--gray);line-height:1.8">You'll enter your card in a secure <strong>Stripe</strong> checkout right after your account is created. Nothing is charged until you confirm your card.</div>
+            </div>
+            <div style="font-size:12px;color:var(--gray);margin-bottom:14px">🔒 Payments are processed by Stripe — your card details never touch our servers.</div>
+            <label style="display:flex;align-items:flex-start;gap:9px;margin:4px 0 12px;font-size:12.5px;font-weight:600;color:var(--gray);cursor:pointer;line-height:1.5">
+              <input type="checkbox" id="tos-pro" style="margin-top:2px;width:15px;height:15px;accent-color:var(--red);flex-shrink:0">
+              <span>I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span>
+            </label>
+            <div class="btn-row"><button class="btn-back" onclick="goProStep(3)">← Back</button><button class="submit-btn" onclick="goToVerify('pro')" style="flex:1">Create account &amp; subscribe →</button></div>
+            <div class="terms">Cancel anytime from your Billing tab.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REALTOR SIGNUP (4 STEPS) -->
+  <div class="page" id="page-signup-realtor">
+    <div class="split">
+      <div class="left-panel" style="position:relative">
+        <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(180,83,9,.2) 0%,transparent 55%);pointer-events:none;z-index:0"></div>
+        <div class="left-brand" style="position:relative;z-index:1"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content" style="position:relative;z-index:1">
+          <div class="left-eyebrow" style="color:#fcd34d">🏡 Realtor Pro signup</div>
+          <div class="left-title">Your contractor network, organized.</div>
+          <div class="left-sub">Post-inspection repairs, pre-listing prep, closing gift referral links — all in one professional dashboard for <span data-pp-price="realtor_monthly">$24.99</span>/month.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon" style="background:rgba(180,83,9,.25)">🔍</div> Post-inspection repair tracker</div>
+            <div class="left-feat"><div class="feat-icon" style="background:rgba(180,83,9,.25)">👥</div> Full client management dashboard</div>
+            <div class="left-feat"><div class="feat-icon" style="background:rgba(180,83,9,.25)">🎁</div> Personalized closing gift referral links</div>
+          </div>
+        </div>
+        <div class="left-stats" style="position:relative;z-index:1">
+          <div class="left-stat"><div class="left-stat-num" style="color:#fcd34d" data-pp-price="realtor_monthly">$24.99</div><div class="left-stat-label">Flat monthly</div></div>
+          <div class="left-stat"><div class="left-stat-num">14 days</div><div class="left-stat-label">Free trial</div></div>
+          <div class="left-stat"><div class="left-stat-num" style="color:#fcd34d">$3/mo</div><div class="left-stat-label">Referral credit</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="steps-bar">
+            <div class="step active-g" id="r-s1"><div class="step-num">1</div><div class="step-label">Account</div></div>
+            <div class="step-line" id="r-l1"></div>
+            <div class="step pending" id="r-s2"><div class="step-num">2</div><div class="step-label">Brokerage</div></div>
+            <div class="step-line" id="r-l2"></div>
+            <div class="step pending" id="r-s3"><div class="step-num">3</div><div class="step-label">License</div></div>
+            <div class="step-line" id="r-l3"></div>
+            <div class="step pending" id="r-s4"><div class="step-num">4</div><div class="step-label">Payment</div></div>
+          </div>
+
+          <!-- Step 1 -->
+          <div class="form-step active" id="r-c1">
+            <div class="form-header"><div class="form-title">Create your account</div><div class="form-sub">Already have one? <a onclick="showPage('page-login')">Log in</a></div></div>
+            <div class="social-btns"><button class="social-btn" onclick="location.href='/api/auth/google?role=realtor'"><svg width="16" height="16" viewBox="0 0 48 48" style="flex-shrink:0"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continue with Google</button></div>
+            <div class="divider">or sign up with email</div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">First name</label><input class="form-input gi" placeholder="First name" /></div>
+              <div class="form-group"><label class="form-label">Last name</label><input class="form-input gi" placeholder="Last name" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">Email</label><input class="form-input gi" type="email" placeholder="sarah@brokerage.com" /></div>
+            <div class="form-group"><label class="form-label">Phone</label><input class="form-input gi" type="tel" placeholder="(555) 000-0000" /></div>
+            <div class="form-group"><label class="form-label">Password</label><div class="input-wrap"><input class="form-input gi" type="password" placeholder="Min 8 characters" id="rt-pw" /><span class="input-icon" onclick="togglePw('rt-pw')"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span></div></div>
+            <button class="submit-btn gold" onclick="goRealtorStep(2)">Continue →</button>
+            <div class="terms"><a onclick="showPage('page-choose')" style="color:var(--gray)">← Choose a different account type</a></div>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="form-step" id="r-c2">
+            <div class="form-header"><div class="form-title">Your brokerage</div><div class="form-sub">Shown on your public realtor profile and projects you post.</div></div>
+            <div class="form-group"><label class="form-label">Brokerage name</label><input class="form-input gi" placeholder="e.g. Keller Williams, RE/MAX, Coldwell Banker" /></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">Office city</label><input class="form-input gi" placeholder="City" id="rt-city" autocomplete="address-level2" /></div>
+              <div class="form-group"><label class="form-label">Office zip</label><input class="form-input gi" placeholder="Zip code" id="rt-zip" data-pp-zip autocomplete="postal-code" inputmode="numeric" maxlength="10" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">State</label><select class="form-input gi" id="rt-state" data-pp-state autocomplete="address-level1"></select></div>
+            <div class="form-group"><label class="form-label">Years in real estate</label><select class="form-input gi"><option>Less than 1 year</option><option>1–2 years</option><option selected>3–5 years</option><option>5–10 years</option><option>10+ years</option></select></div>
+            <div class="form-group"><label class="form-label">Primary service areas</label><input class="form-input gi" placeholder="e.g. Bristol RI, Round Rock TX, Cedar Park TX" /><div style="font-size:11px;color:var(--gray);margin-top:5px;font-weight:600">Separate cities with commas</div></div>
+            <div class="btn-row"><button class="btn-back gold" onclick="goRealtorStep(1)">← Back</button><button class="submit-btn gold" onclick="goRealtorStep(3)" style="flex:1">Continue →</button></div>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="form-step" id="r-c3">
+            <div class="form-header"><div class="form-title">Your license</div><div class="form-sub">Required for the Realtor Pro verified badge on your profile.</div></div>
+            <div class="info-box gold">🏡 Your license is verified within 24 hours. You have full access immediately while we review.</div>
+            <div class="form-group"><label class="form-label">License number</label><input class="form-input gi" placeholder="e.g. TX-RE-0041882" /></div>
+            <div class="form-row">
+              <div class="form-group"><label class="form-label">License state</label><select class="form-input gi" id="rt-license-state" data-pp-state autocomplete="address-level1"></select></div>
+              <div class="form-group"><label class="form-label">Expiry date</label><input class="form-input gi" type="date" /></div>
+            </div>
+            <div class="form-group"><label class="form-label">License type</label><select class="form-input gi"><option>Licensed sales agent</option><option>Licensed broker</option><option>Broker / owner</option></select></div>
+            <div class="btn-row"><button class="btn-back gold" onclick="goRealtorStep(2)">← Back</button><button class="submit-btn gold" onclick="goRealtorStep(4)" style="flex:1">Continue →</button></div>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="form-step" id="r-c4">
+            <div class="form-header"><div class="form-title">Activate Realtor Pro</div><div class="form-sub">One flat price — every realtor tool included.</div></div>
+            <div class="trial-badge g">🔒 <strong><span data-pp-price="realtor_monthly">$24.99</span>/month</strong> — cancel anytime, no contracts</div>
+            <div class="info-box gold">💡 Earn <strong>$3/month credit</strong> for every active client you refer. Enough referrals and your subscription pays for itself.</div>
+            <div class="card-section">
+              <div class="card-section-title">Payment <div class="card-icons"><div class="cip ci-visa">VISA</div><div class="cip ci-mc">MC</div><div class="cip ci-amex">AMEX</div></div></div>
+              <div style="font-size:13px;font-weight:600;color:var(--gray);line-height:1.8">You'll enter your card in a secure <strong>Stripe</strong> checkout right after your account is created. Nothing is charged until you confirm your card.</div>
+            </div>
+            <div style="font-size:12px;color:var(--gray);margin-bottom:14px">🔒 Payments are processed by Stripe — your card details never touch our servers.</div>
+            <label style="display:flex;align-items:flex-start;gap:9px;margin:4px 0 12px;font-size:12.5px;font-weight:600;color:var(--gray);cursor:pointer;line-height:1.5">
+              <input type="checkbox" id="tos-realtor" style="margin-top:2px;width:15px;height:15px;accent-color:var(--gold);flex-shrink:0">
+              <span>I have read and accept the <a href="terms.html" target="_blank">Terms of Service</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>.</span>
+            </label>
+            <div class="btn-row"><button class="btn-back gold" onclick="goRealtorStep(3)">← Back</button><button class="submit-btn gold" onclick="goToVerify('realtor')" style="flex:1">Create account &amp; subscribe →</button></div>
+            <div class="terms">Cancel anytime from your Billing tab.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROPERTY OWNER SUCCESS -->
+  <div class="page" id="page-homeowner-success">
+    <div class="split">
+      <div class="left-panel">
+        <div class="left-brand"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content">
+          <div class="left-eyebrow">You're all set!</div>
+          <div class="left-title">Ready to find your next trusted pro.</div>
+          <div class="left-sub">Post your first project in under 2 minutes and start receiving quotes from verified local contractors.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon">📋</div> Post a project — completely free</div>
+            <div class="left-feat"><div class="feat-icon">💬</div> Message pros before you hire anyone</div>
+            <div class="left-feat"><div class="feat-icon">⭐</div> Check real ratings from verified jobs</div>
+          </div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="success-box">
+            <div class="success-icon">🎉</div>
+            <div class="success-title">Welcome to Property Pros!</div>
+            <div class="success-sub">Your free property owner account is ready. Post your first project and start getting quotes from verified pros — usually within hours.</div>
+            <div class="trial-badge" style="background:var(--green-light);border-color:#bbf7d0;color:var(--green)">✓ Free account activated — no subscription needed</div>
+            <button class="submit-btn green" onclick="window.location='post-project.html'">Post my first project →</button>
+            <div class="terms" style="margin-top:16px"><a onclick="window.location='property-owner-dashboard.html'" style="cursor:pointer;color:var(--gray)">Browse pros in my area first →</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRO SUCCESS -->
+  <div class="page" id="page-pro-success">
+    <div class="split">
+      <div class="left-panel">
+        <div class="left-brand"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content">
+          <div class="left-eyebrow">You're live!</div>
+          <div class="left-title">Your pro profile is active.</div>
+          <div class="left-sub">Matched leads in your service area will start appearing in your dashboard right away. Go win some jobs.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon">⚡</div> Leads waiting in your area now</div>
+            <div class="left-feat"><div class="feat-icon">✅</div> Your verified badge is live</div>
+            <div class="left-feat"><div class="feat-icon">📅</div> 14-day free trial has started</div>
+          </div>
+        </div>
+        <div class="left-stats">
+          <div class="left-stat"><div class="left-stat-num">14 days</div><div class="left-stat-label">Free trial</div></div>
+          <div class="left-stat"><div class="left-stat-num">$0</div><div class="left-stat-label">Charged today</div></div>
+          <div class="left-stat"><div class="left-stat-num" data-pp-price="pro_monthly">$9.99</div><div class="left-stat-label">After trial</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="success-box">
+            <div class="success-icon">🎉</div>
+            <div class="success-title">Welcome to Property Pros!</div>
+            <div class="success-sub">Your Pro account is active and your 14-day free trial has started. No charge for 14 days — cancel anytime before then, no questions asked.</div>
+            <div class="trial-badge">✓ Verified pro badge is now live on your profile</div>
+            <button class="submit-btn" onclick="window.location='dashboard.html'">Go to my dashboard →</button>
+            <div class="terms" style="margin-top:16px"><a onclick="window.location='leads.html'" style="cursor:pointer;color:var(--gray)">Browse open projects first →</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REALTOR SUCCESS -->
+  <div class="page" id="page-realtor-success">
+    <div class="split">
+      <div class="left-panel" style="position:relative">
+        <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(180,83,9,.2) 0%,transparent 55%);pointer-events:none;z-index:0"></div>
+        <div class="left-brand" style="position:relative;z-index:1"><div class="left-logo">PP</div><div class="left-brand-name"><span>Property</span> Pros</div></div>
+        <div class="left-content" style="position:relative;z-index:1">
+          <div class="left-eyebrow" style="color:#fcd34d">You're live!</div>
+          <div class="left-title">Your Realtor Pro account is ready.</div>
+          <div class="left-sub">Add your first client, post your first inspection project, and generate your personalized referral link — all in one place.</div>
+          <div class="left-features">
+            <div class="left-feat"><div class="feat-icon" style="background:rgba(180,83,9,.25)">👥</div> Add clients and start tracking projects</div>
+            <div class="left-feat"><div class="feat-icon" style="background:rgba(180,83,9,.25)">🔗</div> Your referral link is live and ready to share</div>
+            <div class="left-feat"><div class="feat-icon" style="background:rgba(180,83,9,.25)">🔍</div> Inspection tracker is set up and waiting</div>
+          </div>
+        </div>
+        <div class="left-stats" style="position:relative;z-index:1">
+          <div class="left-stat"><div class="left-stat-num" style="color:#fcd34d">14 days</div><div class="left-stat-label">Free trial</div></div>
+          <div class="left-stat"><div class="left-stat-num">$0</div><div class="left-stat-label">Charged today</div></div>
+          <div class="left-stat"><div class="left-stat-num" data-pp-price="realtor_monthly">$24.99</div><div class="left-stat-label">After trial</div></div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="form-box">
+          <div class="success-box">
+            <div class="success-icon g">🏡</div>
+            <div class="success-title">Welcome to Property Pros!</div>
+            <div class="success-sub">Your Realtor Pro account is active and your 14-day free trial has started. Your license will be verified within 24 hours — you have full access in the meantime.</div>
+            <div class="trial-badge g">✓ Realtor Pro active — license verification in progress</div>
+            <button class="submit-btn gold" onclick="window.location='realtor-dashboard.html'">Go to my dashboard →</button>
+            <div class="terms" style="margin-top:16px"><a onclick="window.location='realtor-clients.html'" style="cursor:pointer;color:var(--gold)">Add my first client →</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedRole = null;
+
+    function goToVerify(type) {
+      // Get email from the appropriate signup form
+      const emailMap = {
+        homeowner: document.getElementById('hw-email'),
+        pro: document.getElementById('pro-email-1'),
+        realtor: document.getElementById('rt-email-1'),
+      };
+      const emailEl = emailMap[type];
+      const email = emailEl ? emailEl.value.trim() : 'your@email.com';
+      window.location.href = `verify-email.html?type=${type}&email=${encodeURIComponent(email)}`;
+    }
+
+    function showPage(id) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    function selectRole(role) {
+      selectedRole = role;
+      document.getElementById('role-homeowner').className = 'role-card' + (role === 'homeowner' ? ' sel-hw' : '');
+      document.getElementById('role-pro').className = 'role-card' + (role === 'pro' ? ' sel-pro' : '');
+      document.getElementById('role-realtor').className = 'role-card' + (role === 'realtor' ? ' sel-rt' : '');
+      const btn = document.getElementById('choose-btn');
+      btn.style.opacity = '1';
+      btn.style.pointerEvents = 'auto';
+      // Update button color to match role
+      btn.className = 'submit-btn' + (role === 'homeowner' ? ' green' : role === 'realtor' ? ' gold' : '');
+    }
+
+    function goToSignup() {
+      if (!selectedRole) return;
+      const map = { homeowner: 'page-signup-homeowner', pro: 'page-signup-pro', realtor: 'page-signup-realtor' };
+      showPage(map[selectedRole]);
+    }
+
+    // PRO STEPS
+    function goProStep(step) {
+      document.querySelectorAll('[id^="p-c"]').forEach(s => s.classList.remove('active'));
+      document.getElementById('p-c' + step).classList.add('active');
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById('p-s' + i);
+        el.className = 'step ' + (i < step ? 'done' : i === step ? 'active' : 'pending');
+        el.querySelector('.step-num').textContent = i < step ? '✓' : i;
+        const line = document.getElementById('p-l' + i);
+        if (line) line.classList.toggle('done', i < step);
+      }
+      window.scrollTo(0, 0);
+    }
+
+    // REALTOR STEPS
+    function goRealtorStep(step) {
+      document.querySelectorAll('[id^="r-c"]').forEach(s => s.classList.remove('active'));
+      document.getElementById('r-c' + step).classList.add('active');
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById('r-s' + i);
+        el.className = 'step ' + (i < step ? 'done' : i === step ? 'active-g' : 'pending');
+        el.querySelector('.step-num').textContent = i < step ? '✓' : i;
+        const line = document.getElementById('r-l' + i);
+        if (line) line.classList.toggle('done', i < step);
+      }
+      window.scrollTo(0, 0);
+    }
+
+    var PP_EYE = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var PP_EYE_OFF = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>';
+    function togglePw(id) {
+      const input = document.getElementById(id);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      const icon = input.parentNode.querySelector('.input-icon');
+      if (icon) icon.innerHTML = show ? PP_EYE_OFF : PP_EYE;
+    }
+  </script>
+
+  <!-- Property Pros backend wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/geoform.js"></script>
+  <script src="/assets/app/pay.js"></script>
+  <script>
+    // Live plan pricing: every price shown on this page comes from /api/plans (admin-set prices
+    // included), so the signup copy can never disagree with what Stripe actually charges.
+    (function () {
+      PP.api.billing.plans().then(function (r) {
+        var plans = (r && r.plans) || {};
+        function money(c) { return '$' + (c % 100 === 0 ? (c / 100) : (c / 100).toFixed(2)); }
+        document.querySelectorAll('[data-pp-price]').forEach(function (el) {
+          var p = plans[el.getAttribute('data-pp-price')];
+          if (p && p.price_cents) el.textContent = money(p.price_cents);
+        });
+        document.querySelectorAll('[data-pp-price-per]').forEach(function (el) {
+          var p = plans[el.getAttribute('data-pp-price-per')];
+          if (p && p.price_cents) el.textContent = money(p.price_cents) + (p.interval === 'year' ? '/yr' : '/mo');
+        });
+      }).catch(function () { /* static fallback copy stays */ });
+    })();
+  </script>
+  <script>
+    (function () {
+      function referralCode() {
+        var ref = (PP.ui.param('ref') || sessionStorage.getItem('pp_ref') || '').trim();
+        if (ref) sessionStorage.setItem('pp_ref', ref);
+        return ref;
+      }
+      var REFERRAL_CODE = referralCode();
+      var signupRole = PP.ui.param('role');
+      if (signupRole === 'homeowner' || signupRole === 'pro' || signupRole === 'realtor') {
+        selectRole(signupRole);
+        var map = { homeowner: 'page-signup-homeowner', pro: 'page-signup-pro', realtor: 'page-signup-realtor' };
+        showPage(map[signupRole] || 'page-choose-role');
+      }
+
+      var val = function (sel, root) {
+        var el = (root || document).querySelector(sel);
+        return el ? el.value.trim() : '';
+      };
+
+      function joinName(first, last) {
+        return [first, last].filter(Boolean).join(' ').trim();
+      }
+
+      // Require every field in a signup step before advancing / submitting, and validate
+      // email format + password strength inline (not just at the final submit).
+      var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+      function requireStep(containerId, visibleOnly) {
+        var c = document.getElementById(containerId);
+        if (!c) return true;
+        var inputs = c.querySelectorAll('input, select');
+        for (var i = 0; i < inputs.length; i++) {
+          var el = inputs[i], t = (el.type || '').toLowerCase();
+          if (t === 'checkbox' || t === 'radio' || t === 'hidden' || t === 'button' || el.disabled) continue;
+          // Add-a-portal mode hides the identity fields (they carry over from the
+          // signed-in account) — hidden inputs must never block the visible form.
+          if (visibleOnly && el.offsetParent === null) continue;
+          var v = (el.value || '').trim();
+          var bad = null;
+          if (!v) bad = 'Please fill in all fields';
+          else if (t === 'email' && !EMAIL_RE.test(v)) bad = 'Enter a valid email address';
+          else if (t === 'password' && v.length < 8) bad = 'Password must be at least 8 characters';
+          else if (t === 'tel' && v.replace(/\D/g, '').length < 10) bad = 'Enter a valid 10-digit phone number';
+          if (bad) {
+            try { el.focus(); } catch (e) {}
+            el.style.borderColor = 'var(--red)';
+            PP.ui.toast(bad, 'error');
+            return false;
+          }
+          el.style.borderColor = '';
+        }
+        return true;
+      }
+      // Terms of Service must be accepted before the account is created.
+      function tosAccepted(type) {
+        var cb = document.getElementById('tos-' + type);
+        if (!cb || cb.checked) return true;
+        PP.ui.toast('Please accept the Terms of Service to continue', 'error');
+        try { cb.focus(); } catch (e) {}
+        return false;
+      }
+      function proServicesChosen() {
+        if (!document.querySelectorAll('#p-c3 .svc-card.on').length) {
+          PP.ui.toast('Select at least one service', 'error'); return false;
+        }
+        // "Other" requires naming the service — it goes to admin review as a custom service.
+        var other = document.getElementById('svc-other');
+        if (other && other.classList.contains('on')) {
+          var inp = document.getElementById('other-svc-name');
+          if (!inp || (inp.value || '').trim().length < 2) {
+            PP.ui.toast('Tell us which service you provide', 'error');
+            if (inp) { inp.focus(); inp.style.borderColor = 'var(--red)'; setTimeout(function () { inp.style.borderColor = ''; }, 2500); }
+            return false;
+          }
+        }
+        return true;
+      }
+      // The "Other" service card reveals its required name field.
+      window.ppToggleOther = function (el) {
+        el.classList.toggle('on');
+        var wrap = document.getElementById('other-svc-wrap');
+        if (wrap) wrap.style.display = el.classList.contains('on') ? '' : 'none';
+        if (el.classList.contains('on')) { var i = document.getElementById('other-svc-name'); if (i) i.focus(); }
+      };
+      function customServiceName() {
+        var other = document.getElementById('svc-other');
+        if (!other || !other.classList.contains('on')) return '';
+        return (document.getElementById('other-svc-name').value || '').trim().slice(0, 50);
+      }
+      // Build the signup service grid from the live admin registry (same source as the
+      // settings picker and Find-a-Pro chips), keeping "Other" last. Falls back to the
+      // static starter cards if the registry can't be reached.
+      (async function () {
+        try {
+          var r = await PP.api.services.list();
+          var grid = document.getElementById('signup-svc-grid');
+          if (!grid || !(r.services || []).length) return;
+          var esc2 = function (s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+          grid.innerHTML = (r.services || []).map(function (s) {
+            return '<div class="svc-card" onclick="this.classList.toggle(\'on\')"><span>' + esc2(s.icon || '🔧') + '</span> ' + esc2(s.name) + '</div>';
+          }).join('') + '<div class="svc-card" id="svc-other" onclick="ppToggleOther(this)"><span>⚙️</span> Other</div>';
+        } catch (e) { /* keep the static starter cards */ }
+      })();
+      // Validate every required (non-payment) step for a role before creating the account.
+      // In add-a-portal mode the Account step is skipped entirely (identity carries over).
+      function validateAll(type) {
+        var add = !!window.__ppAddMode;
+        if (type === 'homeowner') return requireStep('page-signup-homeowner', add);
+        if (type === 'pro') return (add || requireStep('p-c1')) && requireStep('p-c2') && proServicesChosen();
+        if (type === 'realtor') return (add || requireStep('r-c1')) && requireStep('r-c2') && requireStep('r-c3');
+        return true;
+      }
+
+      // Guard forward step navigation: validate the step being left before advancing.
+      // Public signup requires a brand-new email — any existing account (any portal)
+      // blocks it with "email already in use" (existing users add portals from inside
+      // their account instead).
+      async function emailAvailable(containerId) {
+        var c = document.getElementById(containerId);
+        if (!c) return true;
+        var emailEl = c.querySelector('input[type="email"]');
+        if (!emailEl) return true;
+        var email = (emailEl.value || '').trim().toLowerCase();
+        if (!EMAIL_RE.test(email)) return true;
+        try {
+          var r = await PP.api.auth.checkEmail(email);
+          if (!r.available) {
+            PP.ui.toast('Email already in use — log in instead.', 'error');
+            emailEl.focus();
+            emailEl.style.borderColor = 'var(--red)';
+            return false;
+          }
+        } catch (e) {
+          PP.ui.toast('Could not verify email — try again.', 'error');
+          return false;
+        }
+        emailEl.style.borderColor = '';
+        return true;
+      }
+
+      // ── Signup email verification: a 6-digit code proves the inbox BEFORE the
+      //    account is created. The verified proof token rides along to /auth/register.
+      var SIGNUP_PROOF = { email: '', token: '' };
+      function signupEmailIn(containerId) {
+        var c = document.getElementById(containerId);
+        var el = c && c.querySelector('input[type="email"]');
+        return el ? (el.value || '').trim().toLowerCase() : '';
+      }
+      var SIGNUP_SENT = { email: '', at: 0 };
+      function ensureEmailVerified(email) {
+        if (SIGNUP_PROOF.token && SIGNUP_PROOF.email === email) return Promise.resolve(true);
+        // A code from the last 10 minutes is still valid — reopen the entry modal
+        // instead of emailing another one (Resend inside the modal if needed).
+        if (SIGNUP_SENT.email === email && Date.now() - SIGNUP_SENT.at < 10 * 60 * 1000) {
+          return new Promise(function (resolve) { showSignupCodeModal(email, resolve); });
+        }
+        return new Promise(function (resolve) {
+          PP.api.auth.sendSignupCode(email).then(function () {
+            SIGNUP_SENT = { email: email, at: Date.now() };
+            showSignupCodeModal(email, resolve);
+          }).catch(function (err) {
+            PP.ui.toast(err.message || 'Could not send the code — try again.', 'error');
+            resolve(false);
+          });
+        });
+      }
+      function showSignupCodeModal(email, done) {
+        var old = document.getElementById('pp-signup-code-modal'); if (old) old.remove();
+        var ov = document.createElement('div');
+        ov.id = 'pp-signup-code-modal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
+          '<div style="font-size:17px;font-weight:900;margin-bottom:6px">Verify your email 📬</div>' +
+          '<div style="font-size:13px;color:#64748b;font-weight:600;margin-bottom:16px">We emailed a 6-digit code to <b>' + email.replace(/</g, '&lt;') + '</b>. Enter it below to continue.</div>' +
+          '<input id="pp-sc-code" inputmode="numeric" maxlength="6" placeholder="······" style="width:170px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;font-size:22px;letter-spacing:8px;font-weight:900;text-align:center;font-family:inherit;outline:none" />' +
+          '<div id="pp-sc-err" style="color:#dc2626;font-size:12px;font-weight:700;margin-top:8px;display:none"></div>' +
+          '<button id="pp-sc-btn" class="submit-btn" style="margin-top:14px">Verify &amp; continue</button>' +
+          '<div style="display:flex;justify-content:center;gap:18px;margin-top:12px;font-size:12px;font-weight:700">' +
+          '<span id="pp-sc-resend" style="color:#2563eb;cursor:pointer">Resend code</span>' +
+          '<span id="pp-sc-cancel" style="color:#94a3b8;cursor:pointer">Cancel</span></div></div>';
+        document.body.appendChild(ov);
+        var input = document.getElementById('pp-sc-code');
+        input.focus();
+        async function submit() {
+          var code = input.value.trim();
+          if (code.length !== 6) return;
+          var b = document.getElementById('pp-sc-btn');
+          b.disabled = true; b.textContent = 'Verifying…';
+          try {
+            var r = await PP.api.auth.verifySignupCode(email, code);
+            SIGNUP_PROOF = { email: email, token: r.signup_token };
+            ov.remove();
+            PP.ui.toast('✓ Email verified');
+            done(true);
+          } catch (e) {
+            var err = document.getElementById('pp-sc-err');
+            err.textContent = e.message || 'Incorrect code'; err.style.display = '';
+            b.disabled = false; b.textContent = 'Verify & continue';
+            input.select();
+          }
+        }
+        document.getElementById('pp-sc-btn').addEventListener('click', submit);
+        document.getElementById('pp-sc-cancel').addEventListener('click', function () { ov.remove(); done(false); });
+        var resendEl = document.getElementById('pp-sc-resend');
+        var cooldown = 0, cdTimer = null;
+        resendEl.addEventListener('click', function () {
+          if (cooldown > 0) return;
+          PP.api.auth.sendSignupCode(email).then(function () {
+            PP.ui.toast('✓ New code sent');
+            cooldown = 15;
+            resendEl.style.color = '#94a3b8';
+            cdTimer = setInterval(function () {
+              cooldown--;
+              resendEl.textContent = cooldown > 0 ? 'Resend code (' + cooldown + 's)' : 'Resend code';
+              if (cooldown <= 0) { clearInterval(cdTimer); resendEl.style.color = '#2563eb'; }
+            }, 1000);
+          }).catch(function (e) { PP.ui.toast(e.message || 'Could not resend', 'error'); });
+        });
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+      }
+      // Editing the email after verifying voids the proof (register would reject anyway).
+      document.addEventListener('input', function (e) {
+        if (e.target && e.target.type === 'email' && SIGNUP_PROOF.email &&
+            (e.target.value || '').trim().toLowerCase() !== SIGNUP_PROOF.email) {
+          SIGNUP_PROOF = { email: '', token: '' };
+        }
+      });
+
+      var _goProStep = window.goProStep, curPro = 1;
+      window.goProStep = async function (step) {
+        if (step > curPro) {
+          if (curPro === 1 && !requireStep('p-c1')) return;
+          if (curPro === 1 && !(await emailAvailable('p-c1'))) return;
+          if (curPro === 1 && !window.__ppAddMode && !(await ensureEmailVerified(signupEmailIn('p-c1')))) return;
+          if (curPro === 2 && !requireStep('p-c2')) return;
+          if (curPro === 3 && !proServicesChosen()) return;
+        }
+        curPro = step; _goProStep(step);
+      };
+      var _goRealtorStep = window.goRealtorStep, curRt = 1;
+      window.goRealtorStep = async function (step) {
+        if (step > curRt) {
+          if (curRt === 1 && !requireStep('r-c1')) return;
+          if (curRt === 1 && !(await emailAvailable('r-c1'))) return;
+          if (curRt === 1 && !window.__ppAddMode && !(await ensureEmailVerified(signupEmailIn('r-c1')))) return;
+          if (curRt === 2 && !requireStep('r-c2')) return;
+          if (curRt === 3 && !requireStep('r-c3')) return;
+        }
+        curRt = step; _goRealtorStep(step);
+      };
+
+      // Override the prototype's goToVerify with real registration + payment-gated activation.
+      // Pro/realtor signups stay on the final step until checkout completes: dismissing the card
+      // modal keeps them here (button becomes "Complete payment") and the subscription lock keeps
+      // an unpaid account out of the portal, so payment can't be skipped by closing the modal.
+      var signupDone = null; // role, once the account row exists (prevents double-register on retry)
+      window.goToVerify = async function (type) {
+        var btn = (event && event.target) ? event.target : null;
+        if (!signupDone) {
+          if (!validateAll(type)) return;
+          if (!tosAccepted(type)) return;
+          var payload = collect(type);
+          if (!payload) return;
+          if (window.__ppAddMode) {
+            // Adding a portal to an existing account: identity + password carry over
+            // server-side; only the role-specific fields are sent. The server also
+            // switches the session onto the new account so checkout continues as it.
+            delete payload.full_name; delete payload.email; delete payload.phone; delete payload.password;
+            try {
+              await PP.ui.withButton(btn, function () { return PP.api.auth.addRole(payload); });
+            } catch (err) {
+              PP.ui.toast(err.message || 'Could not create account', 'error');
+              return;
+            }
+          } else {
+            var stepId = type === 'pro' ? 'p-c1' : type === 'realtor' ? 'r-c1' : 'page-signup-homeowner';
+            if (!(await emailAvailable(stepId))) return;
+            if (payload.password.length < 8) {
+              PP.ui.toast('Password must be at least 8 characters', 'error');
+              return;
+            }
+            // The email must be code-verified before the account is created (the pro/
+            // realtor wizards usually did this at step 1; property owners do it here).
+            if (!(await ensureEmailVerified(payload.email))) return;
+            payload.signup_token = SIGNUP_PROOF.token;
+            try {
+              await PP.ui.withButton(btn, function () { return PP.api.auth.register(payload); });
+            } catch (err) {
+              // Expired proof (e.g. the wizard sat open >10 min) → re-verify and retry once.
+              if (err.data && err.data.code_required) {
+                SIGNUP_PROOF = { email: '', token: '' };
+                if (!(await ensureEmailVerified(payload.email))) return;
+                payload.signup_token = SIGNUP_PROOF.token;
+                try { await PP.ui.withButton(btn, function () { return PP.api.auth.register(payload); }); }
+                catch (e2) { PP.ui.toast(e2.message || 'Could not create account', 'error'); return; }
+              } else {
+                PP.ui.toast(err.message || 'Could not create account', 'error');
+                return;
+              }
+            }
+          }
+          signupDone = payload.role;
+          // A custom "Other" service goes to the admin approval queue (registration just logged
+          // the user in, so the authenticated submit works). Admins get an email alert.
+          if (signupDone === 'pro') {
+            var customSvc = customServiceName();
+            if (customSvc) { try { await PP.api.pros.submitCustomService(customSvc); } catch (e) { /* non-blocking */ } }
+          }
+        }
+        var role = signupDone;
+        var goDash = function () { window.location.href = PP.auth.dashboardFor(role); };
+        if ((role === 'pro' || role === 'realtor') && window.PP.pay && PP.pay.subscribe) {
+          var plan = role === 'pro' ? 'pro_monthly' : 'realtor_monthly';
+          PP.pay.subscribe(plan, {
+            onSuccess: goDash, // paid (or stub auto-activated) -> into the portal
+            onClose: function () {
+              // Dismissed the card form: stay on this step; the button now retries checkout.
+              PP.ui.toast('Payment is required to activate your account — complete checkout to continue.', 'warn');
+              if (btn) btn.textContent = 'Complete payment →';
+            },
+            onError: function (e) {
+              PP.ui.toast((e && e.message) || 'Could not start checkout — please try again.', 'error');
+              if (btn) btn.textContent = 'Complete payment →';
+            },
+          });
+          return;
+        }
+        // Property Owners (free) go straight to their dashboard. The verification email is still
+        // sent (the link works), but signup is never blocked on it.
+        goDash();
+      };
+
+      function collect(type) {
+        if (type === 'homeowner') {
+          var r = document.getElementById('page-signup-homeowner');
+          var hwZip = val('#hw-zip', r);
+          var hwState = val('#hw-state', r);
+          var hw = {
+            role: 'homeowner',
+            full_name: joinName(val('input[placeholder="First name"]', r), val('input[placeholder="Last name"]', r)),
+            email: val('input[type="email"]', r),
+            phone: val('input[type="tel"]', r),
+            address: [hwZip, hwState].filter(Boolean).join(', '),
+            password: val('#hw-pw'),
+          };
+          if (REFERRAL_CODE) hw.referral_code = REFERRAL_CODE;
+          return hw;
+        }
+        if (type === 'pro') {
+          var p = document.getElementById('page-signup-pro');
+          // Category = the card's text without its leading emoji, so names match the service
+          // registry exactly (lead matching, tier gating, and alerts compare by name).
+          var cats = [].slice.call(p.querySelectorAll('#p-c3 .svc-card.on'))
+            .filter(function (c) { return c.id !== 'svc-other'; })
+            .map(function (c) { return c.textContent.trim().replace(/^[^A-Za-z0-9]+\s*/, ''); });
+          var customSvc = customServiceName();
+          if (customSvc) cats.push(customSvc);
+          var zip = val('#pro-zip', document);
+          var city = val('#pro-city', document);
+          var state = val('#pro-state', document);
+          return {
+            role: 'pro',
+            full_name: joinName(val('#p-c1 input[placeholder="First name"]'), val('#p-c1 input[placeholder="Last name"]')),
+            email: val('#p-c1 input[type="email"]'),
+            phone: val('#p-c1 input[type="tel"]'),
+            password: val('#pro-pw'),
+            business_name: val('#p-c2 input[placeholder^="e.g. Hernandez"]'),
+            categories: cats,
+            service_area_zip: zip,
+            address: [city, state, zip].filter(Boolean).join(', '),
+          };
+        }
+        if (type === 'realtor') {
+          return {
+            role: 'realtor',
+            full_name: joinName(val('#r-c1 input[placeholder="First name"]'), val('#r-c1 input[placeholder="Last name"]')),
+            email: val('#r-c1 input[type="email"]'),
+            phone: val('#r-c1 input[type="tel"]'),
+            password: val('#rt-pw'),
+            brokerage: val('#r-c2 input[placeholder^="e.g. Keller"]'),
+            address: [val('#rt-city'), val('#rt-state'), val('#rt-zip')].filter(Boolean).join(', '),
+          };
+        }
+        return null;
+      }
+
+      function redirectAfterLogin(user) {
+        var next = PP.ui.param('next');
+        window.location.href = next ? decodeURIComponent(next) : PP.auth.dashboardFor(user.role);
+      }
+
+      // Two-factor step: the password earned a short-lived ticket; ask for the emailed
+      // 6-digit code and exchange both for the real session.
+      function ppTwofaSendCooldown(btn, seconds) {
+        var left = seconds || 10;
+        var orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = left > 0 ? ('Resend in ' + left + 's') : orig;
+        var iv = setInterval(function () {
+          left--;
+          if (left <= 0) { clearInterval(iv); btn.disabled = false; btn.textContent = orig; }
+          else btn.textContent = 'Resend in ' + left + 's';
+        }, 1000);
+      }
+
+      function show2faModal(ticket, emailHint) {
+        var old = document.getElementById('pp-2fa-modal'); if (old) old.remove();
+        var ov = document.createElement('div');
+        ov.id = 'pp-2fa-modal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:26px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
+          '<div style="font-size:17px;font-weight:900;margin-bottom:6px">Two-step verification</div>' +
+          '<div style="font-size:13px;color:#64748b;font-weight:600;margin-bottom:16px">Click the button below to receive a 6-digit code' +
+          (emailHint ? ' at <strong>' + emailHint + '</strong>' : ' by email') + '.</div>' +
+          '<button id="pp-2fa-send" type="button" style="width:100%;padding:12px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;margin-bottom:14px">Email me a code</button>' +
+          '<input id="pp-2fa-code" inputmode="numeric" maxlength="6" placeholder="······" style="width:170px;padding:12px;border:1px solid #e5e7eb;border-radius:10px;font-size:22px;letter-spacing:8px;font-weight:900;text-align:center;font-family:inherit;outline:none" />' +
+          '<div id="pp-2fa-err" style="color:#dc2626;font-size:12px;font-weight:700;margin-top:8px;display:none"></div>' +
+          '<button id="pp-2fa-btn" class="submit-btn" style="margin-top:14px">Verify &amp; sign in</button>' +
+          '<div style="font-size:12px;color:#94a3b8;font-weight:700;margin-top:12px;cursor:pointer" id="pp-2fa-cancel">Cancel</div></div>';
+        document.body.appendChild(ov);
+        var input = document.getElementById('pp-2fa-code');
+        var sendBtn = document.getElementById('pp-2fa-send');
+        sendBtn.addEventListener('click', async function () {
+          if (sendBtn.disabled) return;
+          sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
+          try {
+            var r = await PP.api.auth.twofaSendLogin(ticket);
+            ppTwofaSendCooldown(sendBtn, (r && r.retry_after) || 10);
+            PP.ui.toast('Code sent — check your email');
+          } catch (e) {
+            if (e.status === 429 && e.data && e.data.retry_after) {
+              ppTwofaSendCooldown(sendBtn, e.data.retry_after);
+              PP.ui.toast('Please wait before requesting another code', 'warn');
+            } else {
+              sendBtn.disabled = false; sendBtn.textContent = 'Email me a code';
+              PP.ui.toast(e.message || 'Could not send code', 'error');
+            }
+          }
+        });
+        async function submit() {
+          var code = input.value.trim();
+          if (code.length !== 6) return;
+          var b = document.getElementById('pp-2fa-btn');
+          b.disabled = true; b.textContent = 'Verifying…';
+          try {
+            var r = await PP.api.auth.twofaVerify(ticket, code);
+            redirectAfterLogin(r.user);
+          } catch (e) {
+            var err = document.getElementById('pp-2fa-err');
+            err.textContent = e.message || 'Incorrect code'; err.style.display = '';
+            b.disabled = false; b.textContent = 'Verify & sign in';
+            input.select();
+          }
+        }
+        document.getElementById('pp-2fa-btn').addEventListener('click', submit);
+        document.getElementById('pp-2fa-cancel').addEventListener('click', function () { ov.remove(); });
+        input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+      }
+
+      // The email holds several portal accounts and the password checked out — let the
+      // user pick which portal to sign in to (the server re-verifies with the role).
+      var ROLE_PICK = {
+        homeowner: { label: 'Property Owner', icon: '🏠', color: '#16a34a' },
+        pro: { label: 'Service Pro', icon: '🛠️', color: '#dc2626' },
+        realtor: { label: 'Realtor', icon: '🏢', color: '#b45309' },
+      };
+      function showRoleChooser(email, password, roles) {
+        var old = document.getElementById('pp-role-modal'); if (old) old.remove();
+        var ov = document.createElement('div');
+        ov.id = 'pp-role-modal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px';
+        var rows = roles.map(function (r) {
+          var m = ROLE_PICK[r] || { label: r, icon: '👤', color: '#374151' };
+          return '<button data-role="' + r + '" style="display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;' +
+            'margin-bottom:10px;border:1.5px solid #e5e7eb;border-radius:12px;background:#fff;cursor:pointer;font-family:inherit;' +
+            'font-size:14px;font-weight:800;color:#111827;text-align:left">' +
+            '<span style="font-size:20px">' + m.icon + '</span> ' + m.label +
+            '<span style="margin-left:auto;color:' + m.color + '">→</span></button>';
+        }).join('');
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:380px;width:100%;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.3)">' +
+          '<div style="font-size:17px;font-weight:900;margin-bottom:4px">Choose a portal</div>' +
+          '<div style="font-size:13px;color:#64748b;font-weight:600;margin-bottom:16px">This email has more than one Property Pros account. Where would you like to go?</div>' +
+          rows +
+          '<div style="font-size:12px;color:#94a3b8;font-weight:700;margin-top:6px;text-align:center;cursor:pointer" id="pp-role-cancel">Cancel</div></div>';
+        document.body.appendChild(ov);
+        document.getElementById('pp-role-cancel').addEventListener('click', function () { ov.remove(); });
+        [].slice.call(ov.querySelectorAll('button[data-role]')).forEach(function (b) {
+          b.addEventListener('click', async function () {
+            b.disabled = true;
+            try {
+              var res = await PP.api.auth.login(email, password, b.getAttribute('data-role'));
+              if (res.twofa_required) { ov.remove(); show2faModal(res.twofa_token, res.email_hint); return; }
+              redirectAfterLogin(res.user);
+            } catch (err) {
+              b.disabled = false;
+              PP.ui.toast(err.message || 'Login failed', 'error');
+            }
+          });
+        });
+      }
+
+      window.PP = window.PP || {};
+      window.PP.pages = {
+        login: async function (btn) {
+          var email = val('#page-login input[type="email"]');
+          var password = val('#login-pw');
+          if (!email || !password) {
+            PP.ui.toast('Enter your email and password', 'error');
+            return;
+          }
+          try {
+            var res = await PP.ui.withButton(btn, function () {
+              return PP.api.auth.login(email, password);
+            });
+            if (res.choose_role) { showRoleChooser(email, password, res.roles || []); return; }
+            if (res.twofa_required) { show2faModal(res.twofa_token, res.email_hint); return; }
+            redirectAfterLogin(res.user);
+          } catch (err) {
+            PP.ui.toast(err.message || 'Login failed', 'error');
+          }
+        },
+      };
+
+      // ── Add-a-portal mode (?add=homeowner|pro|realtor) ─────────────────────────
+      // A signed-in user opening a second account under the same email goes through the
+      // normal signup wizard MINUS the Account step: identity and password carry over
+      // (POST /auth/add-role), so pros/realtors land directly on the Business/Brokerage
+      // step and property owners see only the fields that are actually new.
+      function hideEl(el) { if (el) el.style.display = 'none'; }
+      function enterAddMode(role, user) {
+        window.__ppAddMode = true;
+        var whoami = 'Signed in as <b>' + (user.email || '') + '</b> — your name, contact info, and password carry over.';
+        if (role === 'homeowner') {
+          var box = document.querySelector('#page-signup-homeowner .form-box');
+          hideEl(box.querySelector('.social-btns'));
+          hideEl(box.querySelector('.divider'));
+          var first = box.querySelector('input[placeholder="First name"]');
+          if (first) hideEl(first.closest('.form-row'));
+          ['input[type="email"]', 'input[type="tel"]', '#hw-pw'].forEach(function (sel) {
+            var el = box.querySelector(sel);
+            if (el) hideEl(el.closest('.form-group'));
+          });
+          var t = box.querySelector('.form-title'); if (t) t.textContent = 'Add a Property Owner portal';
+          var s = box.querySelector('.form-sub'); if (s) s.innerHTML = whoami;
+          showPage('page-signup-homeowner');
+        } else if (role === 'pro') {
+          hideEl(document.getElementById('p-s1'));
+          hideEl(document.getElementById('p-l1'));
+          curPro = 2; _goProStep(2);
+          var wrappedPro = window.goProStep;
+          window.goProStep = function (step) { wrappedPro(Math.max(2, step)); };
+          var ps = document.querySelector('#p-c2 .form-sub'); if (ps) ps.innerHTML = whoami;
+          showPage('page-signup-pro');
+        } else if (role === 'realtor') {
+          hideEl(document.getElementById('r-s1'));
+          hideEl(document.getElementById('r-l1'));
+          curRt = 2; _goRealtorStep(2);
+          var wrappedRt = window.goRealtorStep;
+          window.goRealtorStep = function (step) { wrappedRt(Math.max(2, step)); };
+          var rs = document.querySelector('#r-c2 .form-sub'); if (rs) rs.innerHTML = whoami;
+          showPage('page-signup-realtor');
+        }
+      }
+      var addRoleParam = PP.ui.param('add');
+      if (['homeowner', 'pro', 'realtor'].indexOf(addRoleParam) !== -1) {
+        var SIGNUP_PAGE = { homeowner: 'page-signup-homeowner', pro: 'page-signup-pro', realtor: 'page-signup-realtor' };
+        PP.api.auth.me().then(function (r) {
+          if (r && r.user && r.user.role !== 'admin') {
+            // Already holding an account for this role (stale "+ Create" link)?
+            // Just re-authenticate into it instead of showing the wizard.
+            PP.api.auth.accounts().then(function (accs) {
+              var has = ((accs && accs.accounts) || []).some(function (a) { return a.role === addRoleParam; });
+              if (has) {
+                PP.api.auth.switchRole(addRoleParam)
+                  .then(function () { location.replace(PP.auth.dashboardFor(addRoleParam)); })
+                  .catch(function () { enterAddMode(addRoleParam, r.user); });
+              } else {
+                enterAddMode(addRoleParam, r.user);
+              }
+            }).catch(function () { enterAddMode(addRoleParam, r.user); });
+          } else {
+            showPage(SIGNUP_PAGE[addRoleParam]); // not signed in → regular full signup
+          }
+        }).catch(function () {
+          showPage(SIGNUP_PAGE[addRoleParam]); // no session → regular full signup
+        });
+      }
+
+      // Surface an OAuth error passed back via ?error=… from the Google callback.
+      var oauthErr = PP.ui.param('error');
+      if (oauthErr) PP.ui.toast(oauthErr, 'error');
+
+      // Google sign-in on a 2FA-enabled account bounces back here with a ticket —
+      // finish with the same emailed-code modal as password login.
+      var oauthTwofa = PP.ui.param('twofa');
+      var oauthHint = PP.ui.param('hint') || '';
+      if (oauthTwofa) {
+        history.replaceState(null, '', location.pathname); // don't leave the ticket in the URL
+        show2faModal(oauthTwofa, oauthHint);
+      }
+
+      // The Property Pros logo (top-left) goes home — this is the unauthenticated login page.
+      [].slice.call(document.querySelectorAll('.left-brand')).forEach(function (el) {
+        el.style.cursor = 'pointer';
+        el.addEventListener('click', function () { location.href = 'index.html'; });
+      });
+
+      // Submit login on Enter from the password field.
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && document.getElementById('page-login').classList.contains('active')) {
+          var pw = document.getElementById('login-pw');
+          if (document.activeElement === pw || (document.activeElement && document.activeElement.type === 'email')) {
+            e.preventDefault();
+            PP.pages.login(document.getElementById('login-btn'));
+          }
+        }
+      });
+    })();
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

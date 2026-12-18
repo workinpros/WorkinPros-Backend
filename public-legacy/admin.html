@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex" />
+<title>Admin — Property Pros</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+       background:#0f172a;color:#94a3b8;min-height:100vh;display:flex;align-items:center;justify-content:center}
+  .box{text-align:center}
+  .logo{width:44px;height:44px;border-radius:11px;background:#6366f1;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;margin:0 auto 14px}
+  .spin{width:22px;height:22px;border:3px solid rgba(255,255,255,.15);border-top-color:#6366f1;border-radius:50%;margin:14px auto 0;animation:s .8s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="logo">PP</div>
+    <div>Loading admin console…</div>
+    <div class="spin"></div>
+  </div>
+  <script src="/assets/app/api.js"></script>
+  <script>
+    // /admin entry point: route to the dashboard when signed in as an admin, else to the
+    // password-only admin login. (Admins never authenticate via Google.)
+    (function () {
+      window.PP.api.auth.me()
+        .then(function (res) {
+          if (res && res.user && res.user.role === 'admin') location.replace('admin-dashboard');
+          else location.replace('admin-login');
+        })
+        .catch(function () { location.replace('admin-login'); });
+    })();
+  </script>
+</body>
+</html>

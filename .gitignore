@@ -1,0 +1,28 @@
+# Secrets — never commit (Claude condition 1, Dec 17 2026)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.client-deploy.env
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+*.key
+
+# Dependencies and build output
+node_modules/
+dist/
+.wrangler/
+
+# Database backups and dumps
+*.sql.bak
+prod-*.sql
+*-backup.sql
+workinpros-backups/
+
+# History copies (the .before-* snapshots)
+*.before-*
+
+# OS junk
+.DS_Store

@@ -1,0 +1,46 @@
+name: TestFlight
+
+# Builds the iOS app on EAS and uploads it to TestFlight.
+# Run it from the Actions tab (Run workflow) or by pushing to the `testflight` branch.
+# Needs the EXPO_TOKEN repository secret.
+on:
+  workflow_dispatch:
+  push:
+    branches: [testflight]
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Tests
+        run: npm test
+
+      - name: Set up EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build and submit to TestFlight
+        run: eas build --platform ios --profile production --non-interactive --auto-submit --no-wait

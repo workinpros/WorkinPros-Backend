@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — Property Pros</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  :root{
+    --chrome:#0f172a; --chrome2:#1e293b; --chrome-line:rgba(255,255,255,.08);
+    --accent:#6366f1; --accent-soft:#eef2ff;
+    --ink:#0f172a; --slate:#475569; --muted:#94a3b8;
+    --line:#e2e8f0; --bg:#f1f5f9; --card:#fff; --soft:#f8fafc;
+    --green:#16a34a; --green-soft:#f0fdf4;
+    --red:#dc2626; --red-soft:#fef2f2;
+    --gold:#b45309; --gold-soft:#fff7ed;
+    --amber:#d97706; --amber-soft:#fffbeb;
+    --inactive:rgba(255,255,255,.62);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{text-decoration:none;color:inherit}
+
+  /* Header */
+  header{position:sticky;top:0;z-index:40;height:60px;background:var(--chrome);
+         display:flex;align-items:center;gap:14px;padding:0 18px;color:#fff;
+         border-bottom:1px solid var(--chrome-line)}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:800}
+  .logo .mark{width:30px;height:30px;border-radius:8px;background:var(--accent);
+              display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+  .logo .tag{font-size:10px;font-weight:700;color:var(--accent);border:1px solid var(--accent);
+             padding:1px 7px;border-radius:20px;letter-spacing:.5px;margin-left:2px}
+  .gsearch{flex:1;max-width:420px;display:flex;align-items:center;gap:9px;
+           background:var(--chrome2);border-radius:10px;padding:9px 13px;margin:0 6px}
+  .gsearch i{width:16px;height:16px;color:var(--muted)}
+  .gsearch input{background:transparent;border:0;outline:0;color:#fff;font-size:13.5px;width:100%;font-family:inherit}
+  .gsearch input::placeholder{color:var(--muted)}
+  .h-spacer{flex:1}
+  .icon-btn{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;color:#fff;
+            cursor:pointer;position:relative;background:transparent;border:0}
+  .icon-btn:hover{background:rgba(255,255,255,.1)}
+  .dot{position:absolute;top:8px;right:9px;min-width:15px;height:15px;border-radius:9px;background:var(--red);
+       border:2px solid var(--chrome);font-size:8.5px;font-weight:800;display:grid;place-items:center;padding:0 2px}
+  .me{display:flex;align-items:center;gap:9px}
+  .me .avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;
+              display:grid;place-items:center;font-weight:700;font-size:12px}
+  .me .who{font-size:12.5px}.me .who b{display:block;font-weight:700}.me .who span{color:var(--muted);font-size:11px}
+  .hamburger{display:none}
+
+  .shell{display:flex;min-height:calc(100vh - 60px)}
+  aside{width:228px;flex-shrink:0;background:var(--chrome);color:#fff;padding:16px 12px;
+        position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto}
+  .sec-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+             font-weight:700;margin:16px 10px 6px}
+  .sec-label:first-child{margin-top:0}
+  .nav-link{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;
+            color:var(--inactive);font-size:13.5px;font-weight:500;margin-bottom:2px;cursor:pointer;width:100%;
+            background:transparent;border:0;text-align:left;font-family:inherit}
+  .nav-link:hover{background:rgba(255,255,255,.07);color:#fff}
+  .nav-link.active{background:var(--accent);color:#fff;font-weight:600}
+  .nav-link i{width:18px;height:18px}
+  .nav-link .pill{margin-left:auto;background:var(--red);color:#fff;font-size:10px;font-weight:800;
+                  min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px}
+
+  main{flex:1;padding:24px clamp(16px,3.5vw,34px);max-width:1180px;width:100%}
+  .panel{display:none}.panel.active{display:block}
+  .ph{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+  .ph h1{font-size:23px;font-weight:800;letter-spacing:-.4px}
+  .ph p{color:var(--slate);font-size:13.5px;margin-top:2px}
+  .ph .right{margin-left:auto}
+
+  /* Stat cards */
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .stat .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;margin-bottom:10px}
+  .stat .ic i{width:18px;height:18px}
+  .stat .num{font-size:24px;font-weight:800;letter-spacing:-.5px}
+  .stat .lbl{font-size:12px;color:var(--muted);margin-top:1px;font-weight:600}
+  .stat .sub{font-size:11px;color:var(--green);margin-top:6px;font-weight:600;display:flex;align-items:center;gap:3px}
+  .stat .sub i{width:12px;height:12px}
+  .ic.indigo{background:var(--accent-soft);color:var(--accent)}
+  .ic.green{background:var(--green-soft);color:var(--green)}
+  .ic.red{background:var(--red-soft);color:var(--red)}
+  .ic.gold{background:var(--gold-soft);color:var(--gold)}
+  .ic.amber{background:var(--amber-soft);color:var(--amber)}
+
+  /* Alerts */
+  .alert{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--line);
+         border-left:3px solid var(--red);border-radius:11px;padding:13px 16px;margin-bottom:12px}
+  .alert i{width:18px;height:18px;color:var(--red);flex-shrink:0}
+  .alert.amber{border-left-color:var(--amber)}.alert.amber i{color:var(--amber)}
+  .alert b{font-weight:700}.alert span{color:var(--slate);font-size:13.5px}
+  .alert button{margin-left:auto;background:var(--ink);color:#fff;border:0;border-radius:8px;
+                padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+
+  .two-col{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h3{font-size:14px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+  .card h3 .mini{font-size:11.5px;color:var(--muted);font-weight:600}
+
+  /* Bar chart */
+  .bars{display:flex;align-items:flex-end;gap:14px;height:150px;padding-top:8px}
+  .bargroup{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+  .bar{width:60%;border-radius:6px 6px 0 0;background:var(--accent);transition:.3s}
+  .bargroup .bval{font-size:11px;font-weight:700;color:var(--ink)}
+  .bargroup .blab{font-size:10.5px;color:var(--muted);font-weight:600;text-align:center}
+
+  /* Activity feed */
+  .feed{display:flex;flex-direction:column}
+  .fitem{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .fitem:last-child{border-bottom:0}
+  .fic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex-shrink:0}
+  .fic i{width:15px;height:15px}
+  .fitem .ft{font-size:13px}.fitem .ft b{font-weight:700}
+  .fitem .fd{font-size:11.5px;color:var(--muted);margin-top:1px}
+
+  /* Filters */
+  .filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .pills{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:10px}
+  .fpill{padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--slate);
+         cursor:pointer;border:0;background:transparent;font-family:inherit}
+  .fpill.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.07)}
+  .fsearch{flex:1;min-width:180px;display:flex;align-items:center;gap:8px;background:var(--card);
+           border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+  .fsearch i{width:15px;height:15px;color:var(--muted)}
+  .fsearch input{border:0;outline:0;font-size:13px;width:100%;font-family:inherit;color:var(--ink)}
+  select.fsel{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;
+              font-family:inherit;background:#fff;color:var(--ink)}
+
+  /* Table */
+  /* overflow-x:auto (not hidden): if a table still can't fit, it scrolls inside the card
+     instead of clipping the rightmost columns off the page. */
+  .tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  thead th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);
+           font-weight:700;padding:12px 10px;border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap}
+  thead th:first-child,tbody td:first-child{padding-left:16px}
+  thead th:last-child,tbody td:last-child{padding-right:16px}
+  tbody td{padding:13px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}
+  /* Long titles/addresses/emails truncate with an ellipsis instead of widening the table
+     (the View modal always shows the full record). */
+  tbody td .uname,tbody td .uemail{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:var(--soft)}
+  .ucell{display:flex;align-items:center;gap:11px}
+  .uav{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex-shrink:0}
+  .uname{font-weight:700}.uemail{font-size:11.5px;color:var(--muted)}
+  .rbadge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap}
+  .rbadge.homeowner{background:var(--green-soft);color:var(--green)}
+  .rbadge.pro{background:var(--red-soft);color:var(--red)}
+  .rbadge.realtor{background:var(--gold-soft);color:var(--gold)}
+  .sbadge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap}
+  .sbadge::before{content:"";width:6px;height:6px;border-radius:50%}
+  .sbadge.active{background:var(--green-soft);color:var(--green)}.sbadge.active::before{background:var(--green)}
+  .sbadge.suspended{background:var(--amber-soft);color:var(--amber)}.sbadge.suspended::before{background:var(--amber)}
+  .sbadge.banned{background:var(--red-soft);color:var(--red)}.sbadge.banned::before{background:var(--red)}
+  .row-actions{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap}
+  .ab{font-size:12px;font-weight:600;padding:6px 11px;border-radius:8px;cursor:pointer;border:1px solid var(--line);
+      background:#fff;color:var(--slate);font-family:inherit;display:inline-flex;align-items:center;gap:5px}
+  .ab:hover{background:var(--soft)}
+  .ab i{width:13px;height:13px}
+  .ab.warn{color:var(--amber);border-color:#fde68a}.ab.warn:hover{background:var(--amber-soft)}
+  .ab.danger{color:#fff;background:var(--red);border-color:var(--red)}.ab.danger:hover{background:#b91c1c}
+  .ab.good{color:#fff;background:var(--green);border-color:var(--green)}.ab.good:hover{background:#15803d}
+
+  /* Report cards */
+  .rep{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:12px}
+  .rep .rtop{display:flex;gap:12px;align-items:flex-start}
+  .rep .rtype{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;background:var(--red-soft);color:var(--red)}
+  .rep .rtype i{width:18px;height:18px}
+  .rep .rtitle{font-weight:700;font-size:14px}
+  .rep .rmeta{font-size:12px;color:var(--muted);margin-top:2px}
+  .rep .rreason{font-size:13px;color:var(--slate);background:var(--soft);border-radius:9px;
+                padding:9px 12px;margin-top:11px;border-left:3px solid var(--line)}
+  .rep .ractions{display:flex;gap:8px;margin-top:13px;flex-wrap:wrap}
+
+  .empty{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty i{width:34px;height:34px;color:var(--green);margin-bottom:8px}
+  .empty b{display:block;color:var(--ink);font-weight:700;margin-bottom:2px}
+
+  /* Modal */
+  .scrim{position:fixed;inset:0;background:rgba(15,23,42,.55);opacity:0;visibility:hidden;
+         transition:.2s;z-index:80;display:grid;place-items:center;padding:20px}
+  .scrim.open{opacity:1;visibility:visible}
+  .modal{background:#fff;border-radius:18px;max-width:440px;width:100%;padding:24px;
+         transform:translateY(10px);transition:.2s}
+  .scrim.open .modal{transform:translateY(0)}
+  .modal .micon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px}
+  .modal h2{font-size:18px;font-weight:800}
+  .modal p{font-size:13.5px;color:var(--slate);margin-top:6px;line-height:1.6}
+  .modal label{display:block;font-size:12px;font-weight:600;color:var(--slate);margin:16px 0 6px}
+  .modal textarea,.modal select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+        font-size:13.5px;font-family:inherit;resize:vertical;color:var(--ink)}
+  .modal textarea{min-height:74px}
+  .mfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+  .mbtn{padding:10px 16px;border-radius:10px;font-size:13.5px;font-weight:600;cursor:pointer;
+        border:1px solid var(--line);background:#fff;color:var(--slate);font-family:inherit}
+  .mbtn.solid{border:0;color:#fff}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(150%);
+         background:var(--chrome);color:#fff;padding:13px 20px;border-radius:11px;font-size:13.5px;font-weight:600;
+         display:flex;align-items:center;gap:10px;box-shadow:0 14px 34px rgba(0,0,0,.3);transition:.3s;z-index:90}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast i{width:18px;height:18px}
+
+  /* Drawer */
+  .dscrim{position:fixed;inset:0;background:rgba(15,23,42,.5);opacity:0;visibility:hidden;transition:.25s;z-index:50}
+  .dscrim.open{opacity:1;visibility:visible}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:264px;background:var(--chrome);color:#fff;
+          transform:translateX(100%);transition:.28s;z-index:60;padding:16px 12px;overflow-y:auto}
+  .drawer.open{transform:translateX(0)}
+  .drawer .dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:0 4px}
+
+  @media(max-width:1000px){
+    .stat-grid{grid-template-columns:repeat(2,1fr)}
+    .two-col{grid-template-columns:1fr}
+  }
+  @media(max-width:840px){
+    aside{display:none}.hamburger{display:grid}.gsearch{display:none}.me .who{display:none}
+    .row-actions{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <button class="icon-btn hamburger" onclick="openDrawer()"><i data-lucide="menu"></i></button>
+  <a class="logo" href="#"><span class="mark">PP</span> Property&nbsp;Pros <span class="tag">ADMIN</span></a>
+  <div class="gsearch" style="position:relative"><i data-lucide="search"></i><input id="gsearch-input" placeholder="Search users, projects, reports…" autocomplete="off" /><div id="gsearch-drop" hidden style="position:absolute;top:calc(100% + 6px);left:0;right:0;background:#1e293b;border:1px solid rgba(255,255,255,.12);border-radius:12px;max-height:360px;overflow-y:auto;z-index:200;box-shadow:0 12px 40px rgba(0,0,0,.35)"></div></div>
+  <div class="h-spacer"></div>
+  <button class="icon-btn" onclick="showPanel('reports')"><i data-lucide="flag"></i><span class="dot" id="hdrReports" style="display:none"></span></button>
+  <div class="me"><div class="avatar">AD</div><div class="who"><b>Admin</b><span>Owner</span></div></div>
+</header>
+
+<div class="shell">
+  <aside id="sidebar"></aside>
+
+  <main>
+    <!-- OVERVIEW -->
+    <section class="panel active" id="overview">
+      <div class="ph"><div><h1>Overview</h1><p>Everything happening across Property Pros, at a glance.</p></div>
+        <div class="right"><div style="font-size:12.5px;color:var(--muted);font-weight:600">Last 7 days</div></div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="ic indigo"><i data-lucide="users"></i></div><div class="num" id="sTotal">0</div><div class="lbl">Total users</div></div>
+        <div class="stat"><div class="ic green"><i data-lucide="home"></i></div><div class="num" id="sHome">0</div><div class="lbl">Property Owners</div></div>
+        <div class="stat"><div class="ic red"><i data-lucide="hammer"></i></div><div class="num" id="sPro">0</div><div class="lbl">Service pros</div></div>
+        <div class="stat"><div class="ic gold"><i data-lucide="key-round"></i></div><div class="num" id="sReal">0</div><div class="lbl">Realtors</div></div>
+        <div class="stat"><div class="ic indigo"><i data-lucide="clipboard-list"></i></div><div class="num" id="sProjects">0</div><div class="lbl">Active projects</div></div>
+        <div class="stat"><div class="ic indigo"><i data-lucide="zap"></i></div><div class="num" id="sQuickJobs">0</div><div class="lbl">Open Quick Jobs</div></div>
+        <div class="stat"><div class="ic green"><i data-lucide="badge-dollar-sign"></i></div><div class="num" id="sRevenue">$0</div><div class="lbl">Est. monthly revenue</div></div>
+        <div class="stat"><div class="ic red"><i data-lucide="flag"></i></div><div class="num" id="sReports">0</div><div class="lbl">Open reports</div></div>
+      </div>
+
+      <div id="alertHost"></div>
+
+      <div class="two-col" style="margin-top:4px">
+        <div class="card">
+          <h3>Platform breakdown <span class="mini">live totals</span></h3>
+          <div class="bars" id="overviewBars">
+            <div class="bargroup"><div class="bval">0</div><div class="bar" style="height:0%"></div><div class="blab">Property Owners</div></div>
+            <div class="bargroup"><div class="bval">0</div><div class="bar" style="height:0%"></div><div class="blab">Pros</div></div>
+            <div class="bargroup"><div class="bval">0</div><div class="bar" style="height:0%"></div><div class="blab">Realtors</div></div>
+            <div class="bargroup"><div class="bval">0</div><div class="bar" style="height:0%"></div><div class="blab">Projects</div></div>
+            <div class="bargroup"><div class="bval">0</div><div class="bar" style="height:0%"></div><div class="blab">Quick Jobs</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Recent signups</h3>
+          <div class="feed" id="recentFeed">
+            <div class="empty"><i data-lucide="users"></i><b>No users yet</b>New signups will appear here.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- USERS -->
+    <section class="panel" id="users">
+      <div class="ph"><div><h1>Users</h1><p>Search, review, and take action on accounts. Banning removes a user's access immediately.</p></div></div>
+      <div class="filters">
+        <div class="pills" id="rolePills">
+          <button class="fpill on" data-role="all">All</button>
+          <button class="fpill" data-role="homeowner">Property Owners</button>
+          <button class="fpill" data-role="pro">Pros</button>
+          <button class="fpill" data-role="realtor">Realtors</button>
+        </div>
+        <select class="fsel" id="statusFilter">
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="suspended">Suspended</option>
+          <option value="banned">Banned</option>
+        </select>
+        <div class="fsearch"><i data-lucide="search"></i><input id="userSearch" placeholder="Search by name or email…"></div>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>User</th><th>Role</th><th>Joined</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PRO APPROVALS -->
+    <section class="panel" id="approvals">
+      <div class="ph"><div><h1>Pro approvals</h1><p>Contractors who submitted verification documents. Review and approve or deny each one.</p></div></div>
+      <div id="verHost"></div>
+    </section>
+
+    <!-- PAYMENT CLAIMS -->
+    <section class="panel" id="claims">
+      <div class="ph"><div><h1>Payment claims</h1><p>Property Owners disputing held escrow (e.g. pro never showed). Refund withheld funds back to the client, or deny the claim.</p></div>
+        <div class="right">
+          <div class="pills" id="claimStatusPills">
+            <button class="fpill on" data-status="open">Open</button>
+            <button class="fpill" data-status="all">All</button>
+            <button class="fpill" data-status="refunded">Refunded</button>
+            <button class="fpill" data-status="denied">Denied</button>
+          </div>
+        </div>
+      </div>
+      <div id="claimHost"></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section class="panel" id="reports">
+      <div class="ph"><div><h1>Reports &amp; moderation</h1><p>Flagged users, reviews, and content reported by the community. Resolve each one.</p></div></div>
+      <div id="reportHost"></div>
+    </section>
+
+    <!-- CHARITIES -->
+    <section class="panel" id="charities">
+      <div class="ph"><div><h1>Charities</h1><p>Approve nominated Rhode Island nonprofits for the Plus™ donation program.</p></div></div>
+      <div class="card" style="margin-bottom:16px">
+        <h3>Pending nominations</h3>
+        <div id="charityHost"></div>
+      </div>
+      <div class="card">
+        <h3>Approved charities</h3>
+        <div class="feed" id="approvedCharities">
+          <div class="empty"><i data-lucide="heart-handshake"></i><b>None approved yet</b>Approved nonprofits will appear here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUBSCRIPTIONS -->
+    <section class="panel" id="subs">
+      <div class="ph"><div><h1>Subscriptions</h1><p>Paid plans and recent billing events across the platform.</p></div></div>
+      <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat"><div class="ic red"><i data-lucide="hammer"></i></div><div class="num" id="sSubPro">0</div><div class="lbl" id="sSubProLbl">Active Pro plans</div></div>
+        <div class="stat"><div class="ic gold"><i data-lucide="key-round"></i></div><div class="num" id="sSubRealtor">0</div><div class="lbl" id="sSubRealtorLbl">Active Realtor plans</div></div>
+        <div class="stat"><div class="ic green"><i data-lucide="badge-dollar-sign"></i></div><div class="num" id="sSubRevenue">$0</div><div class="lbl">Estimated monthly revenue</div></div>
+      </div>
+
+      <!-- PLAN PRICING — admin-set, applies platform-wide. Saving a new price: new signups pay
+           it immediately, every existing subscriber is rolled to it (charged from their NEXT
+           billing cycle, no proration) and gets an in-app + email alert about the change. -->
+      <div class="card" style="margin-bottom:16px">
+        <h3 style="margin-bottom:4px">Plan pricing</h3>
+        <p style="font-size:12px;color:#64748b;font-weight:600;margin-bottom:14px">
+          Changing a price updates signup &amp; billing pages instantly, moves every active subscriber to the
+          new amount starting with their <b>next billing cycle</b> (no mid-cycle charge), and notifies each
+          of them by email and in-app.
+        </p>
+        <div id="planPriceHost" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div style="padding:20px;text-align:center;color:#94a3b8;font-weight:700;grid-column:1/-1">Loading…</div>
+        </div>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Account</th><th>Plan</th><th>Status</th><th>Renews</th></tr></thead>
+          <tbody id="subRows">
+            <tr><td colspan="4"><div class="empty"><i data-lucide="credit-card"></i><b>No subscriptions yet</b>Paid plans will appear here once pros and realtors subscribe.</div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TRANSACTIONS / DISPUTES -->
+    <section class="panel" id="transactions">
+      <div class="ph"><div><h1>Projects &amp; Quick Jobs</h1><p>Every posting on the marketplace with the people and money involved. Open one to review the full record, or cancel it to settle a dispute.</p></div></div>
+      <div class="filters">
+        <div class="pills" id="txnTypePills">
+          <button class="fpill on" data-type="projects">Projects</button>
+          <button class="fpill" data-type="quickjobs">Quick Jobs</button>
+        </div>
+        <select class="fsel" id="txnStatusFilter">
+          <option value="all">All statuses</option>
+          <option value="open">Open</option>
+          <option value="quoted">Quoted</option>
+          <option value="booked">Booked</option>
+          <option value="awarded">Awarded</option>
+          <option value="in_progress">In progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <div class="fsearch"><i data-lucide="search"></i><input id="txnSearch" placeholder="Search title, category, or person…"></div>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Item</th><th>Property Owner</th><th>Pro</th><th>Amount</th><th>Status</th><th>Posted</th><th style="text-align:right">Actions</th></tr></thead>
+          <tbody id="txnRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="services">
+      <div class="ph"><div><h1>Services</h1><p>Drag services between the two columns to control which ones require <b>Licensed &amp; Insured</b> verification before a contractor can receive those leads or bid a price. Approve custom services submitted by contractors below.</p></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:#374151;margin-bottom:10px">✅ Standard — no verification</div>
+          <div id="svc-standard" data-req="0" ondragover="event.preventDefault();this.style.borderColor='#b45309'" ondragleave="this.style.borderColor='#e5e7eb'" ondrop="ppSvcDrop(event,0)" style="min-height:220px;background:#f9fafb;border:1.5px dashed #e5e7eb;border-radius:12px;padding:12px;transition:border-color .15s"></div>
+        </div>
+        <div>
+          <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:#b45309;margin-bottom:10px">🛡️ Requires Licensed &amp; Insured verification</div>
+          <div id="svc-verified" data-req="1" ondragover="event.preventDefault();this.style.borderColor='#b45309'" ondragleave="this.style.borderColor='#fde68a'" ondrop="ppSvcDrop(event,1)" style="min-height:220px;background:#fffbeb;border:1.5px dashed #fde68a;border-radius:12px;padding:12px;transition:border-color .15s"></div>
+        </div>
+      </div>
+      <div style="margin-top:26px">
+        <div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:#374151;margin-bottom:10px">Custom services pending approval <span id="svc-pending-count"></span></div>
+        <div id="svc-pending"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="apikeys">
+      <div class="ph"><div><h1>API Keys</h1><p>Manage the integration keys the platform uses — no code or redeploy needed. Values are encrypted at rest in Cloudflare and never shown again: to change one, type a new value and Save. Changes take effect on the next request.</p></div></div>
+      <div id="adminNotifyHost"></div>
+      <div id="apiKeysHost"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Drawer -->
+<div class="dscrim" id="dscrim" onclick="closeDrawer()"></div>
+<nav class="drawer" id="drawer">
+  <div class="dhead"><div class="logo" style="color:#fff"><span class="mark">PP</span> Admin</div>
+    <button class="icon-btn" onclick="closeDrawer()"><i data-lucide="x"></i></button></div>
+  <div id="drawerNav"></div>
+</nav>
+
+<!-- Modal -->
+<div class="scrim" id="scrim">
+  <div class="modal">
+    <div class="micon" id="mIcon"></div>
+    <h2 id="mTitle"></h2>
+    <p id="mBody"></p>
+    <div id="mReasonWrap">
+      <label id="mReasonLabel">Reason (recorded on the account)</label>
+      <textarea id="mReason" placeholder="Add a short note…"></textarea>
+    </div>
+    <div class="mfoot">
+      <button class="mbtn" onclick="closeModal()">Cancel</button>
+      <button class="mbtn solid" id="mConfirm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><i data-lucide="check-circle"></i> <span id="toastMsg"></span></div>
+
+<script>
+/* ---------- Nav ---------- */
+function icons(){try{if(window.lucide)lucide.createIcons();}catch(e){}}
+const NAV=[
+  {sec:"Monitor",items:[
+    {id:"overview",label:"Overview",icon:"layout-dashboard"},
+    {id:"users",label:"Users",icon:"users"},
+    {id:"approvals",label:"Approvals",icon:"badge-check",badge:()=>verifications.length},
+    {id:"claims",label:"Payment claims",icon:"banknote",badge:()=>openClaimsCount},
+    {id:"reports",label:"Reports & moderation",icon:"flag",badge:()=>reports.length},
+  ]},
+  {sec:"Marketplace",items:[
+    {id:"transactions",label:"Projects & Quick Jobs",icon:"clipboard-list"},
+    {id:"services",label:"Services",icon:"list-checks",badge:()=>pendingServices},
+  ]},
+  {sec:"Business",items:[
+    {id:"subs",label:"Subscriptions",icon:"credit-card"},
+    {id:"charities",label:"Charities",icon:"heart-handshake",badge:()=>charities.length},
+  ]},
+  {sec:"Settings",items:[
+    {id:"apikeys",label:"API Keys",icon:"key-round"},
+  ]},
+];
+function renderNav(host){
+  host.innerHTML="";
+  NAV.forEach(group=>{
+    const l=document.createElement("div");l.className="sec-label";l.textContent=group.sec;host.appendChild(l);
+    group.items.forEach(it=>{
+      const b=document.createElement("button");
+      b.className="nav-link"+(it.id===currentPanel?" active":"");
+      const badge=it.badge&&it.badge()>0?`<span class="pill">${it.badge()}</span>`:"";
+      b.innerHTML=`<i data-lucide="${it.icon}"></i> ${it.label} ${badge}`;
+      b.onclick=()=>showPanel(it.id);
+      host.appendChild(b);
+    });
+  });
+  const lo=document.createElement("button");
+  lo.className="nav-link";
+  lo.style.cssText="margin-top:18px;border-top:1px solid rgba(255,255,255,.12);border-radius:0;padding-top:14px;color:#fca5a5";
+  lo.innerHTML=`<i data-lucide="log-out"></i> Log out`;
+  lo.onclick=async()=>{
+    try{ if(window.PP&&PP.api&&PP.api.auth) await PP.api.auth.logout(); }catch(e){}
+    try{ document.cookie="pp_authed=; Path=/; Max-Age=0; SameSite=Lax"; }catch(e){}
+    window.location="admin-login.html";
+  };
+  host.appendChild(lo);
+  icons();
+}
+let currentPanel="overview";
+function showPanel(id){
+  currentPanel=id;
+  document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));
+  renderNav(document.getElementById("sidebar"));
+  renderNav(document.getElementById("drawerNav"));
+  closeDrawer();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* ---------- Data (populated live from /api/admin/* after auth) ---------- */
+const palette={homeowner:"#16a34a",pro:"#dc2626",realtor:"#b45309"};
+let users=[];
+let reports=[];
+let charities=[];
+let verifications=[];
+let paymentClaims=[];
+let openClaimsCount=0;
+let claimStatusFilter='open';
+let servicesData=[]; let pendingServices=0;
+
+/* ---------- Render users ---------- */
+let roleFilter="all",statusFilter="all",searchTerm="";
+function renderUsers(){
+  const host=document.getElementById("userRows");
+  const list=users.filter(u=>
+    (roleFilter==="all"||u.role===roleFilter)&&
+    (statusFilter==="all"||u.status===statusFilter)&&
+    (u.name.toLowerCase().includes(searchTerm)||u.email.toLowerCase().includes(searchTerm))
+  );
+  if(!list.length){host.innerHTML=`<tr><td colspan="5"><div class="empty"><i data-lucide="search-x"></i><b>No users match</b>Try a different filter or search.</div></td></tr>`;icons();return;}
+  host.innerHTML=list.map(u=>{
+    let actions=`<button class="ab" onclick="viewUser(${u.id})"><i data-lucide="eye"></i> View</button>`;
+    if(u.status==="active") actions+=`<button class="ab warn" onclick="askAction('suspend',${u.id})"><i data-lucide="pause"></i> Suspend</button><button class="ab danger" onclick="askAction('ban',${u.id})"><i data-lucide="user-x"></i> Ban</button>`;
+    else if(u.status==="suspended") actions+=`<button class="ab good" onclick="askAction('reinstate',${u.id})"><i data-lucide="rotate-ccw"></i> Reinstate</button><button class="ab danger" onclick="askAction('ban',${u.id})"><i data-lucide="user-x"></i> Ban</button>`;
+    else actions+=`<button class="ab good" onclick="askAction('reinstate',${u.id})"><i data-lucide="rotate-ccw"></i> Reinstate</button>`;
+    const roleLabel=u.role==="homeowner"?"Property Owner":u.role==="pro"?"Pro":"Realtor";
+    return `<tr>
+      <td><div class="ucell"><div class="uav" style="background:${palette[u.role]}">${u.ini}</div>
+        <div><div class="uname">${u.name}</div><div class="uemail">${u.email}</div></div></div></td>
+      <td><span class="rbadge ${u.role}">${roleLabel}</span></td>
+      <td style="color:var(--slate)">${u.joined}</td>
+      <td><span class="sbadge ${u.status}">${u.status[0].toUpperCase()+u.status.slice(1)}</span></td>
+      <td><div class="row-actions">${actions}</div></td></tr>`;
+  }).join("");
+  icons();
+}
+function viewUser(id){const u=users.find(x=>x.id===id);showToast(`Opening ${u.name}'s account…`,"eye");}
+
+/* ---------- Render reports ---------- */
+function renderReports(){
+  const host=document.getElementById("reportHost");
+  if(!reports.length){host.innerHTML=`<div class="card"><div class="empty"><i data-lucide="check-circle"></i><b>All clear</b>No open reports right now.</div></div>`;icons();syncBadges();return;}
+  host.innerHTML=reports.map(r=>`
+    <div class="rep">
+      <div class="rtop">
+        <div class="rtype"><i data-lucide="${r.icon}"></i></div>
+        <div style="flex:1">
+          <div class="rtitle">${r.title}</div>
+          <div class="rmeta">About <b>${r.subject}</b> · reported by ${r.reporter}</div>
+        </div>
+      </div>
+      <div class="rreason">${r.reason}</div>
+      <div class="ractions">
+        <button class="ab" onclick="resolveReport(${r.id},'dismiss')"><i data-lucide="x"></i> Dismiss</button>
+        <button class="ab warn" onclick="resolveReport(${r.id},'warn')"><i data-lucide="alert-triangle"></i> Warn user</button>
+        ${r.userId?`<button class="ab warn" onclick="askAction('suspend','${r.userId}',${r.id})"><i data-lucide="pause"></i> Suspend user</button>
+        <button class="ab danger" onclick="askAction('ban','${r.userId}',${r.id})"><i data-lucide="user-x"></i> Ban user</button>`:""}
+      </div>
+    </div>`).join("");
+  icons();
+  syncBadges();
+}
+function resolveReport(id,kind){
+  const r=reports.find(x=>x.id===id);reports=reports.filter(x=>x.id!==id);
+  renderReports();
+  showToast(kind==="dismiss"?`Report dismissed`:`Warning sent to ${r.subject}`,kind==="dismiss"?"x":"alert-triangle");
+}
+
+/* ---------- Render charities ---------- */
+function renderCharities(){
+  const host=document.getElementById("charityHost");
+  if(!charities.length){host.innerHTML=`<div class="empty"><i data-lucide="check-circle"></i><b>Nothing pending</b>All nominations reviewed.</div>`;icons();syncBadges();return;}
+  host.innerHTML=charities.map(c=>`
+    <div class="fitem" style="align-items:center">
+      <div class="fic" style="background:var(--gold-soft);color:var(--gold)"><i data-lucide="heart-handshake"></i></div>
+      <div style="flex:1"><div class="ft"><b>${c.name}</b></div><div class="fd">Nominated by ${c.by} · ${c.date}</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="ab" onclick="resolveCharity(${c.id},false)"><i data-lucide="x"></i> Reject</button>
+        <button class="ab good" onclick="resolveCharity(${c.id},true)"><i data-lucide="check"></i> Approve</button>
+      </div>
+    </div>`).join("");
+  icons();syncBadges();
+}
+function resolveCharity(id,ok){
+  const c=charities.find(x=>x.id===id);charities=charities.filter(x=>x.id!==id);
+  renderCharities();
+  showToast(ok?`${c.name} approved`:`${c.name} rejected`,ok?"check-circle":"x");
+}
+
+/* ---------- Action modal (suspend / ban / reinstate) ---------- */
+let pending=null;
+const ACTIONS={
+  suspend:{title:"Suspend account",verb:"suspend",color:"#d97706",bg:"#fffbeb",icon:"pause-circle",
+    body:n=>`<b>${n}</b> will be temporarily blocked from posting, bidding, and messaging until reinstated. They keep their account.`,confirm:"Suspend"},
+  ban:{title:"Ban account",verb:"ban",color:"#dc2626",bg:"#fef2f2",icon:"user-x",
+    body:n=>`This removes <b>${n}</b>'s access to Property Pros immediately. Active projects and bids are withdrawn. Use this for serious or repeat violations.`,confirm:"Ban user"},
+  reinstate:{title:"Reinstate account",verb:"reinstate",color:"#16a34a",bg:"#f0fdf4",icon:"rotate-ccw",
+    body:n=>`<b>${n}</b>'s access will be fully restored and their status set back to active.`,confirm:"Reinstate"},
+};
+function askAction(action,userId,reportId){
+  const u=users.find(x=>x.id===userId); if(!u) return;
+  pending={action,userId,reportId};
+  const cfg=ACTIONS[action];
+  const mi=document.getElementById("mIcon");
+  mi.style.background=cfg.bg;mi.style.color=cfg.color;mi.innerHTML=`<i data-lucide="${cfg.icon}"></i>`;
+  document.getElementById("mTitle").textContent=cfg.title;
+  document.getElementById("mBody").innerHTML=cfg.body(u.name);
+  document.getElementById("mReasonWrap").style.display = action==="reinstate" ? "none":"block";
+  document.getElementById("mReason").value="";
+  const c=document.getElementById("mConfirm");
+  c.textContent=cfg.confirm;c.style.background=cfg.color;
+  document.getElementById("scrim").classList.add("open");
+  icons();
+}
+function closeModal(){document.getElementById("scrim").classList.remove("open");pending=null;}
+document.getElementById("mConfirm").onclick=()=>{
+  if(!pending) return;
+  const u=users.find(x=>x.id===pending.userId);
+  const map={suspend:"suspended",ban:"banned",reinstate:"active"};
+  u.status=map[pending.action];
+  if(pending.reportId){reports=reports.filter(r=>r.id!==pending.reportId);}
+  const verbPast={suspend:"suspended",ban:"banned",reinstate:"reinstated"}[pending.action];
+  closeModal();
+  renderUsers();renderReports();
+  showToast(`${u.name} has been ${verbPast}`, pending.action==="ban"?"user-x":pending.action==="reinstate"?"rotate-ccw":"pause-circle");
+};
+document.getElementById("scrim").addEventListener("click",e=>{if(e.target.id==="scrim")closeModal();});
+
+/* ---------- Alerts on overview ---------- */
+function renderAlerts(){
+  const host=document.getElementById("alertHost");let html="";
+  if(reports.length) html+=`<div class="alert"><i data-lucide="flag"></i><span><b>${reports.length} open report${reports.length>1?"s":""}</b> need review.</span><button onclick="showPanel('reports')">Review</button></div>`;
+  if(openClaimsCount) html+=`<div class="alert amber"><i data-lucide="banknote"></i><span><b>${openClaimsCount} payment claim${openClaimsCount>1?"s":""}</b> need review — refund held funds or deny.</span><button onclick="showPanel('claims')">Review</button></div>`;
+  if(charities.length) html+=`<div class="alert amber"><i data-lucide="heart-handshake"></i><span><b>${charities.length} charity nomination${charities.length>1?"s":""}</b> awaiting approval.</span><button onclick="showPanel('charities')">Review</button></div>`;
+  host.innerHTML=html;icons();
+}
+
+/* ---------- Badges ---------- */
+function syncBadges(){
+  const h=document.getElementById("hdrReports");
+  if(reports.length){h.style.display="grid";h.textContent=reports.length;}else{h.style.display="none";}
+  renderNav(document.getElementById("sidebar"));
+  renderNav(document.getElementById("drawerNav"));
+  renderAlerts();
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function showToast(msg,icon){
+  document.getElementById("toastMsg").textContent=msg;
+  const t=document.getElementById("toast");
+  t.querySelector("i").setAttribute("data-lucide",icon||"check-circle");
+  icons();
+  t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);
+}
+
+/* ---------- Drawer ---------- */
+function openDrawer(){document.getElementById("drawer").classList.add("open");document.getElementById("dscrim").classList.add("open");}
+function closeDrawer(){document.getElementById("drawer").classList.remove("open");document.getElementById("dscrim").classList.remove("open");}
+
+/* ---------- Filter wiring ---------- */
+document.getElementById("rolePills").addEventListener("click",e=>{
+  if(!e.target.classList.contains("fpill"))return;
+  document.querySelectorAll("#rolePills .fpill").forEach(p=>p.classList.remove("on"));
+  e.target.classList.add("on");roleFilter=e.target.dataset.role;renderUsers();
+});
+document.getElementById("statusFilter").addEventListener("change",e=>{statusFilter=e.target.value;renderUsers();});
+document.getElementById("userSearch").addEventListener("input",e=>{searchTerm=e.target.value.toLowerCase();renderUsers();});
+
+/* ---------- Init ---------- */
+renderNav(document.getElementById("sidebar"));
+renderNav(document.getElementById("drawerNav"));
+renderUsers();renderReports();renderCharities();renderAlerts();
+icons();
+</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Live admin dashboard: real users / reports / charities + working View + moderation ──
+    (function () {
+      // Clear the demo arrays immediately so no fake users/reports flash before auth resolves.
+      try { users = []; reports = []; charities = []; renderUsers(); renderReports(); renderCharities(); } catch (e) {}
+
+      var realUserId = {}, realReportId = {}, realCharityId = {};
+      function initials(n) { return (n || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase(); }
+      function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+      function set(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+      function setLabel(label, v) {
+        document.querySelectorAll('.stat').forEach(function (s) {
+          var l = s.querySelector('.lbl'), n = s.querySelector('.num');
+          if (l && n && l.textContent.trim().toLowerCase() === label.toLowerCase()) n.textContent = v;
+        });
+      }
+      function renderBars(d) {
+        var bars = [
+          { label: 'Property Owners', v: d.users.homeowners },
+          { label: 'Pros', v: d.users.pros },
+          { label: 'Realtors', v: d.users.realtors },
+          { label: 'Projects', v: d.active_projects },
+          { label: 'Quick Jobs', v: d.quick_jobs },
+        ];
+        var max = Math.max(1, Math.max.apply(null, bars.map(function (b) { return b.v; })));
+        var host = document.getElementById('overviewBars');
+        if (host) host.innerHTML = bars.map(function (b) {
+          return '<div class="bargroup"><div class="bval">' + b.v + '</div>' +
+            '<div class="bar" style="height:' + Math.round(b.v / max * 100) + '%"></div>' +
+            '<div class="blab">' + b.label + '</div></div>';
+        }).join('');
+      }
+      async function loadOverview() {
+        try {
+          var d = await PP.api.admin.overview();
+          set('sTotal', d.users.total.toLocaleString());
+          set('sHome', d.users.homeowners.toLocaleString());
+          set('sPro', d.users.pros.toLocaleString());
+          set('sReal', d.users.realtors.toLocaleString());
+          set('sProjects', d.active_projects);
+          set('sQuickJobs', d.quick_jobs);
+          set('sRevenue', PP.ui.money(d.est_monthly_revenue_cents || 0));
+          set('sReports', d.open_reports);
+          renderBars(d);
+        } catch (e) {}
+      }
+
+      async function loadUsers() {
+        try {
+          var res = await PP.api.admin.users({});
+          realUserId = {};
+          users = (res.users || []).map(function (u, i) {
+            var num = i + 1; realUserId[num] = u.id;
+            return { id: num, name: u.full_name || u.email, ini: initials(u.full_name || u.email),
+              email: u.email, role: u.role, joined: PP.ui.date(u.created_at), status: u.status,
+              created_at: u.created_at };
+          });
+          renderUsers();
+          renderRecentSignups();
+        } catch (e) { PP.ui.toast(e.message || 'Could not load users', 'error'); }
+      }
+      function renderRecentSignups() {
+        var host = document.getElementById('recentFeed');
+        if (!host) return;
+        if (!users.length) { host.innerHTML = '<div class="empty"><i data-lucide="users"></i><b>No users yet</b>New signups will appear here.</div>'; icons(); return; }
+        var roleLabel = { homeowner: 'a property owner', pro: 'a service pro', realtor: 'a realtor', admin: 'an admin' };
+        // Show the 3 newest; the full list lives in the Users tab (See all →).
+        host.innerHTML = users.slice(0, 3).map(function (u) {
+          return '<div class="fitem"><div class="fic" style="background:' + (palette[u.role] ? palette[u.role] + '22' : 'var(--accent-soft)') + ';color:' + (palette[u.role] || 'var(--accent)') + '"><i data-lucide="user-plus"></i></div>' +
+            '<div><div class="ft"><b>' + esc(u.name) + '</b> joined as ' + (roleLabel[u.role] || u.role) + '</div>' +
+            '<div class="fd">' + PP.ui.timeAgo(u.created_at) + '</div></div></div>';
+        }).join('') +
+          '<div style="display:flex;justify-content:flex-end;padding-top:10px">' +
+          '<a href="#" onclick="showPanel(\'users\');return false" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:var(--accent,#dc2626);text-decoration:none">See all ' + users.length + ' <i data-lucide="arrow-right" style="width:14px;height:14px"></i></a></div>';
+        icons();
+      }
+      async function loadApprovedCharities() {
+        var host = document.getElementById('approvedCharities');
+        if (!host) return;
+        try {
+          var res = await PP.api.admin.charities('approved');
+          var list = res.charities || [];
+          if (!list.length) { host.innerHTML = '<div class="empty"><i data-lucide="heart-handshake"></i><b>None approved yet</b>Approved nonprofits will appear here.</div>'; icons(); return; }
+          host.innerHTML = list.map(function (c) {
+            return '<div class="fitem"><div class="fic" style="background:var(--gold-soft);color:var(--gold)"><i data-lucide="check"></i></div>' +
+              '<div><div class="ft"><b>' + esc(c.name) + '</b></div><div class="fd">Approved' + (c.ein ? ' · EIN ' + esc(c.ein) : '') + '</div></div></div>';
+          }).join('');
+          icons();
+        } catch (e) {}
+      }
+      // Current plan pricing (admin-set overrides applied) — drives the pricing cards,
+      // the stat labels, the plan column, and the revenue estimate. Loaded before subscriptions.
+      // Each card shows the CURRENT price; "Change price" reveals the editor, and saving asks
+      // for confirmation before repricing every subscriber's next billing cycle.
+      var planPricing = {}; // plan -> { price_cents, interval, label, active_subscribers }
+      function perStr(interval) { return interval === 'year' ? '/yr' : '/mo'; }
+      var PLAN_META = {
+        pro_monthly: { title: 'Service Pro plan', icon: '🔨', color: '#dc2626' },
+        realtor_monthly: { title: 'Realtor plan', icon: '🏡', color: '#b45309' },
+      };
+      function renderPlanPricing() {
+        var host = document.getElementById('planPriceHost');
+        if (!host) return;
+        host.innerHTML = Object.keys(PLAN_META).map(function (plan) {
+          var p = planPricing[plan] || { price_cents: 0, interval: 'month', active_subscribers: 0 };
+          var m = PLAN_META[plan];
+          return '<div style="border:1px solid #e2e8f0;border-radius:12px;padding:16px">' +
+            '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">' +
+            '<span style="font-size:16px">' + m.icon + '</span>' +
+            '<span style="font-size:13px;font-weight:900;color:' + m.color + '">' + m.title + '</span>' +
+            '<span style="margin-left:auto;font-size:11px;font-weight:700;color:#64748b">' + p.active_subscribers + ' active subscriber' + (p.active_subscribers === 1 ? '' : 's') + '</span></div>' +
+            // Current price view + Change button
+            '<div id="pp-priceview-' + plan + '" style="display:flex;align-items:center;gap:10px">' +
+            '<span style="font-size:24px;font-weight:900;letter-spacing:-.5px">' + PP.ui.money(p.price_cents) + '</span>' +
+            '<span style="font-size:13px;font-weight:800;color:#64748b">' + perStr(p.interval) + ' · current price</span>' +
+            '<button onclick="ppEditPlanPrice(\'' + plan + '\')" ' +
+            'style="margin-left:auto;padding:9px 16px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit">Change price</button></div>' +
+            // Hidden editor (revealed by Change price)
+            '<div id="pp-priceedit-' + plan + '" style="display:none;align-items:center;gap:8px">' +
+            '<span style="font-size:15px;font-weight:900;color:#94a3b8">$</span>' +
+            '<input id="pp-price-' + plan + '" type="number" min="1" step="0.01" value="' + (p.price_cents / 100).toFixed(2) + '" ' +
+            'style="width:110px;padding:9px 12px;border:1px solid #e2e8f0;border-radius:9px;font-size:15px;font-weight:800;font-family:inherit">' +
+            '<span style="font-size:13px;font-weight:800;color:#64748b">' + perStr(p.interval) + '</span>' +
+            '<div style="margin-left:auto;display:flex;gap:6px">' +
+            '<button onclick="ppCancelPlanPrice(\'' + plan + '\')" ' +
+            'style="padding:9px 14px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit">Cancel</button>' +
+            '<button onclick="ppSavePlanPrice(\'' + plan + '\', this)" ' +
+            'style="padding:9px 16px;border-radius:9px;border:none;background:#0f172a;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit">Save price</button></div></div>' +
+            '<div style="font-size:11px;color:#94a3b8;font-weight:600;margin-top:8px">Charged from each subscriber’s next billing cycle · subscribers are notified automatically</div>' +
+            '</div>';
+        }).join('');
+      }
+      window.ppEditPlanPrice = function (plan) {
+        var v = document.getElementById('pp-priceview-' + plan);
+        var e = document.getElementById('pp-priceedit-' + plan);
+        if (v) v.style.display = 'none';
+        if (e) { e.style.display = 'flex'; var i = document.getElementById('pp-price-' + plan); if (i) i.focus(); }
+      };
+      window.ppCancelPlanPrice = function (plan) { renderPlanPricing(); };
+      window.ppSavePlanPrice = async function (plan, btn) {
+        var input = document.getElementById('pp-price-' + plan);
+        var dollars = parseFloat(input && input.value);
+        if (!isFinite(dollars) || dollars < 1) { PP.ui.toast('Enter a price of at least $1.00', 'error'); return; }
+        var p = planPricing[plan] || {};
+        var m = PLAN_META[plan] || { title: plan };
+        var n = (p.active_subscribers || 0);
+        if (Math.round(dollars * 100) === p.price_cents) { renderPlanPricing(); return; }
+        // "Are you sure" — this reprices real subscribers, so spell out exactly what happens.
+        if (!confirm('Are you sure you want to change the ' + m.title + ' price?\n\n' +
+          PP.ui.money(p.price_cents) + perStr(p.interval) + '  →  $' + dollars.toFixed(2) + perStr(p.interval) + '\n\n' +
+          n + ' active subscriber' + (n === 1 ? '' : 's') + ' will be charged the new price starting with their next billing cycle and notified now. New signups pay it immediately.')) return;
+        try {
+          await PP.ui.withButton(btn, function () { return PP.api.admin.setPlanPrice(plan, Math.round(dollars * 100)); });
+          PP.ui.toast('✓ Price updated — subscribers notified');
+          loadSubscriptions();
+        } catch (e) { PP.ui.toast(e.message || 'Could not update price', 'error'); }
+      };
+      async function loadSubscriptions() {
+        var host = document.getElementById('subRows');
+        try {
+          try {
+            var pp = await PP.api.admin.planPrices();
+            (pp.plans || []).forEach(function (p) { planPricing[p.plan] = p; });
+            renderPlanPricing();
+          } catch (e) { /* pricing card stays in loading state */ }
+          var priceOf = function (plan, fallback) { return (planPricing[plan] && planPricing[plan].price_cents) || fallback; };
+          var res = await PP.api.admin.subscriptions();
+          var subs = res.subscriptions || [];
+          var activePro = 0, activeRealtor = 0, revenue = 0;
+          subs.forEach(function (s) {
+            var live = s.status === 'active' || s.status === 'trialing';
+            if (live && s.plan === 'pro_monthly') { activePro++; revenue += priceOf('pro_monthly', 999); }
+            if (live && s.plan === 'realtor_monthly') { activeRealtor++; revenue += priceOf('realtor_monthly', 2499); }
+          });
+          set('sSubPro', activePro);
+          set('sSubRealtor', activeRealtor);
+          set('sSubRevenue', PP.ui.money(revenue));
+          set('sSubProLbl', 'Active Pro plans · ' + PP.ui.money(priceOf('pro_monthly', 999)) + '/mo');
+          set('sSubRealtorLbl', 'Active Realtor plans · ' + PP.ui.money(priceOf('realtor_monthly', 2499)) + '/mo');
+          if (host) {
+            if (!subs.length) {
+              host.innerHTML = '<tr><td colspan="4"><div class="empty"><i data-lucide="credit-card"></i><b>No subscriptions yet</b>Paid plans will appear here once pros and realtors subscribe.</div></td></tr>';
+            } else {
+              var planLabel = {
+                pro_monthly: 'Pro · ' + PP.ui.money(priceOf('pro_monthly', 999)) + '/mo',
+                realtor_monthly: 'Realtor · ' + PP.ui.money(priceOf('realtor_monthly', 2499)) + '/mo',
+              };
+              var statusClass = { active: 'active', trialing: 'active', past_due: 'suspended', canceled: 'banned', incomplete: 'suspended' };
+              host.innerHTML = subs.map(function (s) {
+                return '<tr><td><div class="uname">' + esc(s.full_name || s.email) + '</div><div class="uemail">' + esc(s.email) + '</div></td>' +
+                  '<td>' + (planLabel[s.plan] || esc(s.plan)) + '</td>' +
+                  '<td><span class="sbadge ' + (statusClass[s.status] || 'suspended') + '">' + esc(s.status) + '</span></td>' +
+                  '<td style="color:var(--slate)">' + (s.current_period_end ? PP.ui.date(s.current_period_end) : '—') + '</td></tr>';
+              }).join('');
+            }
+          }
+          icons();
+        } catch (e) {}
+      }
+      async function loadReports() {
+        try {
+          var res = await PP.api.admin.reports('open');
+          realReportId = {};
+          var ROLE_NAMES = { homeowner: 'Property Owner', pro: 'Pro', realtor: 'Realtor', admin: 'Admin' };
+          reports = (res.reports || []).map(function (r, i) {
+            var num = 1000 + i; realReportId[num] = r.id;
+            var subject = r.target_type === 'user' ? (r.target_name || r.target_id)
+              : (r.target_type === 'other' ? 'General issue' : r.target_id);
+            var reporter = r.reporter_name
+              ? esc(r.reporter_name) + (r.reporter_role ? ' (' + (ROLE_NAMES[r.reporter_role] || r.reporter_role) + ')' : '')
+              : 'Community';
+            return { id: num, type: r.target_type, icon: 'flag',
+              title: (r.target_type === 'other' ? 'Issue' : (r.target_type || 'item')) + ' reported',
+              subject: esc(subject), userId: r.target_type === 'user' ? r.target_id : null,
+              reporter: reporter, reason: esc(r.reason) };
+          });
+          renderReports();
+        } catch (e) {}
+      }
+      async function loadCharities() {
+        try {
+          var res = await PP.api.admin.charities('pending');
+          realCharityId = {};
+          charities = (res.charities || []).map(function (c, i) {
+            var num = 2000 + i; realCharityId[num] = c.id;
+            return { id: num, name: c.name, by: c.ein || 'nominee', date: PP.ui.timeAgo(c.created_at) };
+          });
+          renderCharities();
+        } catch (e) {}
+      }
+
+      // ── Working "View" → real user detail modal ──
+      function cell(label, val) {
+        return '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px">' +
+          '<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8">' + label + '</div>' +
+          '<div style="font-size:14px;font-weight:700;margin-top:2px;text-transform:capitalize">' + esc(val) + '</div></div>';
+      }
+      // Activity dossier rendering for the user-detail modal.
+      function actSection(title, rows) {
+        if (!rows.length) return '';
+        return '<div style="margin-top:14px"><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8;margin-bottom:6px">' + title + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:6px">' + rows.join('') + '</div></div>';
+      }
+      function actRow(main, meta) {
+        return '<div style="display:flex;justify-content:space-between;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 11px">' +
+          '<div style="font-size:13px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + main + '</div>' +
+          '<div style="font-size:12px;color:#64748b;font-weight:600;white-space:nowrap">' + meta + '</div></div>';
+      }
+      function stPill(s) {
+        var c = { open: '#2563eb', quoted: '#7c3aed', booked: '#0891b2', awarded: '#0891b2', in_progress: '#d97706', completed: '#16a34a', cancelled: '#dc2626', closed: '#64748b', sent: '#2563eb', accepted: '#16a34a', declined: '#dc2626', withdrawn: '#64748b', confirmed: '#0891b2' }[s] || '#64748b';
+        return '<span style="color:' + c + ';font-weight:800;text-transform:capitalize">' + esc((s || '').replace(/_/g, ' ')) + '</span>';
+      }
+      function activityHtml(a) {
+        var sections = '';
+        sections += actSection('Projects posted (' + a.projects.length + ')', a.projects.map(function (p) {
+          return actRow(esc(p.title || 'Project') + ' · ' + esc(p.category || ''), stPill(p.status) + ' · ' + (p.quote_count || 0) + ' quotes · ' + PP.ui.timeAgo(p.created_at));
+        }));
+        sections += actSection('Quick Jobs posted (' + a.quick_jobs.length + ')', a.quick_jobs.map(function (j) {
+          return actRow(esc(j.category || 'Quick Job'), stPill(j.status) + ' · ' + (j.bid_count || 0) + ' bids · ' + PP.ui.timeAgo(j.created_at));
+        }));
+        sections += actSection('Quotes given (' + a.quotes.length + ')', a.quotes.map(function (q) {
+          return actRow(esc(q.project_title || 'Project') + ' — ' + PP.ui.money(q.amount_cents), stPill(q.status) + ' · ' + PP.ui.timeAgo(q.created_at));
+        }));
+        sections += actSection('Quick Job bids given (' + a.bids.length + ')', a.bids.map(function (b) {
+          return actRow(esc(b.category || 'Quick Job') + ' — ' + PP.ui.money(b.amount_cents), stPill(b.status) + ' · ' + PP.ui.timeAgo(b.created_at));
+        }));
+        sections += actSection('Bookings (' + a.bookings.length + ')', a.bookings.map(function (b) {
+          return actRow(esc(b.title) + ' — ' + (b.amount_cents != null ? PP.ui.money(b.amount_cents) : '—'), stPill(b.status) + ' · as ' + esc(b.party));
+        }));
+        sections += actSection('Conversations (' + a.conversations.length + ')', a.conversations.map(function (c) {
+          return actRow('With ' + esc(c.other_name || 'user'), c.message_count + ' msgs · ' + c.sent_count + ' sent');
+        }));
+        var rv = a.reviews || { written: 0, received: 0 };
+        sections += actSection('Reviews', [actRow('Reviews written / received', rv.written + ' / ' + rv.received)]);
+        if (!sections) sections = '<div style="margin-top:14px;color:#94a3b8;font-size:13px;font-weight:600">No marketplace activity yet.</div>';
+        return sections;
+      }
+
+      window.viewUser = function (id) {
+        var u = users.find(function (x) { return x.id === id; });
+        if (!u) return;
+        var realId = realUserId[id] || '';
+        var canModerate = u.role !== 'admin';
+        var actions = '';
+        if (canModerate && u.status !== 'banned') actions += '<button class="ab warn" onclick="closeUserDetail();askAction(\'suspend\',' + u.id + ')"><i data-lucide="pause"></i> Suspend</button><button class="ab danger" onclick="closeUserDetail();askAction(\'ban\',' + u.id + ')"><i data-lucide="user-x"></i> Ban</button>';
+        if (u.status !== 'active') actions += '<button class="ab good" onclick="closeUserDetail();askAction(\'reinstate\',' + u.id + ')"><i data-lucide="rotate-ccw"></i> Reinstate</button>';
+        var prev = document.getElementById('pp-user-modal'); if (prev) prev.remove();
+        var ov = document.createElement('div');
+        ov.id = 'pp-user-modal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:88vh;overflow-y:auto;padding:24px;font-family:inherit">' +
+          '<div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">' +
+          '<div style="width:52px;height:52px;border-radius:50%;background:' + (palette[u.role] || '#6366f1') + ';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px">' + u.ini + '</div>' +
+          '<div style="min-width:0"><div style="font-size:18px;font-weight:900">' + esc(u.name) + '</div>' +
+          '<div style="font-size:13px;color:#64748b;overflow:hidden;text-overflow:ellipsis">' + esc(u.email) + '</div></div></div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px">' +
+          cell('Role', u.role) + cell('Status', u.status) + cell('Joined', u.joined) + cell('User ID', realId ? realId.slice(0, 8) + '…' : '—') +
+          '</div><div id="pp-user-activity" style="font-size:13px;color:#94a3b8;font-weight:600;padding:14px 2px">Loading activity…</div>' +
+          '<div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' +
+          actions + '<button class="ab" onclick="closeUserDetail()">Close</button></div></div>';
+        ov.addEventListener('click', function (e) { if (e.target === ov) closeUserDetail(); });
+        document.body.appendChild(ov);
+        if (window.lucide) lucide.createIcons();
+        if (realId) {
+          PP.api.admin.userActivity(realId).then(function (res) {
+            var host = document.getElementById('pp-user-activity');
+            if (host) { host.style.color = ''; host.style.fontWeight = ''; host.innerHTML = activityHtml(res.activity); if (window.lucide) lucide.createIcons(); }
+          }).catch(function () {
+            var host = document.getElementById('pp-user-activity');
+            if (host) host.textContent = 'Could not load activity.';
+          });
+        }
+      };
+      window.closeUserDetail = function () { var m = document.getElementById('pp-user-modal'); if (m) m.remove(); };
+
+      // ── Route the moderation confirm modal through the real API ──
+      var mc = document.getElementById('mConfirm');
+      if (mc) {
+        mc.onclick = async function () {
+          if (!pending) return;
+          var realId = realUserId[pending.userId] || (typeof pending.userId === 'string' ? pending.userId : null);
+          var reasonEl = document.getElementById('mReason');
+          var reason = reasonEl ? reasonEl.value : '';
+          try {
+            if (pending.action === 'suspend') await PP.api.admin.suspendUser(realId, reason);
+            else if (pending.action === 'ban') await PP.api.admin.banUser(realId, reason);
+            else await PP.api.admin.reinstateUser(realId, reason);
+            closeModal();
+            PP.ui.toast('Done');
+            loadUsers(); loadReports(); loadOverview();
+          } catch (e) { PP.ui.toast(e.message || 'Action failed', 'error'); }
+        };
+      }
+
+      window.resolveReport = async function (id, kind) {
+        var realId = realReportId[id]; if (!realId) return;
+        try { await PP.api.admin.resolveReport(realId, kind, ''); PP.ui.toast('Report resolved'); loadReports(); loadOverview(); }
+        catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+      };
+      window.resolveCharity = async function (id, ok) {
+        var realId = realCharityId[id]; if (!realId) return;
+        try { await (ok ? PP.api.admin.approveCharity(realId) : PP.api.admin.rejectCharity(realId)); PP.ui.toast(ok ? 'Approved' : 'Rejected'); loadCharities(); }
+        catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+      };
+
+      // Global search: open the marketplace panel pre-filtered to projects or quick jobs.
+      window.ppOpenTxnPanel = function (type) {
+        showPanel('transactions');
+        var pill = document.querySelector('#txnTypePills .fpill[data-type="' + (type === 'quickjobs' ? 'quickjobs' : 'projects') + '"]');
+        if (pill) pill.click();
+      };
+
+      // ── Transactions / disputes: all projects & quick jobs ──
+      var adminProjects = [], adminQuickJobs = [], txnType = 'projects', txnStatusF = 'all', txnSearchT = '';
+      async function loadAdminProjects() {
+        try { adminProjects = (await PP.api.admin.projects()).projects || []; renderTxns(); } catch (e) {}
+      }
+      async function loadAdminQuickJobs() {
+        try { adminQuickJobs = (await PP.api.admin.quickJobs()).quick_jobs || []; renderTxns(); } catch (e) {}
+      }
+      function txnAmount(t) {
+        if (t.accepted_amount_cents != null) return '<b>' + PP.ui.money(t.accepted_amount_cents) + '</b><div style="font-size:11px;color:#94a3b8">accepted</div>';
+        var n = txnType === 'projects' ? (t.quote_count || 0) : (t.bid_count || 0);
+        var word = txnType === 'projects' ? 'quote' : 'bid';
+        return n ? n + ' ' + word + (n === 1 ? '' : 's') : '<span style="color:#94a3b8">none</span>';
+      }
+      function cancellable(s) { return s !== 'cancelled' && s !== 'completed' && s !== 'closed'; }
+      function renderTxns() {
+        var host = document.getElementById('txnRows'); if (!host) return;
+        var src = txnType === 'projects' ? adminProjects : adminQuickJobs;
+        var list = src.filter(function (t) {
+          if (txnStatusF !== 'all' && t.status !== txnStatusF) return false;
+          if (!txnSearchT) return true;
+          var hay = ((t.title || '') + ' ' + (t.category || '') + ' ' + (t.owner_name || '') + ' ' + (t.owner_email || '') + ' ' + (t.pro_name || '') + ' ' + (t.pro_email || '')).toLowerCase();
+          return hay.indexOf(txnSearchT) !== -1;
+        });
+        if (!list.length) { host.innerHTML = '<tr><td colspan="7"><div class="empty"><i data-lucide="clipboard-list"></i><b>Nothing here</b>No ' + (txnType === 'projects' ? 'projects' : 'Quick Jobs') + ' match.</div></td></tr>'; icons(); return; }
+        host.innerHTML = list.map(function (t) {
+          var title = txnType === 'projects' ? (t.title || 'Project') : (t.category || 'Quick Job');
+          var sub = txnType === 'projects' ? (t.category || '') : ((t.description || '').slice(0, 40));
+          var act = '<button class="ab" onclick="viewTxn(\'' + t.id + '\')"><i data-lucide="eye"></i> View</button>';
+          if (cancellable(t.status)) act += '<button class="ab danger" onclick="cancelTxn(\'' + t.id + '\')"><i data-lucide="ban"></i> Cancel</button>';
+          return '<tr>' +
+            '<td><div class="uname">' + esc(title) + '</div><div class="uemail">' + esc(sub) + '</div></td>' +
+            '<td><div class="uname">' + esc(t.owner_name || '—') + '</div><div class="uemail">' + esc(t.owner_email || '') + '</div></td>' +
+            '<td>' + (t.pro_name ? '<div class="uname">' + esc(t.pro_name) + '</div><div class="uemail">' + esc(t.pro_email || '') + '</div>' : '<span style="color:#94a3b8">—</span>') + '</td>' +
+            '<td>' + txnAmount(t) + '</td>' +
+            '<td>' + stPill(t.status) + '</td>' +
+            '<td style="color:var(--slate)">' + PP.ui.date(t.created_at) + '</td>' +
+            '<td><div class="row-actions">' + act + '</div></td></tr>';
+        }).join('');
+        icons();
+      }
+      window.viewTxn = function (id) {
+        var src = txnType === 'projects' ? adminProjects : adminQuickJobs;
+        var t = src.find(function (x) { return x.id === id; }); if (!t) return;
+        var isProj = txnType === 'projects';
+        var title = isProj ? (t.title || 'Project') : (t.category || 'Quick Job');
+        var rows = [
+          cell('Type', isProj ? 'Project' : 'Quick Job'), cell('Status', (t.status || '').replace(/_/g, ' ')),
+          cell('Category', t.category || '—'), cell('Location', t.address || '—'),
+          cell('Posted', PP.ui.date(t.created_at)), cell('Last update', PP.ui.date(t.updated_at)),
+          cell('Property Owner', t.owner_name || '—'), cell('Property Owner email', t.owner_email || '—'),
+          cell('Pro', t.pro_name || 'Not assigned'), cell('Pro email', t.pro_email || '—'),
+          cell(isProj ? 'Quotes' : 'Bids', String(isProj ? (t.quote_count || 0) : (t.bid_count || 0))),
+          cell('Accepted amount', t.accepted_amount_cents != null ? PP.ui.money(t.accepted_amount_cents) : '—'),
+          cell('Total ' + (isProj ? 'quoted' : 'bid'), PP.ui.money(isProj ? (t.quoted_total_cents || 0) : (t.bid_total_cents || 0))),
+          cell('Booking', t.booking_status ? (t.booking_status + '').replace(/_/g, ' ') : '—'),
+        ];
+        var prev = document.getElementById('pp-txn-modal'); if (prev) prev.remove();
+        var ov = document.createElement('div');
+        ov.id = 'pp-txn-modal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px';
+        var cancelBtn = cancellable(t.status) ? '<button class="ab danger" onclick="closeTxn();cancelTxn(\'' + t.id + '\')"><i data-lucide="ban"></i> Cancel ' + (isProj ? 'project' : 'job') + '</button>' : '';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto;padding:24px;font-family:inherit">' +
+          '<div style="font-size:18px;font-weight:900;margin-bottom:4px">' + esc(title) + '</div>' +
+          '<div style="font-size:13px;color:#64748b;margin-bottom:16px">ID ' + esc((t.id + '').slice(0, 8)) + '…</div>' +
+          (isProj ? '' : ('<div style="font-size:13px;color:#475569;margin-bottom:14px">' + esc(t.description || '') + '</div>')) +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">' + rows.join('') + '</div>' +
+          '<div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">' + cancelBtn +
+          '<button class="ab" onclick="closeTxn()">Close</button></div></div>';
+        ov.addEventListener('click', function (e) { if (e.target === ov) closeTxn(); });
+        document.body.appendChild(ov);
+        if (window.lucide) lucide.createIcons();
+      };
+      window.closeTxn = function () { var m = document.getElementById('pp-txn-modal'); if (m) m.remove(); };
+      window.cancelTxn = async function (id) {
+        var isProj = txnType === 'projects';
+        var reason = prompt('Cancel this ' + (isProj ? 'project' : 'Quick Job') + '? Both parties are notified. Optional reason:', '');
+        if (reason === null) return;
+        try {
+          if (isProj) await PP.api.admin.cancelProject(id, reason); else await PP.api.admin.cancelQuickJob(id, reason);
+          PP.ui.toast('Cancelled');
+          if (isProj) loadAdminProjects(); else loadAdminQuickJobs();
+          loadOverview();
+        } catch (e) { PP.ui.toast(e.message || 'Could not cancel', 'error'); }
+      };
+      (function wireTxnFilters() {
+        var pills = document.getElementById('txnTypePills');
+        if (pills) pills.addEventListener('click', function (e) {
+          if (!e.target.classList.contains('fpill')) return;
+          pills.querySelectorAll('.fpill').forEach(function (p) { p.classList.remove('on'); });
+          e.target.classList.add('on'); txnType = e.target.dataset.type === 'quickjobs' ? 'quickjobs' : 'projects'; renderTxns();
+        });
+        var sf = document.getElementById('txnStatusFilter');
+        if (sf) sf.addEventListener('change', function (e) { txnStatusF = e.target.value; renderTxns(); });
+        var se = document.getElementById('txnSearch');
+        if (se) se.addEventListener('input', function (e) { txnSearchT = e.target.value.toLowerCase(); renderTxns(); });
+      })();
+
+      // ── Pro verification approvals ──
+      function fileLink(key, label) {
+        if (!key) return '';
+        return '<a href="' + PP.api.fileUrl(key) + '" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:800;color:#4f46e5;text-decoration:none;background:#eef2ff;border:1px solid #c7d2fe;border-radius:8px;padding:5px 10px">📄 ' + label + '</a>';
+      }
+      async function loadVerifications() {
+        try { var res = await PP.api.admin.verifications(); verifications = res.verifications || []; renderVerifications(); syncBadges(); } catch (e) {}
+      }
+
+      // ── Payment claims (held escrow disputes) ──
+      var CLAIM_REASON_LABELS = {
+        pro_no_show: 'Pro never showed',
+        work_not_done: 'Work not completed',
+        poor_quality: 'Poor quality work',
+        wrong_pro: 'Wrong pro / mismatch',
+        other: 'Other',
+      };
+      async function loadPaymentClaims() {
+        try {
+          var res = await PP.api.admin.paymentClaims(claimStatusFilter);
+          paymentClaims = res.claims || [];
+          openClaimsCount = res.open_count || 0;
+          renderPaymentClaims();
+          syncBadges();
+        } catch (e) {}
+      }
+      function renderPaymentClaims() {
+        var host = document.getElementById('claimHost'); if (!host) return;
+        if (!paymentClaims.length) {
+          host.innerHTML = '<div class="card"><div class="empty"><i data-lucide="banknote"></i><b>No claims here</b>Property Owner payment disputes will appear when submitted.</div></div>';
+          icons(); return;
+        }
+        host.innerHTML = paymentClaims.map(function (c) {
+          var money = PP.ui.money(c.amount_cents || 0);
+          var reason = CLAIM_REASON_LABELS[c.reason] || c.reason;
+          var held = c.charge_status === 'captured' && c.payout_status !== 'released';
+          var statusColor = c.status === 'open' ? '#b45309' : c.status === 'refunded' ? '#166534' : '#64748b';
+          var actions = '';
+          if (c.status === 'open') {
+            actions = '<div class="row-actions">' +
+              '<button class="ab good" onclick="refundClaim(\'' + c.id + '\')"><i data-lucide="undo-2"></i> Refund ' + money + '</button>' +
+              '<button class="ab danger" onclick="denyClaim(\'' + c.id + '\')"><i data-lucide="x"></i> Deny</button></div>';
+          }
+          return '<div class="card" style="margin-bottom:14px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
+            '<div><div style="font-size:16px;font-weight:900">' + esc(c.title || 'Job') +
+            ' <span style="font-size:12px;color:#64748b">· ' + esc(c.source_type === 'quick_job' ? 'Quick Job' : 'Project') + '</span></div>' +
+            '<div style="font-size:13px;color:#64748b;font-weight:600;margin-top:2px">Property Owner: ' + esc(c.homeowner_name || c.homeowner_email) +
+            ' · Pro: ' + esc(c.pro_name || c.pro_email) + '</div>' +
+            '<div style="font-size:12px;color:#94a3b8;font-weight:600;margin-top:2px">Submitted ' +
+            (c.created_at ? PP.ui.timeAgo(c.created_at) : '') +
+            ' · <span style="color:' + statusColor + ';font-weight:800">' + esc(c.status) + '</span>' +
+            (held ? ' · <span style="color:#166534;font-weight:800">funds held</span>' : '') +
+            '</div></div>' + actions + '</div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px">' +
+            cell('Amount held', money) +
+            cell('Reason', reason) +
+            cell('Payout status', c.payout_status || '—') +
+            '</div>' +
+            (c.details ? '<div style="margin-top:12px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;color:#92400e;line-height:1.45">' +
+              esc(c.details) + '</div>' : '') +
+            (c.admin_notes ? '<div style="margin-top:8px;font-size:12px;color:#64748b;font-weight:600">Admin notes: ' + esc(c.admin_notes) + '</div>' : '') +
+            '</div>';
+        }).join('');
+        icons();
+      }
+      window.refundClaim = async function (id) {
+        if (!confirm('Refund the held payment back to the property owner? This cancels the job and cannot be undone.')) return;
+        var notes = prompt('Optional note for the property owner (or leave blank):') || '';
+        try {
+          var res = await PP.api.admin.refundPaymentClaim(id, notes);
+          PP.ui.toast('✓ Refunded ' + PP.ui.money(res.refund_cents || 0) + ' to property owner');
+          loadPaymentClaims(); loadOverview();
+        } catch (e) { PP.ui.toast(e.message || 'Refund failed', 'error'); }
+      };
+      window.denyClaim = async function (id) {
+        var notes = prompt('Reason for denying (shown to the property owner):') || '';
+        if (notes === null) return;
+        try {
+          await PP.api.admin.denyPaymentClaim(id, notes);
+          PP.ui.toast('Claim denied');
+          loadPaymentClaims();
+        } catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+      };
+      (function () {
+        var pills = document.getElementById('claimStatusPills');
+        if (!pills) return;
+        pills.addEventListener('click', function (e) {
+          if (!e.target.classList.contains('fpill')) return;
+          pills.querySelectorAll('.fpill').forEach(function (p) { p.classList.remove('on'); });
+          e.target.classList.add('on');
+          claimStatusFilter = e.target.dataset.status || 'open';
+          loadPaymentClaims();
+        });
+      })();
+
+      function renderVerifications() {
+        var host = document.getElementById('verHost'); if (!host) return;
+        if (!verifications.length) { host.innerHTML = '<div class="card"><div class="empty"><i data-lucide="badge-check"></i><b>No pending approvals</b>Verification submissions will appear here.</div></div>'; icons(); return; }
+        host.innerHTML = verifications.map(function (v) {
+          var isRealtor = v.user_role === 'realtor';
+          var others = (v.other_keys || []).map(function (k, i) { return fileLink(k, 'Doc ' + (i + 1)); }).join(' ');
+          var docs = isRealtor
+            ? [fileLink(v.business_license_key, 'Real estate license'), others].filter(Boolean).join(' ')
+            : [fileLink(v.insurance_key, 'Insurance'), fileLink(v.business_license_key, 'Business license'), others].filter(Boolean).join(' ');
+          var kindLabel = isRealtor ? 'Realtor' : ('Tier ' + v.tier);
+          return '<div class="card" style="margin-bottom:14px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">' +
+            '<div><div style="font-size:16px;font-weight:900">' + esc(v.business_name || v.full_name || (isRealtor ? 'Realtor' : 'Contractor')) + ' <span style="font-size:12px;color:#64748b">· ' + kindLabel + '</span></div>' +
+            '<div style="font-size:13px;color:#64748b;font-weight:600">' + esc(v.email || '') + (v.phone ? ' · ' + esc(v.phone) : '') + '</div>' +
+            '<div style="font-size:12px;color:#94a3b8;font-weight:600;margin-top:2px">Submitted ' + (v.submitted_at ? PP.ui.timeAgo(v.submitted_at) : '') + '</div></div>' +
+            '<div class="row-actions"><button class="ab good" onclick="approveVer(\'' + v.id + '\')"><i data-lucide="check"></i> Approve</button>' +
+            '<button class="ab danger" onclick="denyVer(\'' + v.id + '\')"><i data-lucide="x"></i> Deny</button></div></div>' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">' +
+            cell(isRealtor ? 'License #' : 'State license #', v.license_number || '—') +
+            '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 12px"><div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#94a3b8">Documents</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' + (docs || '<span style="color:#94a3b8;font-size:13px">None uploaded</span>') + '</div></div>' +
+            '</div></div>';
+        }).join('');
+        icons();
+      }
+      window.approveVer = async function (id) {
+        try { await PP.api.admin.approveVerification(id, ''); PP.ui.toast('Approved'); loadVerifications(); loadOverview(); }
+        catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+      };
+      window.denyVer = async function (id) {
+        var reason = prompt('Reason for denial (emailed to the user):', '');
+        if (reason === null) return;
+        try { await PP.api.admin.denyVerification(id, reason); PP.ui.toast('Denied'); loadVerifications(); loadOverview(); }
+        catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+      };
+
+      // ── Services registry (drag to set tier gating + approve custom submissions) ──
+      function svcCard(s) {
+        return '<div draggable="true" data-id="' + s.id + '" ondragstart="event.dataTransfer.setData(\'text/plain\',this.getAttribute(\'data-id\'))" ' +
+          'style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;margin-bottom:8px;cursor:grab;font-size:13px;font-weight:700">' +
+          '<span>' + (s.icon || '🔧') + '</span><span>' + esc(s.name) + '</span>' +
+          '<span style="margin-left:auto;font-size:10px;color:#9ca3af;font-weight:700">' + esc(s.group || '') + '</span></div>';
+      }
+      function renderServices() {
+        var appr = servicesData.filter(function (s) { return s.status === 'approved'; });
+        var std = appr.filter(function (s) { return !s.requires_verification; });
+        var ver = appr.filter(function (s) { return s.requires_verification; });
+        var pend = servicesData.filter(function (s) { return s.status === 'pending'; });
+        var a = document.getElementById('svc-standard'), b = document.getElementById('svc-verified'), p = document.getElementById('svc-pending');
+        var empty = '<div style="color:#9ca3af;font-size:12px;font-weight:700;text-align:center;padding:24px">Drop services here</div>';
+        if (a) a.innerHTML = std.length ? std.map(svcCard).join('') : empty;
+        if (b) b.innerHTML = ver.length ? ver.map(svcCard).join('') : empty;
+        if (p) p.innerHTML = pend.length ? pend.map(function (s) {
+          return '<div style="display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:10px 14px;margin-bottom:8px">' +
+            '<span>' + (s.icon || '🧰') + '</span><span style="font-weight:800;font-size:13px">' + esc(s.name) + '</span>' +
+            '<span style="font-size:11px;color:#9ca3af;font-weight:700">submitted by a contractor</span>' +
+            '<div style="margin-left:auto;display:flex;gap:6px">' +
+            '<button class="ab good" onclick="ppApproveService(\'' + s.id + '\')"><i data-lucide="check"></i> Approve</button>' +
+            '<button class="ab danger" onclick="ppRejectService(\'' + s.id + '\')"><i data-lucide="x"></i> Reject</button></div></div>';
+        }).join('') : '<div style="color:#9ca3af;font-size:12px;font-weight:700;padding:12px 0">No custom services awaiting review.</div>';
+        var pc = document.getElementById('svc-pending-count'); if (pc) pc.textContent = pend.length ? '(' + pend.length + ')' : '';
+        pendingServices = pend.length;
+        icons();
+      }
+      window.ppSvcDrop = async function (e, req) {
+        e.preventDefault();
+        var t = e.currentTarget; if (t) t.style.borderColor = req ? '#fde68a' : '#e5e7eb';
+        var id = e.dataTransfer.getData('text/plain'); if (!id) return;
+        var svc = servicesData.find(function (s) { return s.id === id; }); if (!svc) return;
+        if (!!svc.requires_verification === !!req) return;
+        try { await PP.api.admin.setServiceVerification(id, !!req); svc.requires_verification = req ? 1 : 0; renderServices(); PP.ui.toast('Updated'); }
+        catch (er) { PP.ui.toast(er.message || 'Could not update', 'error'); }
+      };
+      window.ppApproveService = async function (id) { try { await PP.api.admin.approveService(id); PP.ui.toast('Service approved'); loadServices(); } catch (e) { PP.ui.toast(e.message || 'Error', 'error'); } };
+      window.ppRejectService = async function (id) { try { await PP.api.admin.rejectService(id); PP.ui.toast('Service rejected'); loadServices(); } catch (e) { PP.ui.toast(e.message || 'Error', 'error'); } };
+      async function loadServices() {
+        try {
+          var r = await PP.api.admin.services(); servicesData = r.services || []; renderServices();
+          renderNav(document.getElementById('sidebar')); renderNav(document.getElementById('drawerNav'));
+        } catch (e) {}
+      }
+
+      // ── Admin notification emails (top of the API Keys tab) ──
+      // Who receives platform alert emails, with per-address toggles for each alert
+      // type (new users, verification requests, custom services, reports). Empty list
+      // → every admin account's email gets everything.
+      var NOTIFY_STATE = { emails: [], types: [] };
+
+      function renderNotifyEmails() {
+        var host = document.getElementById('adminNotifyHost'); if (!host) return;
+        var types = NOTIFY_STATE.types;
+        var rows = NOTIFY_STATE.emails.map(function (e, i) {
+          var checks = types.map(function (t) {
+            var on = !(e.types && e.types[t.key] === false);
+            return '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#374151;cursor:pointer;margin-right:14px;margin-top:6px">' +
+              '<input type="checkbox" data-ne-idx="' + i + '" data-ne-type="' + t.key + '"' + (on ? ' checked' : '') +
+              ' onchange="ppNotifyToggle(this)" style="width:15px;height:15px;accent-color:#16a34a"> ' + esc(t.label) + '</label>';
+          }).join('');
+          return '<div style="border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px;margin-bottom:10px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<div style="font-size:14px;font-weight:800">✉️ ' + esc(e.email) + '</div>' +
+            '<button class="ab" onclick="ppNotifyRemove(' + i + ')" style="color:#dc2626">Remove</button></div>' +
+            '<div style="margin-top:2px">' + checks + '</div></div>';
+        }).join('');
+        var empty = NOTIFY_STATE.emails.length ? '' :
+          '<div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;margin-bottom:10px">' +
+          'No notification emails configured — every admin account\'s email currently receives all alerts. Add addresses below to control who gets what.</div>';
+        host.innerHTML =
+          '<div class="card" style="margin-bottom:22px">' +
+          '<div style="font-size:15px;font-weight:900;margin-bottom:2px">Admin notification emails</div>' +
+          '<div style="font-size:12.5px;color:#64748b;font-weight:600;margin-bottom:14px">These addresses receive platform alert emails. Choose which alerts each one gets — new user signups, pro & realtor verification requests, custom service proposals, and user reports.</div>' +
+          empty + rows +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">' +
+          '<input type="email" id="ne-new-email" placeholder="alerts@yourcompany.com" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid #e5e7eb;border-radius:9px;font-size:13px;font-family:inherit">' +
+          '<button class="ab" onclick="ppNotifyAdd()">+ Add email</button>' +
+          '<button class="ab good" onclick="ppNotifySave(this)"><i data-lucide="save"></i> Save notification emails</button>' +
+          '</div></div>';
+        icons();
+      }
+      async function loadNotifyEmails() {
+        try {
+          var r = await PP.api.admin.notifyEmails();
+          NOTIFY_STATE.emails = r.emails || [];
+          NOTIFY_STATE.types = r.types || [];
+          renderNotifyEmails();
+        } catch (e) {}
+      }
+      window.ppNotifyToggle = function (cb) {
+        var e = NOTIFY_STATE.emails[Number(cb.getAttribute('data-ne-idx'))];
+        if (!e) return;
+        e.types = e.types || {};
+        e.types[cb.getAttribute('data-ne-type')] = cb.checked;
+      };
+      window.ppNotifyRemove = function (i) {
+        NOTIFY_STATE.emails.splice(i, 1);
+        renderNotifyEmails();
+      };
+      window.ppNotifyAdd = function () {
+        var inp = document.getElementById('ne-new-email');
+        var email = (inp && inp.value || '').trim().toLowerCase();
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { PP.ui.toast('Enter a valid email', 'error'); return; }
+        if (NOTIFY_STATE.emails.some(function (e) { return e.email === email; })) { PP.ui.toast('Already in the list', 'error'); return; }
+        var types = {};
+        NOTIFY_STATE.types.forEach(function (t) { types[t.key] = true; });
+        NOTIFY_STATE.emails.push({ email: email, types: types });
+        renderNotifyEmails();
+      };
+      window.ppNotifySave = async function (btn) {
+        try {
+          await PP.ui.withButton(btn, function () { return PP.api.admin.saveNotifyEmails(NOTIFY_STATE.emails); });
+          PP.ui.toast('✓ Notification emails saved');
+          loadNotifyEmails();
+        } catch (e) { PP.ui.toast(e.message || 'Could not save', 'error'); }
+      };
+
+      // ── API Keys (managed integration keys) ──
+      function renderApiKeys(data) {
+        var host = document.getElementById('apiKeysHost'); if (!host) return;
+        var keys = (data && data.keys) || [];
+        var groups = {};
+        keys.forEach(function (k) { (groups[k.group] = groups[k.group] || []).push(k); });
+        var note = (data && data.stripe_live)
+          ? '<div style="background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;margin-bottom:8px">✓ Stripe is live — payments are enabled.</div>'
+          : '<div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:13px;font-weight:700;margin-bottom:8px">Stripe is not live yet — add the secret key below to enable payments.</div>';
+        var html = '';
+        Object.keys(groups).forEach(function (g) {
+          html += '<div style="font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;color:#374151;margin:18px 0 10px">' + esc(g) + '</div>';
+          groups[g].forEach(function (k) {
+            var badge = k.configured
+              ? '<span style="background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px">Configured' + (k.source === 'override' ? ' · saved here' : ' · from deploy') + '</span>'
+              : '<span style="background:#fef2f2;color:#dc2626;border:1px solid #fecaca;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px">Not set</span>';
+            var clear = k.source === 'override' ? '<button class="ab" onclick="clearApiKey(\'' + k.name + '\')"><i data-lucide="rotate-ccw"></i> Clear</button>' : '';
+            html += '<div class="card" style="margin-bottom:10px">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">' +
+                '<div><div style="font-size:14px;font-weight:800">' + esc(k.label) + '</div>' +
+                '<div style="font-size:12px;color:#94a3b8;font-weight:700">' + esc(k.name) + ' · ' + esc(k.hint) + '</div></div>' + badge + '</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+                '<input type="password" id="ak-' + k.name + '" autocomplete="new-password" placeholder="Enter a new value to overwrite…" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid #e5e7eb;border-radius:9px;font-size:13px;font-family:inherit">' +
+                '<button class="ab good" onclick="saveApiKey(\'' + k.name + '\')"><i data-lucide="save"></i> Save</button>' + clear +
+              '</div></div>';
+          });
+        });
+        host.innerHTML = note + html;
+        icons();
+      }
+      async function loadApiKeys() {
+        try { var r = await PP.api.admin.apiKeys(); renderApiKeys(r); } catch (e) {}
+      }
+      window.saveApiKey = async function (name) {
+        var inp = document.getElementById('ak-' + name); if (!inp) return;
+        var val = (inp.value || '').trim();
+        if (!val) { PP.ui.toast('Enter a value first', 'error'); return; }
+        if (!window.confirm('Are you sure you want to overwrite this API key?')) return;
+        try { await PP.api.admin.saveApiKey(name, val); inp.value = ''; PP.ui.toast('Saved'); loadApiKeys(); }
+        catch (e) { PP.ui.toast(e.message || 'Could not save', 'error'); }
+      };
+      window.clearApiKey = async function (name) {
+        if (!window.confirm('Remove this saved key and revert to the deployed value?')) return;
+        try { await PP.api.admin.clearApiKey(name); PP.ui.toast('Cleared'); loadApiKeys(); }
+        catch (e) { PP.ui.toast(e.message || 'Could not clear', 'error'); }
+      };
+
+      document.addEventListener('pp:auth', function () {
+        loadServices();
+        loadOverview(); loadUsers(); loadReports(); loadCharities();
+        loadApprovedCharities(); loadSubscriptions();
+        loadAdminProjects(); loadAdminQuickJobs(); loadVerifications(); loadPaymentClaims(); loadApiKeys(); loadNotifyEmails();
+        initGlobalSearch();
+      });
+
+      // ── Live console: the queues update without a refresh ──
+      // The dashboard used to fetch everything ONCE at load, so a verification/report/claim
+      // submitted while the console sat open never appeared. Now: switching to a tab refetches
+      // that tab's data, and a heartbeat keeps the attention queues + nav badges current.
+      var PANEL_LOADERS = {
+        overview: [loadOverview],
+        users: [loadUsers],
+        approvals: [loadVerifications],
+        claims: [loadPaymentClaims],
+        reports: [loadReports],
+        transactions: [loadAdminProjects, loadAdminQuickJobs],
+        services: [loadServices],
+        subs: [loadSubscriptions],
+        charities: [loadCharities, loadApprovedCharities],
+        apikeys: [loadApiKeys, loadNotifyEmails],
+      };
+      var _origShowPanel = window.showPanel;
+      window.showPanel = function (id) {
+        _origShowPanel(id);
+        (PANEL_LOADERS[id] || []).forEach(function (fn) { try { fn(); } catch (e) {} });
+      };
+      setInterval(function () {
+        if (document.visibilityState !== 'visible') return;
+        // Attention queues (drive the sidebar badges) + whatever tab is on screen.
+        loadVerifications(); loadReports(); loadPaymentClaims(); loadOverview();
+        (PANEL_LOADERS[currentPanel] || []).forEach(function (fn) { try { fn(); } catch (e) {} });
+      }, 45000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'visible') return;
+        loadVerifications(); loadReports(); loadPaymentClaims(); loadOverview();
+        (PANEL_LOADERS[currentPanel] || []).forEach(function (fn) { try { fn(); } catch (e) {} });
+      });
+
+      var _gsearchTimer = null;
+      function initGlobalSearch() {
+        var input = document.getElementById('gsearch-input');
+        var drop = document.getElementById('gsearch-drop');
+        if (!input || !drop) return;
+        function hideDrop() { drop.hidden = true; }
+        function showSection(title, rows) {
+          if (!rows.length) return '';
+          return '<div style="padding:8px 12px 4px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:#94a3b8">' + esc(title) + '</div>' +
+            rows.map(function (row) { return row; }).join('');
+        }
+        // Display label for a role value (the enum stays 'homeowner' internally).
+        var SEARCH_ROLE_LABEL = { homeowner: 'Property Owner', pro: 'Pro', realtor: 'Realtor', admin: 'Admin' };
+        function roleName(role) { return SEARCH_ROLE_LABEL[role] || role; }
+        function userRow(u) {
+          return '<button type="button" style="display:block;width:100%;text-align:left;padding:9px 14px;border:0;background:transparent;color:#fff;font:inherit;cursor:pointer" onmouseover="this.style.background=\'rgba(255,255,255,.06)\'" onmouseout="this.style.background=\'transparent\'" onclick="openSearchUser(\'' + esc(u.id) + '\')">' +
+            '<div style="font-size:13px;font-weight:800">' + esc(u.full_name || u.email) + '</div>' +
+            '<div style="font-size:11px;color:#94a3b8">' + esc(roleName(u.role)) + ' · ' + esc(u.email) + '</div></button>';
+        }
+        input.addEventListener('input', function () {
+          clearTimeout(_gsearchTimer);
+          var q = input.value.trim();
+          if (q.length < 2) { hideDrop(); return; }
+          _gsearchTimer = setTimeout(function () {
+            PP.api.admin.search(q).then(function (res) {
+              var html = '';
+              html += showSection('Users', (res.users || []).map(function (u) {
+                var idx = users.findIndex(function (x) { return realUserId[x.id] === u.id; });
+                if (idx < 0) return '<button type="button" style="display:block;width:100%;text-align:left;padding:9px 14px;border:0;background:transparent;color:#fff;font:inherit;cursor:pointer" onclick="closeGsearch();showPanel(\'users\')">' +
+                  '<div style="font-size:13px;font-weight:800">' + esc(u.full_name || u.email) + '</div>' +
+                  '<div style="font-size:11px;color:#94a3b8">' + esc(roleName(u.role)) + '</div></button>';
+                return userRow(u);
+              }));
+              html += showSection('Projects', (res.projects || []).map(function (p) {
+                return '<button type="button" style="display:block;width:100%;text-align:left;padding:9px 14px;border:0;background:transparent;color:#fff;font:inherit;cursor:pointer" onclick="closeGsearch();ppOpenTxnPanel(\'projects\')">' +
+                  '<div style="font-size:13px;font-weight:800">' + esc(p.title || 'Project') + '</div>' +
+                  '<div style="font-size:11px;color:#94a3b8">' + esc(p.status) + ' · ' + esc(p.category || '') + '</div></button>';
+              }));
+              html += showSection('Quick jobs', (res.quick_jobs || []).map(function (j) {
+                return '<button type="button" style="display:block;width:100%;text-align:left;padding:9px 14px;border:0;background:transparent;color:#fff;font:inherit;cursor:pointer" onclick="closeGsearch();ppOpenTxnPanel(\'quickjobs\')">' +
+                  '<div style="font-size:13px;font-weight:800">' + esc(j.category || 'Quick job') + '</div>' +
+                  '<div style="font-size:11px;color:#94a3b8">' + esc(j.status) + '</div></button>';
+              }));
+              html += showSection('Reports', (res.reports || []).map(function (r) {
+                return '<button type="button" style="display:block;width:100%;text-align:left;padding:9px 14px;border:0;background:transparent;color:#fff;font:inherit;cursor:pointer" onclick="closeGsearch();showPanel(\'reports\')">' +
+                  '<div style="font-size:13px;font-weight:800">' + esc(r.reason || 'Report') + '</div>' +
+                  '<div style="font-size:11px;color:#94a3b8">' + esc(r.status) + '</div></button>';
+              }));
+              html += showSection('Clients', (res.clients || []).map(function (c) {
+                return '<div style="display:block;width:100%;text-align:left;padding:9px 14px;color:#fff;font:inherit;cursor:default">' +
+                  '<div style="font-size:13px;font-weight:800">' + esc(c.name || 'Client') + '</div>' +
+                  '<div style="font-size:11px;color:#94a3b8">' + esc(c.email || '') + ' · realtor CRM record</div></div>';
+              }));
+              if (!html) html = '<div style="padding:14px;font-size:13px;color:#94a3b8;font-weight:600">No results</div>';
+              drop.innerHTML = html;
+              drop.hidden = false;
+            }).catch(function () { hideDrop(); });
+          }, 280);
+        });
+        document.addEventListener('click', function (e) {
+          if (!input.contains(e.target) && !drop.contains(e.target)) hideDrop();
+        });
+      }
+      window.closeGsearch = function () {
+        var drop = document.getElementById('gsearch-drop');
+        if (drop) drop.hidden = true;
+      };
+      window.openSearchUser = function (realId) {
+        closeGsearch();
+        var u = users.find(function (x) { return realUserId[x.id] === realId; });
+        if (u) viewUser(u.id);
+        else { showPanel('users'); PP.ui.toast('Open Users tab to manage this account', 'info'); }
+      };
+    })();
+  </script>
+</body>
+</html>

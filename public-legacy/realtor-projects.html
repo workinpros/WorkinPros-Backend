@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Your home improvement projects on Property Pros — track quotes, status, and messages." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Projects — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff; --green: #16a34a; --green-light: #f0fdf4;
+      --amber: #d97706; --amber-light: #fffbeb;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --purple: #7c3aed; --purple-light: #f5f3ff;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); min-height: 100vh; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── HEADER ── */
+    header { background: var(--dark); padding: 0 32px; display: flex; align-items: center; justify-content: space-between; height: 62px; position: sticky; top: 0; z-index: 50; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; }
+    .brand-name { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .brand-name span { color: #f87171; }
+    .header-nav { display: flex; gap: 24px; }
+    .header-link { font-size: 13px; font-weight: 700; color: #9ca3af; transition: color .15s; }
+    .header-link:hover { color: #fff; }
+    .header-link.active { color: #fff; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .user-pill { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.08); border-radius: 999px; padding: 5px 12px 5px 5px; cursor: pointer; position: relative; }
+    .user-avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--purple); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; }
+    .user-name { font-size: 13px; font-weight: 700; color: #fff; }
+    .user-dropdown { display: none; position: absolute; top: calc(100% + 10px); right: 0; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 6px; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,.12); z-index: 100; }
+    .dd-item { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--dark); transition: background .12s; }
+    .dd-item:hover { background: var(--bg); }
+    .dd-item.danger { color: var(--red); }
+    .dd-item.danger:hover { background: var(--red-light); }
+    .dd-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* ── PAGE ── */
+    .page { max-width: 1060px; margin: 0 auto; padding: 28px 24px 60px; }
+
+    /* ── TOPBAR ── */
+    .topbar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 14px; }
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+
+    .btn { padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--white); color: var(--dark); }
+    .btn:hover { background: var(--bg); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-green:hover { background: #15803d; }
+    .btn-outline { background: var(--white); color: var(--dark); border-color: var(--border); }
+
+    /* ── STATS STRIP ── */
+    .stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; transition: border-color .2s; }
+    .stat-card:hover { border-color: var(--red); }
+    .stat-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--gray); margin-bottom: 8px; }
+    .stat-num { font-size: 28px; font-weight: 900; letter-spacing: -1px; color: var(--dark); }
+    .stat-sub { font-size: 12px; color: var(--gray); font-weight: 700; margin-top: 4px; }
+    .stat-sub.green { color: var(--green); }
+    .stat-sub.amber { color: var(--amber); }
+    .stat-sub.red { color: var(--red); }
+
+    /* ── FILTER BAR ── */
+    .filter-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+    .filter-tab { padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid var(--border); background: var(--white); color: var(--gray); cursor: pointer; transition: all .15s; }
+    .filter-tab:hover { border-color: var(--dark); color: var(--dark); }
+    .filter-tab.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .filter-count { font-size: 11px; font-weight: 800; background: rgba(0,0,0,.12); padding: 1px 6px; border-radius: 999px; margin-left: 4px; }
+    .filter-tab.active .filter-count { background: rgba(255,255,255,.2); }
+    .filter-right { margin-left: auto; display: flex; gap: 8px; }
+
+    /* ── PROJECT CARD ── */
+    .project-card { background: var(--white); border: 1px solid var(--border); border-radius: 18px; margin-bottom: 16px; overflow: hidden; transition: all .2s; }
+    .project-card:hover { border-color: #d1d5db; box-shadow: 0 4px 20px rgba(0,0,0,.06); }
+    .project-card.has-quotes { border-color: #bfdbfe; }
+
+    /* CARD HEADER */
+    .pc-header { padding: 20px 22px 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .pc-left { flex: 1; min-width: 0; }
+    .pc-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .badge { font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 999px; display: inline-block; }
+    .badge-open { background: var(--blue-light); color: #1e40af; }
+    .badge-quotes { background: var(--green-light); color: #166534; }
+    .badge-inprogress { background: var(--purple-light); color: var(--purple); }
+    .badge-completed { background: var(--bg); color: var(--gray); border: 1px solid var(--border); }
+    .badge-cancelled { background: var(--red-light); color: #991b1b; }
+    .badge-category { background: var(--bg); color: var(--dark3); border: 1px solid var(--border); }
+    .badge-urgent { background: var(--red-light); color: #991b1b; }
+    .pc-title { font-size: 17px; font-weight: 900; color: var(--dark); margin-bottom: 5px; letter-spacing: -0.3px; }
+    .pc-meta { font-size: 13px; color: var(--gray); font-weight: 700; display: flex; gap: 14px; flex-wrap: wrap; }
+    .pc-right { text-align: right; flex-shrink: 0; }
+    .pc-budget { font-size: 18px; font-weight: 900; color: var(--dark); letter-spacing: -0.5px; }
+    .pc-budget-label { font-size: 11px; color: var(--gray); font-weight: 700; margin-top: 1px; }
+    .pc-date { font-size: 12px; color: var(--gray); font-weight: 700; margin-top: 6px; }
+
+    /* CARD DESC */
+    .pc-desc { padding: 12px 22px; font-size: 14px; color: var(--dark3); line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* QUOTE PROGRESS */
+    .pc-quotes-bar { margin: 0 22px 16px; background: var(--bg); border-radius: 12px; padding: 14px 16px; }
+    .qb-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .qb-title { font-size: 13px; font-weight: 800; color: var(--dark); }
+    .qb-action { font-size: 12px; font-weight: 800; color: var(--red); cursor: pointer; }
+    .qb-action:hover { text-decoration: underline; }
+    .quote-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .quote-pill { display: flex; gap: 8px; align-items: center; background: var(--white); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: all .15s; flex: 1; min-width: 160px; }
+    .quote-pill:hover { border-color: var(--dark); }
+    .quote-pill.recommended { border-color: var(--green); background: var(--green-light); }
+    .qp-avatar { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 10px; color: #fff; flex-shrink: 0; }
+    .qp-name { font-size: 12px; font-weight: 800; color: var(--dark); }
+    .qp-price { font-size: 13px; font-weight: 900; color: var(--dark); }
+    .qp-rating { font-size: 10px; color: var(--amber); font-weight: 700; }
+    .qp-badge { font-size: 9px; font-weight: 900; padding: 2px 7px; border-radius: 999px; margin-top: 2px; }
+    .qp-badge.best { background: var(--green-light); color: #166534; }
+    .qp-badge.new { background: var(--blue-light); color: #1e40af; }
+
+    /* CARD FOOTER */
+    .pc-footer { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--bg); }
+    .pc-footer-left { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pc-tag { font-size: 11px; font-weight: 800; background: var(--white); border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px; color: var(--dark3); }
+    .pc-footer-right { display: flex; gap: 8px; }
+
+    /* STATUS CARD */
+    .pc-status-bar { display: flex; gap: 0; padding: 12px 22px; border-top: 1px solid var(--border); }
+    .status-step { flex: 1; text-align: center; position: relative; }
+    .status-step::before { content: ''; position: absolute; top: 10px; left: 50%; right: -50%; height: 2px; background: var(--border); z-index: 0; }
+    .status-step:last-child::before { display: none; }
+    .status-step.done::before { background: var(--green); }
+    .status-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; margin: 0 auto 5px; position: relative; z-index: 1; }
+    .status-step.done .status-dot { background: var(--green); color: #fff; }
+    .status-step.active .status-dot { background: var(--red); color: #fff; box-shadow: 0 0 0 3px rgba(220,38,38,.2); }
+    .status-step.pending .status-dot { background: var(--border); color: var(--gray); }
+    .status-label { font-size: 10px; font-weight: 800; color: var(--gray); text-transform: uppercase; letter-spacing: .5px; }
+    .status-step.done .status-label { color: var(--green); }
+    .status-step.active .status-label { color: var(--red); }
+
+    /* EMPTY STATE */
+    .empty-state { text-align: center; padding: 60px 20px; }
+    .empty-icon { font-size: 52px; margin-bottom: 16px; }
+    .empty-title { font-size: 20px; font-weight: 900; margin-bottom: 8px; }
+    .empty-sub { font-size: 15px; color: var(--gray); line-height: 1.7; max-width: 400px; margin: 0 auto 24px; }
+
+    /* ── QUOTE DETAIL MODAL ── */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; align-items: center; justify-content: center; padding: 16px; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--white); border-radius: 20px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 60px rgba(0,0,0,.2); }
+    .modal-header { padding: 22px 24px 0; display: flex; justify-content: space-between; align-items: flex-start; }
+    .modal-title { font-size: 18px; font-weight: 900; }
+    .modal-sub { font-size: 13px; color: var(--gray); margin-top: 3px; font-weight: 700; }
+    .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--gray); padding: 4px; }
+    .modal-body { padding: 20px 24px; }
+    .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: var(--bg); border-radius: 0 0 20px 20px; }
+
+    .quote-detail-card { border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 14px; cursor: pointer; transition: all .15s; }
+    .quote-detail-card:hover { border-color: var(--dark); }
+    .quote-detail-card.selected { border-color: var(--green); border-width: 2px; background: var(--green-light); }
+    .qdc-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+    .qdc-pro { display: flex; gap: 12px; align-items: center; }
+    .qdc-avatar { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; flex-shrink: 0; }
+    .qdc-name { font-size: 14px; font-weight: 900; }
+    .qdc-rating { font-size: 12px; color: var(--amber); font-weight: 700; margin-top: 2px; }
+    .qdc-verified { font-size: 11px; font-weight: 800; color: var(--green); margin-top: 2px; }
+    .qdc-price { text-align: right; }
+    .qdc-amount { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .qdc-type { font-size: 11px; color: var(--gray); font-weight: 700; margin-top: 2px; }
+    .qdc-msg { background: var(--bg); border-radius: 10px; padding: 12px; font-size: 13px; color: var(--dark3); line-height: 1.7; margin-bottom: 12px; font-style: italic; }
+    .qdc-details { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--gray); margin-bottom: 14px; }
+    .qdc-actions { display: flex; gap: 8px; }
+
+    .form-group { margin-bottom: 14px; }
+    .form-label { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .8px; color: var(--dark3); margin-bottom: 6px; }
+    .form-input { width: 100%; padding: 10px 13px; border: 1px solid var(--border); border-radius: 9px; font-size: 14px; font-family: var(--font); color: var(--dark); }
+    .form-input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px rgba(220,38,38,.08); }
+
+    @media (max-width: 860px) { .stats-strip { grid-template-columns: repeat(2, 1fr); } .header-nav { display: none; } }
+    @media (max-width: 560px) { .stats-strip { grid-template-columns: 1fr 1fr; } .pc-header { flex-direction: column; } .pc-right { text-align: left; } }
+    @media (max-width:768px) { aside { display:none !important; } }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header style="background:#1c1007;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.1)">
+    <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#b45309;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#fcd34d">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="realtor-notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#dc2626;border-radius:50%;border:2px solid #1c1007"></div>
+      </a>
+      <div onclick="toggleHwMenu()" data-pp-initials style="width:34px;height:34px;border-radius:50%;background:#b45309;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">··</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#1c1007;border-left:1px solid rgba(255,255,255,.08);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Main</div>
+      <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Dashboard</a>
+      <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#b45309;text-decoration:none;margin-bottom:2px"><i data-lucide="briefcase" style="width:16px;height:16px"></i> My Projects</a>
+      <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="users" style="width:16px;height:16px"></i> Clients</a>
+      <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Messages</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Account</div>
+      <a href="realtor-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:16px;height:16px"></i> Notifications</a>
+      <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:16px;height:16px"></i> Plan &amp; Billing</a>
+      <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="settings" style="width:16px;height:16px"></i> Settings</a>
+        <div class="hw-drawer-footer" style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)">
+        <div class="hw-drawer-user" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px">
+          <div class="hw-drawer-avatar" style="width:36px;height:36px;border-radius:50%;background:#b45309;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;flex-shrink:0">··</div>
+          <div>
+            <div class="hw-drawer-username" style="font-size:13px;font-weight:800;color:#fff">&nbsp;</div>
+            <div class="hw-drawer-role" style="font-size:11px;color:#fcd34d;font-weight:700">Realtor</div>
+          </div>
+        </div>
+        <a href="login.html" class="hw-drawer-logout" data-logout style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:800;color:#f87171;text-decoration:none"><i data-lucide="log-out" style="width:16px;height:16px"></i> Log out</a>
+      </div>
+</div>
+
+  <!-- PAGE WRAPPER -->
+  <div style="display:flex;min-height:calc(100vh - 60px)">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" style="width:220px;flex-shrink:0;background:#1c1007;padding:18px 12px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;display:flex;flex-direction:column">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Main</div>
+      <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Dashboard</a>
+      <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#b45309;text-decoration:none;margin-bottom:2px"><i data-lucide="briefcase" style="width:16px;height:16px"></i> My Projects</a>
+      <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="users" style="width:16px;height:16px"></i> Clients</a>
+      <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Messages</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Account</div>
+      <a href="realtor-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:16px;height:16px"></i> Notifications</a>
+      <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:16px;height:16px"></i> Plan &amp; Billing</a>
+      <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="settings" style="width:16px;height:16px"></i> Settings</a>
+    </aside>
+
+    <!-- PAGE CONTENT -->
+    <div style="flex:1;min-width:0">
+  <div class="page">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="page-title">My Projects</div>
+        <div class="page-sub">All the projects you've posted and their current status</div>
+      </div>
+      <a href="realtor-post-project.html" class="btn btn-red">+ Post A New Project</a>
+    </div>
+
+    <!-- STATS STRIP -->
+    <div class="stats-strip">
+      <div class="stat-card">
+        <div class="stat-label">Active projects</div>
+        <div class="stat-num" id="stat-active">0</div>
+        <div class="stat-sub amber" id="stat-active-sub">&nbsp;</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Quotes received</div>
+        <div class="stat-num" id="stat-quotes">0</div>
+        <div class="stat-sub" id="stat-quotes-sub">&nbsp;</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">In progress</div>
+        <div class="stat-num" id="stat-inprogress">0</div>
+        <div class="stat-sub green" id="stat-inprogress-sub">&nbsp;</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Completed</div>
+        <div class="stat-num" id="stat-completed">0</div>
+        <div class="stat-sub">All time</div>
+      </div>
+    </div>
+
+    <!-- FILTER TABS -->
+    <div class="filter-bar">
+      <div class="filter-tab active" onclick="filterProjects('all', this)">All <span class="filter-count" id="fc-all">0</span></div>
+      <div class="filter-tab" onclick="filterProjects('open', this)">Open <span class="filter-count" id="fc-open">0</span></div>
+      <div class="filter-tab" onclick="filterProjects('quotes', this)">Has quotes <span class="filter-count" id="fc-quotes">0</span></div>
+      <div class="filter-tab" onclick="filterProjects('inprogress', this)">In progress <span class="filter-count" id="fc-inprogress">0</span></div>
+      <div class="filter-tab" onclick="filterProjects('completed', this)">Completed <span class="filter-count" id="fc-completed">0</span></div>
+      <div class="filter-right">
+        <select class="btn btn-sm" style="cursor:pointer">
+          <option>Newest first</option>
+          <option>Oldest first</option>
+          <option>Most quotes</option>
+          <option>Highest budget</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ══ PROJECT CARDS ══ -->
+    <div id="draft-resume"></div>
+    <div id="projects-list"></div>
+  </div>
+
+  <!-- QUOTES MODAL -->
+  <div class="modal-overlay" id="quote-modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="qm-title">Quotes received</div>
+          <div class="modal-sub" id="qm-sub">Review and accept the best quote for your project</div>
+        </div>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="qm-body">
+        <!-- Injected by JS -->
+      </div>
+      <div class="modal-footer">
+        <div style="font-size:13px;color:var(--gray);font-weight:700;flex:1">💡 Message a pro before accepting to ask questions</div>
+        <button class="btn btn-sm" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPLETE PROJECT MODAL -->
+  <div class="modal-overlay" id="complete-modal" onclick="if(event.target===this)closeCompleteModal()">
+    <div class="modal" style="max-width:480px">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">Mark project as complete</div>
+          <div class="modal-sub">Confirm the job is finished and leave a review</div>
+        </div>
+        <button class="modal-close" onclick="closeCompleteModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:var(--green-light);border:1px solid #bbf7d0;border-radius:12px;padding:14px 16px;margin-bottom:18px;font-size:13px;font-weight:700;color:#166534">
+          ✓ Confirming the job is complete will release your review for the pro and close this project.
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your rating for the pro</label>
+          <div style="display:flex;gap:8px;font-size:32px;cursor:pointer;margin-bottom:4px" id="star-rating">
+            <span onclick="setRating(1)">⭐</span>
+            <span onclick="setRating(2)">⭐</span>
+            <span onclick="setRating(3)">⭐</span>
+            <span onclick="setRating(4)">⭐</span>
+            <span onclick="setRating(5)">⭐</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Leave a review <span style="color:var(--gray);font-size:10px;font-weight:600;text-transform:none">(optional)</span></label>
+          <textarea class="form-input" rows="3" placeholder="Tell others about your experience with this pro..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Would you hire them again?</label>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm" onclick="this.style.background='var(--green)';this.style.color='#fff';this.nextElementSibling.style.background=''">👍 Yes</button>
+            <button class="btn btn-sm" onclick="this.style.background='var(--red)';this.style.color='#fff';this.previousElementSibling.style.background=''">👎 No</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm" onclick="closeCompleteModal()">Cancel</button>
+        <button class="btn btn-sm btn-green" onclick="submitComplete()">✓ Confirm complete & submit review</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── FILTER TABS ──
+    function filterProjects(status, el) {
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      document.querySelectorAll('.project-card').forEach(card => {
+        if (status === 'all') {
+          card.style.display = '';
+        } else {
+          card.style.display = card.dataset.cat === status ? '' : 'none';
+        }
+      });
+    }
+
+    // ── QUOTE MODAL DATA ──
+    const quoteData = {
+      roof: {
+        title: 'Quotes for: Full roof replacement',
+        sub: '4 quotes received · Review and accept the best one',
+        quotes: [
+          { initials:'AR', color:'#111827', name:'Apex Roofing Group', rating:'★ 4.9 · 214 reviews', verified:true, amount:'$4,200', type:'Fixed price', duration:'2–3 days', start:'Apr 22', msg:'We reviewed your project and can start April 22. Full shingle removal, GAF Timberline HDZ architectural shingles, underlayment, flashing, and cleanup. 25-year warranty included.', best:true },
+          { initials:'NR', color:'#059669', name:'NE Roofing Co.', rating:'★ 4.7 · 98 reviews', verified:true, amount:'$3,850', type:'Fixed price', duration:'1–2 days', start:'Within 1 week', msg:'We can get this done efficiently. Removal of old shingles, installation of 30-year architectural shingles, and new drip edge.' },
+          { initials:'PR', color:'#1d4ed8', name:'ProRoof Solutions', rating:'★ 4.5 · 61 reviews', verified:true, amount:'$5,100', type:'Estimate', duration:'2–3 days', start:'Apr 28', msg:'Premium quote including Owens Corning Duration shingles (50-year warranty), ice & water shield on entire roof, and new ridge vent.' },
+          { initials:'KH', color:'#7c3aed', name:'Kev Hernandez Contracting', rating:'★ 4.8 · 168 reviews', verified:true, amount:'$4,600', type:'Fixed price', duration:'2 days', start:'Apr 25', msg:'Full replacement with GAF Timberline shingles. Price includes tear-off, disposal, felt paper, drip edge, and flashing. Family business, 15 years experience.' },
+        ]
+      },
+      driveway: {
+        title: 'Quotes for: Asphalt driveway resurfacing',
+        sub: '1 quote received · More may arrive within the next few hours',
+        quotes: [
+          { initials:'PM', color:'#b45309', name:'Premier Paving & Masonry', rating:'★ 4.9 · 210 reviews', verified:true, amount:'$3,200', type:'Fixed price', duration:'1 day', start:'Apr 24', msg:"We've done dozens of driveway resurfacing jobs in your area. Our quote covers full prep, asphalt resurfacing, and a new apron. We\'ll be in and out in one day.", best:true },
+        ]
+      }
+    };
+
+    function openQuoteModal(project) {
+      const data = quoteData[project];
+      if (!data) return;
+      document.getElementById('qm-title').textContent = data.title;
+      document.getElementById('qm-sub').textContent = data.sub;
+
+      const body = document.getElementById('qm-body');
+      body.innerHTML = data.quotes.map(q => `
+        <div class="quote-detail-card">
+          <div class="qdc-header">
+            <div class="qdc-pro">
+              <div class="qdc-avatar" style="background:${q.color}">${q.initials}</div>
+              <div>
+                <div class="qdc-name">${q.name}</div>
+                <div class="qdc-rating">${q.rating}</div>
+                ${q.verified ? '<div class="qdc-verified">✓ License & insurance verified</div>' : ''}
+                ${q.best ? '<span style="font-size:10px;font-weight:900;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:2px 8px;border-radius:999px;display:inline-block;margin-top:4px">⭐ Best match</span>' : ''}
+              </div>
+            </div>
+            <div class="qdc-price">
+              <div class="qdc-amount">${q.amount}</div>
+              <div class="qdc-type">${q.type}</div>
+            </div>
+          </div>
+          <div class="qdc-msg">"${q.msg}"</div>
+          <div class="qdc-details">
+            <span>📅 Start: ${q.start}</span>
+            <span>⏱ Duration: ${q.duration}</span>
+            <span>✓ Materials included</span>
+            <span>✓ Cleanup included</span>
+          </div>
+          <div class="qdc-actions">
+            <button class="btn btn-sm" onclick="window.location='realtor-messages.html'">💬 Message pro</button>
+            
+            <button class="btn btn-sm btn-green" onclick="acceptQuote('${q.name}', '${q.amount}')">✓ Accept this quote</button>
+          </div>
+        </div>`).join('');
+
+      document.getElementById('quote-modal').classList.add('open');
+    }
+
+    function acceptQuote(proName, amount) {
+      closeModal();
+      const toast = document.createElement('div');
+      toast.style.cssText = 'position:fixed;bottom:28px;right:28px;background:#16a34a;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;font-weight:800;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,.15)';
+      toast.textContent = `✓ Quote accepted! ${proName} — ${amount}. They'll be in touch to confirm the start date.`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    function closeModal() {
+      document.getElementById('quote-modal').classList.remove('open');
+    }
+
+    // ── COMPLETE MODAL ──
+    function openCompleteModal() {
+      document.getElementById('complete-modal').classList.add('open');
+    }
+
+    function closeCompleteModal() {
+      document.getElementById('complete-modal').classList.remove('open');
+    }
+
+    function setRating(stars) {
+      document.querySelectorAll('#star-rating span').forEach((s, i) => {
+        s.textContent = i < stars ? '⭐' : '☆';
+      });
+    }
+
+    function submitComplete() {
+      closeCompleteModal();
+      const toast = document.createElement('div');
+      toast.style.cssText = 'position:fixed;bottom:28px;right:28px;background:#16a34a;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;font-weight:800;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,.15)';
+      toast.textContent = '✓ Project marked complete! Your review has been submitted.';
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3500);
+    }
+
+    function confirmClose() {
+      if (confirm('Are you sure you want to close this project? It will be removed from the marketplace and no more quotes will be accepted.')) {
+        const toast = document.createElement('div');
+        toast.style.cssText = 'position:fixed;bottom:28px;right:28px;background:#374151;color:#fff;padding:14px 22px;border-radius:12px;font-size:14px;font-weight:800;z-index:300;box-shadow:0 8px 24px rgba(0,0,0,.15)';
+        toast.textContent = 'Project closed.';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2500);
+      }
+    }
+
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.user-pill')) {
+        document.querySelectorAll('.user-dropdown').forEach(d => d.style.display = 'none');
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { closeModal(); closeCompleteModal(); }
+    });
+  
+    // Notification bell badge
+    (function() {
+      const read = localStorage.getItem('pp_hw_notifs_read') === 'true';
+      const badge = document.getElementById('hw-bell-badge');
+      if (badge && !read) {
+        badge.style.display = 'flex';
+        badge.textContent = '3';
+      }
+    })();
+  </script>
+
+
+
+  <script>
+  function toggleHwMenu() {
+    const drawer = document.getElementById('hw-drawer');
+    const overlay = document.getElementById('hw-overlay');
+    const isOpen = drawer.style.display === 'flex';
+    drawer.style.display = isOpen ? 'none' : 'flex';
+    overlay.style.display = isOpen ? 'none' : 'block';
+    document.body.style.overflow = isOpen ? '' : 'hidden';
+  }
+  function closeHwMenu() {
+    document.getElementById('hw-drawer').style.display = 'none';
+    document.getElementById('hw-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  </script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+    </div>
+  </div><!-- /page wrapper -->
+
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/pay.js"></script>
+  <script src="/assets/app/reviews.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // Show a resume card if there's an unfinished project draft (saved on realtor-post-project.html).
+    (function () {
+      var CATN = { roofing: 'Roofing', driveways: 'Driveways & Paving', painting: 'Painting', landscaping: 'Landscaping', masonry: 'Masonry', electrical: 'Electrical', plumbing: 'Plumbing', junk: 'Junk Removal', remodeling: 'Remodeling', handyman: 'Handyman', hvac: 'HVAC', other: 'General / Other' };
+      var raw; try { raw = localStorage.getItem('pp_project_draft'); } catch (e) { return; }
+      if (!raw) return;
+      var d; try { d = JSON.parse(raw); } catch (e) { return; }
+      if (!d || !d.selectedCategory) return;
+      var host = document.getElementById('draft-resume'); if (!host) return;
+      var when = d.savedAt ? new Date(d.savedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+      host.innerHTML = '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:16px 18px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+        '<div><div style="font-size:14px;font-weight:900;color:#92400e">Unfinished project — ' + (CATN[d.selectedCategory] || 'Project') + '</div>' +
+        '<div style="font-size:12px;color:#a16207;font-weight:700;margin-top:2px">You started this' + (when ? ' on ' + when : '') + '. Pick up where you left off.</div></div>' +
+        '<div style="display:flex;gap:8px"><a href="realtor-post-project.html" style="background:var(--red);color:#fff;border-radius:9px;padding:9px 16px;font-size:13px;font-weight:800;text-decoration:none">Resume →</a>' +
+        '<button onclick="try{localStorage.removeItem(\'pp_project_draft\')}catch(e){};this.closest(\'#draft-resume\').innerHTML=\'\'" style="background:none;border:1px solid #e5e7eb;border-radius:9px;padding:9px 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit">Discard</button></div></div>';
+    })();
+  </script>
+  <script>
+    // ── Live property owner projects + quote comparison/accept ──
+    (function () {
+      var STATUS_LABEL = {
+        open: 'Open', quoted: 'Quotes received', booked: 'Booked',
+        in_progress: 'In progress', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled',
+      };
+
+      function budget(p) {
+        if (p.budget_min_cents == null && p.budget_max_cents == null) return 'Open budget';
+        if (p.budget_min_cents != null && p.budget_max_cents != null)
+          return PP.ui.money(p.budget_min_cents) + '–' + PP.ui.money(p.budget_max_cents);
+        if (p.budget_max_cents != null) return 'Up to ' + PP.ui.money(p.budget_max_cents);
+        return PP.ui.money(p.budget_min_cents) + '+';
+      }
+
+      // One mutually-exclusive UI category per project (drives the filter pills + counts).
+      function cat(p) {
+        if (p.status === 'completed' || p.status === 'closed') return 'completed';
+        if (p.status === 'booked' || p.status === 'in_progress') return 'inprogress';
+        if (p.status === 'cancelled') return 'cancelled';
+        if ((p.quote_count || 0) > 0) return 'quotes';
+        return 'open';
+      }
+
+      var BOOKINGS = {}; // project_id -> booking (for the two-sided finish flow)
+
+      function finishBar(p) {
+        var b = BOOKINGS[p.id];
+        if (!b || b.status === 'completed' || b.status === 'cancelled') return '';
+        if (b.pro_marked_done_at) {
+          return '<div class="pc-quotes-bar" style="background:#f0fdf4;border:1px solid #bbf7d0;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">' +
+            '<div class="qb-title" style="color:#166534">✓ Your pro marked this job finished — confirm to close it out and leave a review.</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<a class="btn btn-sm" style="text-decoration:none" href="realtor-messages.html?to=' + encodeURIComponent(b.pro_id || '') + '">\ud83d\udcb8 Pay in Messages</a>' +
+            '<button class="btn btn-sm" style="background:var(--green);color:#fff;border:none" onclick="ppConfirmFinished(\'' + b.id + '\')">Confirm job finished</button></div></div>';
+        }
+        return '<div class="pc-quotes-bar"><div class="qb-header"><div class="qb-title">Job in progress — your pro will mark it finished when the work is done.</div></div></div>';
+      }
+
+      // Payments happen in Messages (💸 Send) — the project workflow has no payment UI.
+      function payStrip(p) { return ''; }
+      async function loadPayStrips() {}
+
+      function projectCard(p) {
+        var canQuote = (p.status === 'quoted' || p.status === 'open');
+        var quotesBar = (p.quote_count > 0)
+          ? '<div class="pc-quotes-bar"><div class="qb-header">' +
+            '<div class="qb-title">' + p.quote_count + ' quote' + (p.quote_count === 1 ? '' : 's') + ' received — review and accept one</div>' +
+            '<div class="qb-action" onclick="openQuoteModal(\'' + p.id + '\')">View all quotes →</div>' +
+            '</div></div>'
+          : (p.status === 'open'
+            ? '<div class="pc-quotes-bar"><div class="qb-header"><div class="qb-title">No quotes yet — pros are reviewing your project</div></div></div>'
+            : '');
+        return '<div class="project-card' + (p.quote_count > 0 ? ' has-quotes' : '') + '" data-status="' + p.status + '" data-cat="' + cat(p) + '">' +
+          '<div class="pc-header"><div class="pc-left"><div class="pc-badges">' +
+          '<span class="badge badge-category">' + PP.ui.escape(p.category || 'Project') + '</span>' +
+          '<span class="badge badge-quotes">' + (STATUS_LABEL[p.status] || p.status) + '</span>' +
+          (p.timeline ? '<span class="badge badge-urgent">' + PP.ui.escape(p.timeline) + '</span>' : '') +
+          '</div><div class="pc-title">' + PP.ui.escape(p.title) + '</div>' +
+          '<div class="pc-meta"><span>📍 ' + PP.ui.escape(p.address || 'Your area') + '</span>' +
+          '<span>📅 Posted ' + PP.ui.timeAgo(p.created_at) + '</span></div></div>' +
+          '<div class="pc-right"><div class="pc-budget">' + budget(p) + '</div>' +
+          '<div class="pc-budget-label">Your budget</div></div></div>' +
+          (p.description ? '<div class="pc-desc">' + PP.ui.escape(p.description) + '</div>' : '') +
+          quotesBar +
+          payStrip(p) +
+          finishBar(p) +
+          (canQuote ? '<div class="pc-quotes-bar" style="background:none;border:none;padding-top:8px;display:flex;gap:8px">' +
+            '<button class="btn btn-sm" onclick="ppCancelProject(\'' + p.id + '\')">Cancel project</button>' +
+            '<button class="btn btn-sm" style="color:var(--red);border-color:#fecaca" onclick="ppDeleteProject(\'' + p.id + '\')">🗑 Delete</button></div>' : '') +
+          '</div>';
+      }
+
+      function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+
+      function renderStats(projects) {
+        var counts = { open: 0, quotes: 0, inprogress: 0, completed: 0, cancelled: 0 };
+        var totalQuotes = 0, projectsWithQuotes = 0, activeWithQuotes = 0;
+        projects.forEach(function (p) {
+          counts[cat(p)]++;
+          var qc = p.quote_count || 0;
+          totalQuotes += qc;
+          if (qc > 0) projectsWithQuotes++;
+          if (qc > 0 && cat(p) !== 'completed' && cat(p) !== 'cancelled') activeWithQuotes++;
+        });
+        var active = counts.open + counts.quotes + counts.inprogress;
+
+        // Stat cards
+        setText('stat-active', active);
+        setText('stat-active-sub', activeWithQuotes > 0 ? activeWithQuotes + ' have new quotes' : 'No new quotes');
+        setText('stat-quotes', totalQuotes);
+        setText('stat-quotes-sub', 'Across ' + projectsWithQuotes + ' project' + (projectsWithQuotes === 1 ? '' : 's'));
+        setText('stat-inprogress', counts.inprogress);
+        setText('stat-inprogress-sub', counts.inprogress > 0 ? 'Pro hired · On track' : 'No active jobs');
+        setText('stat-completed', counts.completed);
+
+        // Filter pill counts
+        setText('fc-all', projects.length);
+        setText('fc-open', counts.open);
+        setText('fc-quotes', counts.quotes);
+        setText('fc-inprogress', counts.inprogress);
+        setText('fc-completed', counts.completed);
+      }
+
+      async function load() {
+        try {
+          var results = await Promise.allSettled([PP.api.projects.list(), PP.api.bookings.list()]);
+          var res = results[0].status === 'fulfilled' ? results[0].value : { projects: [] };
+          var projects = res.projects || [];
+          BOOKINGS = {};
+          if (results[1].status === 'fulfilled') {
+            (results[1].value.bookings || []).forEach(function (b) { if (b.project_id) BOOKINGS[b.project_id] = b; });
+          }
+          var list = document.getElementById('projects-list');
+          if (list) list.innerHTML = projects.length
+            ? projects.map(projectCard).join('')
+            : '<div style="padding:48px 20px;text-align:center;color:var(--gray);font-weight:700">' +
+              'You haven\'t posted any projects yet. <a href="realtor-post-project.html" style="color:var(--red)">Post your first project →</a></div>';
+          renderStats(projects);
+          loadPayStrips();
+        } catch (err) { PP.ui.toast(err.message || 'Could not load projects', 'error'); }
+      }
+
+      // Override the demo modal with a real quote list for this project.
+      window.openQuoteModal = async function (projectId) {
+        try {
+          var res = await PP.api.projects.get(projectId);
+          var quotes = (res.quotes || []).filter(function (q) { return q.status === 'sent'; });
+          var title = document.getElementById('qm-title');
+          var sub = document.getElementById('qm-sub');
+          if (title) title.textContent = res.project.title;
+          if (sub) sub.textContent = quotes.length + ' quote' + (quotes.length === 1 ? '' : 's') + ' to compare';
+          var body = document.getElementById('qm-body');
+          body.innerHTML = quotes.length ? quotes.map(function (q, i) {
+            var rating = q.pro_rating_count > 0 ? '★ ' + q.pro_rating.toFixed(1) + ' (' + q.pro_rating_count + ')' : 'New pro';
+            return '<div class="quote-detail-card">' +
+              '<div class="qdc-header"><div class="qdc-pro">' +
+              '<div class="qdc-avatar" style="background:#111827">' + initials(q.pro_name) + '</div><div>' +
+              '<div class="qdc-name">' + PP.ui.escape(q.pro_name) + '</div>' +
+              '<div class="qdc-rating">' + rating + '</div>' +
+              (i === 0 ? '<span style="font-size:10px;font-weight:900;background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;padding:2px 8px;border-radius:999px;display:inline-block;margin-top:4px">⭐ Lowest price</span>' : '') +
+              '</div></div><div class="qdc-price"><div class="qdc-amount">' + PP.ui.money(q.amount_cents) + '</div></div></div>' +
+              (q.message ? '<div class="qdc-msg">"' + PP.ui.escape(q.message) + '"</div>' : '') +
+              (q.available_dates && q.available_dates.length ? '<div class="qdc-details"><span>📅 Start: ' + PP.ui.escape(q.available_dates[0]) + '</span></div>' : '') +
+              '<div class="qdc-actions" style="flex-direction:column;align-items:stretch;gap:8px">' +
+              '<button class="btn btn-green" onclick="acceptQuote(\'' + q.id + '\')" style="width:100%;padding:14px;' +
+              'font-size:15px;font-weight:900;border-radius:12px;box-shadow:0 4px 12px rgba(22,163,74,.25)">' +
+              '✓ Accept this quote — ' + PP.ui.money(q.amount_cents) + '</button>' +
+              '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' +
+              '<button class="btn btn-sm" onclick="PP.reviews.showPro(\'' + q.pro_id + '\',\'' + (q.pro_name || '').replace(/[\'"\\]/g, '') + '\')">⭐ Reviews</button>' +
+              '<button class="btn btn-sm" onclick="ppMessagePro(\'' + q.pro_id + '\',\'' + projectId + '\')">💬 Message</button>' +
+              '<button class="btn btn-sm" style="color:var(--red);border-color:#fecaca" onclick="ppDeclineQuote(\'' + q.id + '\')">Decline</button>' +
+              '</div></div></div>';
+          }).join('') : '<div style="padding:24px;text-align:center;color:var(--gray)">No pending quotes.</div>';
+          document.getElementById('quote-modal').classList.add('open');
+        } catch (err) { PP.ui.toast(err.message || 'Could not load quotes', 'error'); }
+      };
+
+      window.ppMessagePro = function (proId, projectId) {
+        location.href = 'realtor-messages.html?to=' + encodeURIComponent(proId) +
+          (projectId ? '&project=' + encodeURIComponent(projectId) : '');
+      };
+
+      // Accept → booked. Payment is settled between the parties in Messages (💸 Send).
+      window.acceptQuote = async function (quoteId) {
+        try {
+          var res = await PP.api.quotes.accept(quoteId);
+          closeModal();
+          load();
+          showBookingCelebration(res);
+        } catch (err) { PP.ui.toast(err.message || 'Could not accept quote', 'error'); }
+      };
+
+      function showBookingCelebration(res) {
+        PP.ui.popup({
+          icon: '🎉',
+          title: 'Quote accepted — your pro is booked!',
+          sub: 'Your pro has been notified. Coordinate timing in Messages — and when you\'re ready, pay them right from the chat with the 💸 Send button (card, Venmo, Zelle, or Apple Pay).',
+          buttons: [
+            { label: '💬 Message your pro', onclick: function () { location.href = 'realtor-messages.html?to=' + encodeURIComponent(res.pro_id || '') + (res.project_id ? '&project=' + encodeURIComponent(res.project_id) : ''); } },
+            { label: 'Done', style: 'ghost' },
+          ],
+        });
+      }
+
+      window.ppDeclineQuote = async function (quoteId) {
+        try { await PP.api.quotes.decline(quoteId); PP.ui.toast('Quote declined'); openQuoteModalRefresh(); }
+        catch (err) { PP.ui.toast(err.message || 'Could not decline', 'error'); }
+      };
+
+      window.ppDeleteProject = async function (projectId) {
+        if (!confirm('Delete this project permanently? You can only do this before accepting a quote.')) return;
+        try { await PP.api.projects.remove(projectId); PP.ui.toast('Project deleted'); load(); }
+        catch (err) { PP.ui.toast(err.message || 'Could not delete project', 'error'); }
+      };
+
+      window.ppCancelProject = async function (projectId) {
+        try { await PP.api.projects.cancel(projectId); PP.ui.toast('Project cancelled'); load(); }
+        catch (err) { PP.ui.toast(err.message || 'Could not cancel', 'error'); }
+      };
+
+      window.ppConfirmFinished = async function (bookingId) {
+        if (!confirm('Confirm this job is finished? This closes out the project and opens reviews.')) return;
+        try { await PP.api.bookings.complete(bookingId); PP.ui.toast('✓ Job confirmed finished'); load(); }
+        catch (err) { PP.ui.toast(err.message || 'Could not confirm', 'error'); }
+      };
+
+      function openQuoteModalRefresh() { load(); }
+      function initials(name) {
+        return (name || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
+      }
+
+      document.addEventListener('pp:auth', load);
+      if (window.PP && PP.onActivity) PP.onActivity(load);
+    })();
+  </script>
+</body>
+</html>

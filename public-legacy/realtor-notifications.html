@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Your Property Pros notifications — updates on client projects and contractor responses." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Realtor Notifications — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #dc2626; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff; --green: #16a34a; --green-light: #f0fdf4;
+      --amber: #d97706; --amber-light: #fffbeb;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --purple: #7c3aed; --purple-light: #f5f3ff;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --font: 'Manrope', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); display: block; min-height: 100vh; }
+
+    /* SIDEBAR */
+    .sidebar { width: 220px; min-height: 100vh; background: #1c1007; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; flex-shrink: 0; }
+    .sb-brand { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; }
+    .sb-logo { width: 36px; height: 36px; border-radius: 10px; background: var(--gold); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; }
+    .sb-title { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .sb-title span { color: #f87171; }
+    .sb-realtor-badge { padding: 10px 16px; border-bottom: 1px solid rgba(255,255,255,.06); display: flex; align-items: center; gap: 8px; }
+    .sb-badge-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    .sb-badge-text { font-size: 11px; font-weight: 800; color: #b45309; letter-spacing: .5px; }
+    .sb-nav { padding: 14px 10px; flex: 1; overflow-y: auto; }
+    .sb-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #4b5563; font-weight: 800; padding: 10px 8px 4px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 8px; font-size: 13px; font-weight: 700; color: #9ca3af; cursor: pointer; margin-bottom: 2px; text-decoration: none; transition: all .15s; }
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { background: rgba(180,83,9,.25); color: #fcd34d; }
+    .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+    .nav-badge { margin-left: auto; background: var(--gold); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+    .nav-item.active .nav-badge { background: rgba(252,211,77,.25); color: #fcd34d; }
+    .sb-avatar { width: 36px; height: 36px; border-radius: 10px; background: var(--gold); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; flex-shrink: 0; }
+    .sb-name { font-size: 13px; font-weight: 800; color: #fff; }
+    .sb-role { font-size: 11px; color: #6b7280; }
+
+    /* MAIN */
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+    /* TOPBAR */
+    .topbar { padding: 20px 28px; border-bottom: 1px solid var(--border); background: var(--white); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .page-title { font-size: 20px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+    .mark-all-btn { padding: 8px 16px; border-radius: 9px; border: 1px solid var(--border); background: var(--white); font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); color: var(--dark); transition: all .15s; }
+    .mark-all-btn:hover { background: var(--bg); }
+
+    /* CONTENT */
+    .content { padding: 24px 28px; max-width: 780px; }
+
+    /* FILTER TABS */
+    .filter-tabs { display: flex; gap: 6px; margin-bottom: 22px; flex-wrap: wrap; }
+    .ftab { padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; border: 1px solid var(--border); background: var(--white); color: var(--gray); cursor: pointer; transition: all .15s; }
+    .ftab:hover { border-color: var(--dark); color: var(--dark); }
+    .ftab.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .ftab-count { font-size: 10px; font-weight: 800; background: rgba(0,0,0,.12); padding: 1px 5px; border-radius: 999px; margin-left: 4px; }
+    .ftab.active .ftab-count { background: rgba(255,255,255,.2); }
+
+    /* GROUP */
+    .notif-group { margin-bottom: 24px; }
+    .group-label { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: var(--gray); margin-bottom: 10px; padding-left: 4px; }
+
+    /* NOTIFICATION ITEM */
+    .notif-item { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-bottom: 8px; display: flex; gap: 14px; align-items: flex-start; cursor: pointer; transition: all .15s; }
+    .notif-item:hover { border-color: #d1d5db; box-shadow: 0 2px 12px rgba(0,0,0,.06); transform: translateY(-1px); }
+    .notif-item.unread { border-left: 3px solid var(--gold); background: #fffef5; }
+    .notif-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .notif-body { flex: 1; min-width: 0; }
+    .notif-title { font-size: 14px; font-weight: 800; color: var(--dark); margin-bottom: 3px; line-height: 1.4; }
+    .notif-sub { font-size: 13px; color: var(--gray); font-weight: 700; line-height: 1.5; }
+    .notif-meta { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+    .notif-time { font-size: 11px; font-weight: 800; color: var(--gray); }
+    .notif-tag { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; }
+    .notif-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+    .unread-dot { width: 10px; height: 10px; background: var(--gold); border-radius: 50%; }
+    .notif-cta { font-size: 12px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+
+    /* URGENT ITEM */
+    .notif-item.urgent { border-left: 3px solid var(--red); background: #fffcfc; }
+    .notif-item.urgent .unread-dot { background: var(--red); }
+    .notif-item.urgent .notif-cta { color: var(--red); }
+
+    /* PREFERENCES */
+    .pref-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; margin-top: 8px; }
+    .pref-title { font-size: 15px; font-weight: 900; margin-bottom: 4px; }
+    .pref-sub { font-size: 13px; color: var(--gray); font-weight: 700; margin-bottom: 18px; }
+    .pref-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .pref-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .pref-label { font-size: 14px; font-weight: 700; color: var(--dark); }
+    .pref-desc { font-size: 12px; color: var(--gray); font-weight: 600; margin-top: 2px; }
+    .toggle { width: 44px; height: 24px; border-radius: 999px; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
+    .toggle.on { background: var(--gold); }
+    .toggle.off { background: var(--border); }
+    .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+    .toggle.on::after { transform: translateX(20px); }
+    @media (max-width:768px) { aside { display:none !important; } }
+  
+    /* dark-sidebar link palette (scoped) */
+    .sidebar .nav-item { color: rgba(255,255,255,.65); }
+    .sidebar .nav-item:hover { background: rgba(255,255,255,.08); color:#fff; }
+    .sidebar .nav-item.active { background: #b45309; color:#fff; }
+    .sidebar .nav-item.active .nav-count { background:#fff; color:#b45309; }
+    .sidebar .nav-section, .sidebar .nav-label { color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <header style="background:#1c1007;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)">
+    <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#b45309;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#fcd34d">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="realtor-notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#b45309;border-radius:50%;border:2px solid #111827"></div>
+      </a>
+      <div class="hw-avatar-btn" data-pp-initials onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#b45309;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">��</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#1c1007;border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Workspace</div>
+      <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:17px;height:17px"></i> Dashboard</a>
+    <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:17px;height:17px"></i> My Projects</a>
+      <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="users" style="width:17px;height:17px"></i> Clients</a>
+      <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-square" style="width:17px;height:17px"></i> Messages</a>
+      <a href="realtor-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#b45309;text-decoration:none;margin-bottom:2px"><i data-lucide="bell" style="width:17px;height:17px"></i> Notifications</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Account</div>
+      <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:17px;height:17px"></i> Plan &amp; Billing</a>
+      <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="settings" style="width:17px;height:17px"></i> Settings</a>
+  </div>
+
+  <!-- MAIN -->
+
+<div style="display:flex;min-height:calc(100vh - 60px)">
+    <aside style="width:224px;flex-shrink:0;background:#1c1007;padding:14px 12px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;display:flex;flex-direction:column">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Workspace</div>
+      <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:17px;height:17px"></i> Dashboard</a>
+    <a href="realtor-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:17px;height:17px"></i> My Projects</a>
+      <a href="realtor-clients.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="users" style="width:17px;height:17px"></i> Clients</a>
+      <a href="realtor-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-square" style="width:17px;height:17px"></i> Messages</a>
+      <a href="realtor-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#b45309;text-decoration:none;margin-bottom:2px"><i data-lucide="bell" style="width:17px;height:17px"></i> Notifications</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#fcd34d;padding:14px 8px 6px">Account</div>
+      <a href="realtor-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:17px;height:17px"></i> Plan &amp; Billing</a>
+      <a href="realtor-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="settings" style="width:17px;height:17px"></i> Settings</a>
+    </aside>
+  <div style="flex:1;min-width:0">
+  <div class="main">
+
+    <!-- TOPBAR -->
+    <div class="topbar">
+      <div>
+        <div class="page-title">Notifications</div>
+        <div class="page-sub">Client activity, deadlines, and platform updates</div>
+      </div>
+      <button class="mark-all-btn" onclick="markAllRead()">Mark all as read</button>
+    </div>
+
+    <div class="content">
+
+      <!-- FILTER TABS -->
+      <div class="filter-tabs" style="display:none">
+        <div class="ftab active" onclick="filterNotifs('all', this)">All <span class="ftab-count">8</span></div>
+        <div class="ftab" onclick="filterNotifs('client', this)">Clients <span class="ftab-count">3</span></div>
+        <div class="ftab" onclick="filterNotifs('quote', this)">Quotes <span class="ftab-count">2</span></div>
+        <div class="ftab" onclick="filterNotifs('deadline', this)">Deadlines <span class="ftab-count">2</span></div>
+        <div class="ftab" onclick="filterNotifs('referral', this)">Referrals <span class="ftab-count">1</span></div>
+      </div>
+
+<div id="notif-list" data-pp-live-content></div>
+
+      <!-- PREFERENCES -->
+      <div class="pref-card">
+        <div class="pref-title">Notification preferences</div>
+        <div class="pref-sub">Control what you're notified about</div>
+        <div class="pref-row">
+          <div><div class="pref-label">Inspection deadline reminders</div><div class="pref-desc">7 days, 3 days, and day-of reminders</div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+        <div class="pref-row">
+          <div><div class="pref-label">New quote on client project</div><div class="pref-desc">Email + in-app when a pro quotes your client's project</div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+        <div class="pref-row">
+          <div><div class="pref-label">Client used referral link</div><div class="pref-desc">When a past client signs up using your link</div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+        <div class="pref-row">
+          <div><div class="pref-label">Referral credit earned</div><div class="pref-desc">Monthly credit notifications</div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+        <div class="pref-row">
+          <div><div class="pref-label">New message from pro</div><div class="pref-desc">When a contractor messages you about a client project</div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+        <div class="pref-row">
+          <div><div class="pref-label">Weekly client summary</div><div class="pref-desc">A digest of all active clients every Monday</div></div>
+          <div class="toggle off" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+        <div class="pref-row">
+          <div><div class="pref-label">Billing & subscription</div><div class="pref-desc">Renewal reminders and credit updates</div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on');this.classList.toggle('off')"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // Mark all as read on page load
+    localStorage.setItem('pp_rt_notifs_read', 'true');
+    const badge = document.getElementById('rt-notif-badge');
+    if (badge) badge.style.display = 'none';
+
+    function filterNotifs(type, el) {
+      document.querySelectorAll('.ftab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      document.querySelectorAll('.notif-item').forEach(item => {
+        item.style.display = (type === 'all' || item.dataset.type === type) ? '' : 'none';
+      });
+      document.querySelectorAll('.notif-group').forEach(g => {
+        const visible = [...g.querySelectorAll('.notif-item')].some(i => i.style.display !== 'none');
+        g.style.display = visible ? '' : 'none';
+      });
+    }
+
+    function markAllRead() {
+      document.querySelectorAll('.notif-item.unread').forEach(item => {
+        item.classList.remove('unread', 'urgent');
+        const dot = item.querySelector('.unread-dot');
+        if (dot) dot.remove();
+      });
+    }
+
+    document.querySelectorAll('.notif-item').forEach(item => {
+      item.addEventListener('click', () => {
+        item.classList.remove('unread');
+        const dot = item.querySelector('.unread-dot');
+        if (dot) dot.remove();
+      });
+    });
+  </script>
+
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+  </div>
+</div>
+  <script>
+  function toggleHwMenu() {
+    const drawer = document.getElementById('hw-drawer');
+    const overlay = document.getElementById('hw-overlay');
+    const isOpen = drawer.style.display === 'flex';
+    drawer.style.display = isOpen ? 'none' : 'flex';
+    overlay.style.display = isOpen ? 'none' : 'block';
+    document.body.style.overflow = isOpen ? '' : 'hidden';
+  }
+  function closeHwMenu() {
+    document.getElementById('hw-drawer').style.display = 'none';
+    document.getElementById('hw-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Live notifications (realtor) ──
+    (function () {
+      var META = {
+        realtor_lead:       { i: '🎯', bg: '#fff7ed', t: 'New lead from your profile', cta: 'View', link: 'realtor-clients.html' },
+        deadline_reminder:  { i: '⏰', bg: '#fef2f2', t: 'A closing deadline is coming up', cta: 'View', link: 'realtor-clients.html' },
+        quote_received:     { i: '💰', bg: '#eff6ff', t: 'New quote on a client project', cta: 'View', link: 'realtor-dashboard.html' },
+        quote_accepted:     { i: '✅', bg: '#f0fdf4', t: 'A quote was accepted', cta: 'View', link: 'realtor-dashboard.html' },
+        booking_confirmed:  { i: '📅', bg: '#f0fdf4', t: 'Booking confirmed', cta: 'View', link: 'realtor-dashboard.html' },
+        booking_completed:  { i: '✅', bg: '#f0fdf4', t: 'Job marked complete', cta: 'View', link: 'realtor-dashboard.html' },
+        message_received:   { i: '💬', bg: '#f5f3ff', t: 'New message', cta: 'Reply', link: 'realtor-messages.html' },
+        price_change:       { i: '💲', bg: '#fef3c7', t: 'Subscription price change', cta: 'View billing', link: 'realtor-billing.html' },
+      };
+      function item(n) {
+        var m = META[n.type] || { i: '🔔', bg: '#f3f4f6', t: 'Notification', cta: '', link: '#' };
+        // price_change carries the amounts — surface the exact next-cycle price in the title.
+        if (n.type === 'price_change' && n.payload && typeof n.payload.new_price_cents === 'number') {
+          var per = n.payload.interval === 'year' ? 'yr' : 'mo';
+          m = Object.assign({}, m, { t: 'Your plan price changes next cycle: $' + (n.payload.new_price_cents / 100).toFixed(2) + '/' + per });
+        }
+        return '<div class="notif-item' + (n.read ? '' : ' unread') + '" onclick="ppOpenNotif(\'' + n.id + '\',\'' + m.link + '\', this)">' +
+          '<div class="notif-icon" style="background:' + m.bg + '">' + m.i + '</div>' +
+          '<div class="notif-body"><div class="notif-title">' + m.t + '</div>' +
+          '<div class="notif-meta"><span class="notif-time">' + PP.ui.timeAgo(n.created_at) + '</span></div></div>' +
+          '<div class="notif-right">' + (n.read ? '' : '<div class="unread-dot"></div>') +
+          (m.cta ? '<div class="notif-cta">' + m.cta + ' →</div>' : '') + '</div></div>';
+      }
+      window.ppOpenNotif = async function (id, link, el) {
+        if (el) { el.classList.remove('unread'); var d = el.querySelector('.unread-dot'); if (d) d.remove(); }
+        try { await PP.api.notifications.markRead(id); } catch (e) {}
+        if (link && link !== '#') location.href = link;
+      };
+      async function load() {
+        try {
+          var res = await PP.api.notifications.list();
+          var list = res.notifications || [];
+          var host = document.getElementById('notif-list');
+          if (host) host.innerHTML = list.length ? list.map(item).join('')
+            : '<div style="padding:60px 20px;text-align:center;color:#9ca3af;font-weight:700">No notifications yet.</div>';
+        } catch (e) {}
+      }
+      window.markAllRead = function () { PP.api.notifications.markAllRead().then(load).catch(function () {}); };
+      window.filterNotifs = function () {};
+      document.addEventListener('pp:auth', load);
+      if (window.PP && PP.onActivity) PP.onActivity(load);
+    })();
+  </script>
+</body>
+</html>

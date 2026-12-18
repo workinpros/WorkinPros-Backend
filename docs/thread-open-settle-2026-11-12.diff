@@ -1,0 +1,171 @@
+--- a/mobile/src/screens/messageScreens.tsx
++++ b/mobile/src/screens/messageScreens.tsx
+@@ -329,21 +329,36 @@
+     setHasOlder(v);
+   };
+   const [listReady, setListReady] = useState(false);
+-  // Open-settle: while true, content growth always re-scrolls to
+-  // the end (see the FlatList onContentSizeChange). Ends on
+-  // end-reached, on the user's first drag, or after 4s.
++  // Open-settle (fix 2026-11-12, thread opens at the top and crawls down).
++  // While settling, every content-size change re-pins to the end WITHOUT
++  // animation and the rows stay hidden. The thread is revealed only once
++  // it has LANDED: history is in, the peer card and proposals are in (or
++  // 1s has passed since history), and the content has been quiet for
++  // 100ms. Settling then ends 500ms after the reveal, or on the user's
++  // first drag. The end-visible signal no longer ends it: with
++  // contentContainerStyle flexGrow:1 an empty or loading list measures
++  // "at end" on its very first layout, which used to end the settle
++  // before any message existed.
+   const settlingRef = useRef(true);
+-  useEffect(() => {
+-    const t = setTimeout(() => { settlingRef.current = false; }, 4000);
+-    return () => clearTimeout(t);
++  const [landed, setLanded] = useState(false);
++  const landedRef = useRef(false);
++  // A cached reopen already holds its rows, card and proposals: it lands on
++  // the first quiet layout instead of waiting for the network.
++  const openReady = useRef({
++    history: !!cachedThread?.msgs?.length,
++    card: !!cachedThread?.card,
++    proposals: !!cachedThread,
++    historyAt: cachedThread?.msgs?.length ? Date.now() : 0,
++  });
++  const quietTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  const settleTailTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
++  useEffect(() => () => {
++    if (quietTimer.current) clearTimeout(quietTimer.current);
++    if (settleTailTimer.current) clearTimeout(settleTailTimer.current);
+   }, []);
+   // Step 4 (CC-13): 'New messages' pill — shown when a peer message lands
+   // while the reader is scrolled up; hidden again at the end of the list.
+   const [newPill, setNewPill] = useState(false);
+-  useEffect(() => {
+-    const timer = setTimeout(() => setListReady(true), 700);
+-    return () => clearTimeout(timer);
+-  }, []);
+   const [me, setMe] = useState(user?.id || '');
+   const [peer, setPeer] = useState<PeerCard | null>(() => (cachedThread?.card ? peerFromCard(cachedThread.card) : null));
+   const [project, setProject] = useState<ThreadProject | null>(() => (cachedThread?.card ? projectFromCard(cachedThread.card) : null));
+@@ -402,6 +417,8 @@
+     } catch (error) {
+       console.warn('Appointment proposals could not load', error);
+       return [];
++    } finally {
++      markOpenReadyRef.current('proposals');
+     }
+   }, [id]);
+ 
+@@ -592,7 +609,7 @@
+   // messages while the keyboard didn't lift. JS-fallback mode has no
+   // KeyboardChatScrollView and keeps the onScroll rule.
+   const handleEndVisible = useCallback((visible: boolean) => {
+-    if (visible) settlingRef.current = false;
++    if (settlingRef.current) return;
+     nearBottom.current = visible;
+     kbPinned.value = visible;
+     if (visible) setNewPill(false);
+@@ -647,6 +664,47 @@
+     }
+   };
+ 
++  // Open-settle landing (see settlingRef above).
++  const endSettle = () => {
++    if (!settlingRef.current) return;
++    settlingRef.current = false;
++    nearBottom.current = true;
++    kbPinned.value = true;
++  };
++  const land = () => {
++    if (landedRef.current) return;
++    landedRef.current = true;
++    scrollListToEnd(false);
++    // Reveal on the next frame so the end scroll is applied before the
++    // first visible frame.
++    requestAnimationFrame(() => {
++      setLanded(true);
++      setListReady(true);
++    });
++    settleTailTimer.current = setTimeout(endSettle, 500);
++  };
++  const tryLand = () => {
++    if (landedRef.current || !settlingRef.current) return;
++    const r = openReady.current;
++    if (!r.history) return;
++    const extrasIn = (r.card && r.proposals) || Date.now() - r.historyAt >= 1000;
++    if (quietTimer.current) clearTimeout(quietTimer.current);
++    quietTimer.current = setTimeout(() => {
++      quietTimer.current = null;
++      if (extrasIn || Date.now() - openReady.current.historyAt >= 1000) land();
++      else tryLand();
++    }, extrasIn ? 100 : Math.max(100, 1000 - (Date.now() - r.historyAt)));
++  };
++  const markOpenReady = (part: 'history' | 'card' | 'proposals') => {
++    const r = openReady.current;
++    if (r[part]) return;
++    r[part] = true;
++    if (part === 'history') r.historyAt = Date.now();
++    tryLand();
++  };
++  const markOpenReadyRef = useRef(markOpenReady);
++  markOpenReadyRef.current = markOpenReady;
++
+   const shown = useRef(!!cachedThread?.msgs?.length);
+   const reads = useRef(createReadGate()).current;
+   const msgsSig = useRef('');
+@@ -692,6 +750,7 @@
+     void (async () => {
+       let card = await api.messages.peer(id).catch(() => null);
+       if (!card) card = await api.messages.peer(id).catch(() => null);
++      markOpenReadyRef.current('card');
+       if (!card || !readIsCurrent(reads, seq)) return;
+       lastCardRef.current = card;
+       const cardSig = JSON.stringify(card || null);
+@@ -786,6 +845,7 @@
+       if (settled && !settled.apply && settled.error) setLoadErr(settled.error);
+     } finally {
+       if (readIsCurrent(reads, seq)) setLoading(false);
++      if (readIsCurrent(reads, seq)) markOpenReadyRef.current('history');
+     }
+   }, [id, reads]);
+ 
+@@ -1435,7 +1495,7 @@
+       <FlatList
+         ref={scroller}
+         renderScrollComponent={THREAD_NATIVE_KB ? renderChatScrollComponent : undefined}
+-        style={{ flex: 1, opacity: listReady ? 1 : 0 }}
++        style={{ flex: 1, opacity: landed || !timeline.length ? 1 : 0 }}
+         onLayout={(e) => {
+           const h = e.nativeEvent.layout.height;
+           if (h > kbBaseH.value) kbBaseH.value = h;
+@@ -1447,16 +1507,15 @@
+           kbContentH.value = h;
+           if (settlingRef.current) {
+             scrollListToEnd(false);
+-            if (!listReady) setListReady(true);
+-            return;
+-          }
+-          if (!listReady) {
+-            setListReady(true);
++            tryLand();
+             return;
+           }
+           if (nearBottom.current) followToEnd(true);
+         }}
+-        onScrollBeginDrag={() => { settlingRef.current = false; }}
++        onScrollBeginDrag={() => {
++          if (!landedRef.current) land();
++          endSettle();
++        }}
+         data={timeline}
+         maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+         extraData={listExtra}
+@@ -1493,7 +1552,7 @@
+           if (contentOffset.y + layoutMeasurement.height >= contentSize.height - 200) {
+             sawBottomRef.current = true;
+           }
+-          if (contentOffset.y < 600 && sawBottomRef.current) {
++          if (contentOffset.y < 600 && sawBottomRef.current && !settlingRef.current) {
+             void loadOlderRef.current();
+           }
+         }}

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Realtor® — Property Pros</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  :root{
+    --gold:#b45309; --gold-dk:#1c1007; --label:#fcd34d;
+    --ink:#1c1007; --slate:#475569; --muted:#94a3b8;
+    --line:#e7e2dc; --bg:#faf8f5; --card:#fff; --soft:#f5f1ec;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{text-decoration:none;color:inherit}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+
+  /* Public header */
+  .nav{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+       border-bottom:1px solid var(--line)}
+  .nav-inner{max-width:1040px;margin:0 auto;padding:13px 20px;display:flex;align-items:center;gap:16px}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:800}
+  .logo .mark{width:30px;height:30px;border-radius:8px;background:var(--gold);color:#fff;
+              display:grid;place-items:center;font-size:13px;font-weight:800}
+  .nav-inner .sp{flex:1}
+  .nav a.link{font-size:14px;font-weight:500;color:var(--slate)}
+  .nav a.link:hover{color:var(--gold)}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 17px;border-radius:10px;
+       font-size:14px;font-weight:600;cursor:pointer;border:1px solid transparent}
+  .btn i{width:16px;height:16px}
+  .btn-primary{background:var(--gold);color:#fff}
+  .btn-primary:hover{background:#97450a}
+  .btn-ghost{background:#fff;color:var(--gold);border-color:var(--line)}
+  .btn-ghost:hover{background:var(--soft)}
+  .btn-dk{background:var(--gold-dk);color:#fff}
+  .btn-dk:hover{background:#2e1a0c}
+
+  /* Hero */
+  .hero{background:linear-gradient(150deg,var(--gold-dk),#3a2410);color:#fff;padding:46px 0 54px}
+  .hero-inner{display:flex;gap:30px;align-items:center;flex-wrap:wrap}
+  .hero .big-avatar{width:128px;height:128px;border-radius:50%;background:var(--gold);
+        display:grid;place-items:center;font-size:46px;font-weight:800;flex-shrink:0;
+        border:4px solid rgba(255,255,255,.15)}
+  .hero h1{font-size:32px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
+  .hero .role{color:var(--label);font-weight:600;margin-top:6px}
+  .hero .tagline{font-size:16px;color:rgba(255,255,255,.85);margin-top:10px;max-width:520px}
+  .hero .meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;font-size:13.5px;
+              color:rgba(255,255,255,.8)}
+  .hero .meta span{display:flex;align-items:center;gap:6px}
+  .hero .meta i{width:15px;height:15px;color:var(--label)}
+  .hero-cta{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+
+  /* Body */
+  .layout{display:grid;grid-template-columns:1fr 360px;gap:28px;margin:-28px auto 60px;
+          align-items:start;position:relative;z-index:2}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .card + .card{margin-top:20px}
+  .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);
+           font-weight:700;margin-bottom:8px}
+  .card h2{font-size:19px;font-weight:800;letter-spacing:-.3px;margin-bottom:10px}
+  .card p{color:var(--slate);font-size:14.5px}
+
+  .services{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
+  .svc{border:1px solid var(--line);border-radius:13px;padding:16px;background:var(--soft)}
+  .svc i{width:22px;height:22px;color:var(--gold);margin-bottom:8px}
+  .svc strong{display:block;font-size:14.5px;margin-bottom:3px}
+  .svc span{font-size:13px;color:var(--slate)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .chip{background:var(--soft);color:var(--gold-dk);padding:7px 13px;border-radius:20px;
+        font-size:13px;font-weight:500}
+
+  .hl{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;text-align:center;margin-top:4px}
+  .hl .num{font-size:26px;font-weight:800;color:var(--gold-dk)}
+  .hl .lbl{font-size:12.5px;color:var(--muted);margin-top:2px}
+
+  /* Lead form (sticky) */
+  .lead{position:sticky;top:84px}
+  .lead .card{padding:22px;border:1.5px solid var(--gold);box-shadow:0 16px 40px rgba(28,16,7,.10)}
+  .lead h3{font-size:18px;font-weight:800}
+  .lead .sub{font-size:13.5px;color:var(--slate);margin:4px 0 16px}
+  label.f{display:block;font-size:12.5px;font-weight:600;color:var(--slate);margin-bottom:6px}
+  input,select,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+        font-size:14px;font-family:inherit;background:#fff;color:var(--ink)}
+  input:focus,select:focus,textarea:focus{outline:2px solid rgba(180,83,9,.25);border-color:var(--gold)}
+  textarea{min-height:84px;resize:vertical}
+  .fg{margin-bottom:13px}
+  .intent{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .intent label{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);
+        border-radius:10px;padding:10px;font-size:13px;font-weight:600;color:var(--slate);cursor:pointer}
+  .intent input{display:none}
+  .intent input:checked + span{color:var(--gold)}
+  .intent label:has(input:checked){border-color:var(--gold);background:var(--soft);color:var(--gold)}
+  .intent i{width:16px;height:16px}
+  .privacy{font-size:11.5px;color:var(--muted);margin-top:10px;text-align:center}
+
+  .success{display:none;text-align:center;padding:18px 6px}
+  .success.show{display:block}
+  .success i{width:46px;height:46px;color:var(--gold)}
+  .success h3{margin-top:10px}
+  .success p{font-size:13.5px;color:var(--slate);margin-top:6px}
+
+  footer{background:var(--gold-dk);color:rgba(255,255,255,.7);padding:26px 0;font-size:13px}
+  footer .wrap{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  footer .sp{flex:1}
+  footer a{color:rgba(255,255,255,.7)}footer a:hover{color:#fff}
+
+  @media(max-width:860px){
+    .layout{grid-template-columns:1fr;margin-top:-20px}
+    .lead{position:static}
+    .services{grid-template-columns:1fr}
+    .nav a.link{display:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- Public nav -->
+<div class="nav">
+  <div class="nav-inner">
+    <a class="logo" href="index.html"><span class="mark">PP</span> Property&nbsp;Pros</a>
+    <span class="sp"></span>
+    <a class="link" href="find-a-pro.html">Find a Pro</a>
+    <a class="link" href="how-it-works.html">How it works</a>
+    <a class="btn btn-ghost" href="login.html">Log in</a>
+  </div>
+</div>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div class="big-avatar" id="r-avatar">··</div>
+    <div>
+      <h1 id="r-name">Loading profile…</h1>
+      <div class="role" id="r-role">Realtor®</div>
+      <span id="r-verified" style="display:none;align-items:center;gap:5px;background:rgba(252,211,77,.16);color:#fcd34d;border:1px solid rgba(252,211,77,.4);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:800;margin-top:10px">✓ Verified realtor</span>
+      <p class="tagline" id="r-tagline"></p>
+      <div class="meta">
+        <span id="r-loc" style="display:none"><i data-lucide="map-pin"></i> <span class="mt"></span></span>
+        <span id="r-years" style="display:none"><i data-lucide="briefcase"></i> <span class="mt"></span></span>
+        <span id="r-langs" style="display:none"><i data-lucide="languages"></i> <span class="mt"></span></span>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#contact"><i data-lucide="mail"></i> Get in touch</a>
+        <a class="btn btn-dk" id="r-phone" href="#" style="display:none"><i data-lucide="phone"></i> <span id="r-phone-num"></span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Body -->
+<div class="wrap layout">
+  <!-- left -->
+  <div>
+    <div class="card" id="r-about-card">
+      <div class="eyebrow">About</div>
+      <h2>Your guide to buying or selling in Rhode Island</h2>
+      <p id="r-bio">This realtor hasn't added a bio yet.</p>
+    </div>
+
+    <div class="card" id="r-services-card">
+      <div class="eyebrow">How I can help</div>
+      <h2>Services</h2>
+      <div class="services" id="r-services">
+        <div class="svc"><i data-lucide="home"></i><strong>Buying a home</strong><span>From first tour to closing, with honest guidance the whole way.</span></div>
+        <div class="svc"><i data-lucide="tag"></i><strong>Selling your home</strong><span>Pricing, staging, and marketing to get the best result.</span></div>
+        <div class="svc"><i data-lucide="wrench"></i><strong>Pre-listing repairs</strong><span>Repairs coordinated through Property Pros to boost your sale.</span></div>
+        <div class="svc"><i data-lucide="key-round"></i><strong>First-time buyers</strong><span>Patient, step-by-step help for your first purchase.</span></div>
+      </div>
+    </div>
+
+    <div class="card" id="r-coverage-card" style="display:none">
+      <div class="eyebrow">Coverage</div>
+      <h2>Areas I serve</h2>
+      <div class="chips" id="r-areas-chips"></div>
+    </div>
+  </div>
+
+  <!-- right: lead form -->
+  <div class="lead" id="contact">
+    <div class="card">
+      <div id="leadForm">
+        <h3>Thinking of buying or selling?</h3>
+        <p class="sub" id="r-lead-sub">Send a note — no pressure, just a conversation about your options.</p>
+
+        <div class="fg">
+          <label class="f">I'm interested in</label>
+          <div class="intent">
+            <label><input type="radio" name="intent" checked><i data-lucide="home"></i><span>Buying</span></label>
+            <label><input type="radio" name="intent"><i data-lucide="tag"></i><span>Selling</span></label>
+            <label><input type="radio" name="intent"><i data-lucide="repeat"></i><span>Both</span></label>
+            <label><input type="radio" name="intent"><i data-lucide="compass"></i><span>Just exploring</span></label>
+          </div>
+        </div>
+        <div class="fg"><label class="f">Name</label><input type="text" placeholder="Your name"></div>
+        <div class="fg"><label class="f">Email</label><input type="email" placeholder="you@email.com"></div>
+        <div class="fg"><label class="f">Phone (optional)</label><input type="tel" placeholder="(401) 555-0000"></div>
+        <div class="fg"><label class="f">Message</label><textarea id="r-lead-msg" placeholder="Tell them a little about what you're looking for…"></textarea></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="submitLead(this)">
+          <i data-lucide="send"></i> <span id="r-lead-btn">Send message</span>
+        </button>
+        <div class="privacy" id="r-lead-privacy">Your details go straight to the realtor. No spam.</div>
+      </div>
+
+      <div class="success" id="leadSuccess">
+        <i data-lucide="check-circle"></i>
+        <h3>Message sent!</h3>
+        <p id="r-lead-success-sub">Thanks — they'll reach out shortly. Keep an eye on your email and phone.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="index.html" style="color:#fff"><span class="mark">PP</span> Property&nbsp;Pros</a>
+    <span class="sp"></span>
+    <a href="how-it-works.html">How it works</a>
+    <a href="find-a-pro.html">Find a Pro</a>
+    <a href="contact.html">Contact</a>
+  </div>
+</footer>
+
+<script>
+  function submitLead(){
+    document.getElementById('leadForm').style.display='none';
+    document.getElementById('leadSuccess').classList.add('show');
+    lucide.createIcons();
+  }
+  lucide.createIcons();
+</script>
+<script src="/assets/app/api.js"></script>
+<script src="/assets/app/ui.js"></script>
+<script>
+  // ── Public realtor profile: load + real lead capture ──
+  (function () {
+    var rid = new URLSearchParams(location.search).get('id') ||
+      new URLSearchParams(location.search).get('realtor');
+
+    function initials(n) {
+      return (n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '··';
+    }
+    function setText(id, v) { var el = document.getElementById(id); if (el && v != null && v !== '') el.textContent = v; }
+    // Fill a hero meta line's text, or hide the whole line when there's no data.
+    function metaLine(id, text) {
+      var el = document.getElementById(id); if (!el) return;
+      if (!text) { el.style.display = 'none'; return; }
+      el.style.display = '';
+      var mt = el.querySelector('.mt'); if (mt) mt.textContent = text;
+    }
+
+    // No id, or the profile doesn't exist / is hidden → an honest empty state instead of
+    // demo content that looks like a real person.
+    function notFound() {
+      document.title = 'Realtor not found — Property Pros';
+      var hero = document.querySelector('.hero .hero-inner');
+      if (hero) hero.innerHTML =
+        '<div style="padding:30px 0">' +
+        '<h1 style="margin-bottom:10px">Realtor not found</h1>' +
+        '<p style="color:rgba(255,255,255,.75);font-weight:600;max-width:480px">This profile link is invalid, or the realtor has hidden their public page.</p>' +
+        '<a class="btn btn-primary" href="find-a-pro.html" style="margin-top:18px;display:inline-flex">Browse realtors →</a></div>';
+      var layout = document.querySelector('.layout'); if (layout) layout.style.display = 'none';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function load() {
+      if (!rid) { notFound(); return; }
+      try {
+        var res = await PP.api.realtors.get(rid);
+        var r = res.realtor;
+        if (!r) { notFound(); return; }
+        var name = r.name || 'Realtor';
+        var first = name.split(/\s+/)[0] || 'them';
+        document.title = name + ', Realtor® — Property Pros';
+
+        setText('r-name', name);
+        var av = document.getElementById('r-avatar');
+        if (av) {
+          if (r.photo_key) {
+            av.textContent = '';
+            av.style.backgroundImage = 'url(' + PP.api.fileUrl(r.photo_key) + ')';
+            av.style.backgroundSize = 'cover';
+            av.style.backgroundPosition = 'center';
+          } else {
+            av.textContent = initials(name);
+          }
+        }
+        setText('r-role', 'Realtor®' + (r.brokerage ? ' · ' + r.brokerage : ''));
+        var vb = document.getElementById('r-verified');
+        if (vb && r.verified) vb.style.display = 'inline-flex';
+        if (r.headline) setText('r-tagline', r.headline);
+        if (r.bio) setText('r-bio', r.bio);
+
+        var areas = (r.areas_served || []).filter(Boolean);
+        metaLine('r-loc', areas.length ? areas.join(' · ') : '');
+        metaLine('r-years', r.years_experience ? (r.years_experience + ' years experience') : '');
+        var langs = (r.languages || []).filter(Boolean);
+        metaLine('r-langs', langs.length ? langs.join(', ') : '');
+
+        // Phone button — only when the contact is actually a phone number.
+        var phoneWrap = document.getElementById('r-phone');
+        if (phoneWrap) {
+          var digits = (r.contact || '').replace(/[^0-9]/g, '');
+          if (digits.length >= 7) {
+            phoneWrap.href = 'tel:' + (r.contact || '').replace(/[^0-9+]/g, '');
+            var num = document.getElementById('r-phone-num'); if (num) num.textContent = r.contact;
+          } else {
+            phoneWrap.style.display = 'none';
+          }
+        }
+
+        // Coverage chips from the realtor's areas served (card hidden when empty).
+        var chipWrap = document.getElementById('r-areas-chips');
+        var coverageCard = document.getElementById('r-coverage-card');
+        if (chipWrap && areas.length) {
+          chipWrap.innerHTML = '';
+          areas.forEach(function (a) {
+            var s = document.createElement('span'); s.className = 'chip'; s.textContent = a; chipWrap.appendChild(s);
+          });
+          if (coverageCard) coverageCard.style.display = '';
+        }
+
+        // Services from the realtor's own specialties when they've set any;
+        // otherwise the generic four-card fallback stays.
+        var specialties = (r.specialties || []).filter(Boolean);
+        var svcWrap = document.getElementById('r-services');
+        if (svcWrap && specialties.length) {
+          svcWrap.innerHTML = '';
+          specialties.forEach(function (sp) {
+            var d = document.createElement('div'); d.className = 'svc';
+            d.innerHTML = '<i data-lucide="check-circle"></i><strong></strong>';
+            d.querySelector('strong').textContent = sp;
+            svcWrap.appendChild(d);
+          });
+        }
+
+        // Personalize the lead form to the realtor's first name.
+        setText('r-lead-sub', 'Send ' + first + ' a note — no pressure, just a conversation about your options.');
+        setText('r-lead-btn', 'Send to ' + first);
+        setText('r-lead-privacy', 'Your details go straight to ' + first + '. No spam.');
+        setText('r-lead-success-sub', 'Thanks — ' + first + ' will reach out shortly. Keep an eye on your email and phone.');
+        var msgTa = document.getElementById('r-lead-msg');
+        if (msgTa) msgTa.placeholder = 'Tell ' + first + ' a little about what you\'re looking for…';
+
+        if (window.lucide) lucide.createIcons();
+      } catch (err) { notFound(); }
+    }
+
+    function showSuccess() {
+      var f = document.getElementById('leadForm'); if (f) f.style.display = 'none';
+      var s = document.getElementById('leadSuccess'); if (s) s.classList.add('show');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.submitLead = async function (btn) {
+      var form = document.getElementById('leadForm');
+      if (!rid) { PP.ui.toast('Realtor not specified', 'error'); return; }
+      var intents = ['buying', 'selling', 'both', 'exploring'];
+      var intent = 'buying';
+      form.querySelectorAll('input[name="intent"]').forEach(function (r, i) { if (r.checked) intent = intents[i]; });
+      var name = (form.querySelector('input[type="text"]') || {}).value || '';
+      var email = (form.querySelector('input[type="email"]') || {}).value || '';
+      var phone = (form.querySelector('input[type="tel"]') || {}).value || '';
+      var message = (form.querySelector('textarea') || {}).value || '';
+      if (!name.trim() || !(email.trim() || phone.trim())) {
+        PP.ui.toast('Please add your name and a way to reach you', 'error'); return;
+      }
+      try {
+        await PP.ui.withButton(btn, function () {
+          return PP.api.realtors.captureLead(rid, {
+            name: name.trim(), contact: (email.trim() || phone.trim()), intent: intent, message: message.trim(),
+          });
+        });
+        showSuccess();
+      } catch (err) { PP.ui.toast(err.message || 'Could not send', 'error'); }
+    };
+
+    load();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Security headers for static assets (Cloudflare serves matched assets directly, bypassing the
+# Worker, so these can't be set in code). The Worker sets the same headers on /api/* responses.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Cross-Origin-Resource-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com https://connect-js.stripe.com https://connect.facebook.net https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.stripe.com https://m.stripe.network https://errors.stripe.com https://r.stripe.com https://connect-js.stripe.com https://api.open-meteo.com https://connect.facebook.net https://www.facebook.com https://facebook.com https://graph.facebook.com https://cloudflareinsights.com https://*.cloudflareinsights.com; frame-src https://js.stripe.com https://hooks.stripe.com https://m.stripe.network https://connect-js.stripe.com https://www.facebook.com https://web.facebook.com https://business.facebook.com https://*.facebook.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests; block-all-mixed-content
+
+# Never cache the SPA shell — stale HTML points at deleted hashed chunks and whitescreens.
+/
+  Cache-Control: private, no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
+
+/index.html
+  Cache-Control: private, no-cache, no-store, must-revalidate
+  CDN-Cache-Control: no-store
+  Cloudflare-CDN-Cache-Control: no-store
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

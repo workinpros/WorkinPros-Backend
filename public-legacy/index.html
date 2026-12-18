@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    // Signed-in visitors go straight to their dashboard — the home page is for signed-out users
+    // only. Uses the readable role hint cookie set on login (real auth stays server-side). Runs
+    // before render so an authenticated user never sees the marketing page.
+    (function () {
+      var m = document.cookie.match(/(?:^|;\s*)pp_authed=([^;]+)/);
+      if (!m) return;
+      var dash = { homeowner: 'property-owner-dashboard.html', pro: 'dashboard.html', realtor: 'realtor-dashboard.html', admin: 'admin-dashboard.html' }[decodeURIComponent(m[1])];
+      if (dash) location.replace(dash);
+    })();
+  </script>
+<meta name="description" content="Property Pros — Rhode Island's flat-rate home services marketplace. Find verified local contractors, post projects free, and get quotes fast." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Property Pros — Find Trusted Local Contractors Anywhere in the US</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6;
+      --white: #ffffff; --green: #16a34a; --green-light: #f0fdf4;
+      --amber: #d97706; --amber-light: #fffbeb;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --font: 'Manrope', sans-serif;
+      --font-display: 'Playfair Display', serif;
+    }
+
+    body { font-family: var(--font); background: var(--white); color: var(--dark); overflow-x: hidden; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--dark); padding: 0 48px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 66px; position: sticky; top: 0; z-index: 50;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 38px; height: 38px; border-radius: 10px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; }
+    .brand-name { font-size: 25px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .brand-name span { color: #f87171; }
+
+    .header-nav { display: flex; gap: 28px; align-items: center; }
+    .header-link { font-size: 13px; font-weight: 700; color: #9ca3af; transition: color .15s; }
+    .header-link:hover { color: #fff; }
+
+    .header-btns { display: flex; gap: 10px; }
+    .btn { padding: 9px 20px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; }
+    .btn-outline-white { border-color: rgba(255,255,255,.2); color: #fff; }
+    .btn-outline-white:hover { background: rgba(255,255,255,.08); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-outline { background: var(--white); color: var(--dark); border-color: var(--border); }
+    .btn-outline:hover { background: var(--bg); }
+    .btn-gold { background: var(--gold); color: #fff; border-color: var(--gold); }
+    .btn-gold:hover { background: #92400e; }
+    .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-green:hover { background: #15803d; }
+    .btn-lg { padding: 14px 32px; font-size: 15px; border-radius: 13px; }
+
+    /* ── HERO ── */
+    .hero {
+      background: var(--dark); padding: 90px 48px 0;
+      position: relative; overflow: hidden;
+    }
+
+    .hero::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(255,255,255,.02) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.02) 1px, transparent 1px);
+      background-size: 60px 60px; pointer-events: none;
+    }
+
+    .hero-glow { position: absolute; top: -100px; left: 50%; transform: translateX(-50%); width: 800px; height: 600px; border-radius: 50%; background: radial-gradient(ellipse, rgba(220,38,38,.12) 0%, transparent 65%); pointer-events: none; text-align: center;}
+
+    .hero-inner { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 440px; gap: 60px; align-items: flex-end; position: relative; z-index: 1; }
+
+    .hero-left { padding-bottom: 80px;}
+
+    .hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #f87171; margin-bottom: 20px; padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(248,113,113,.2); background: rgba(220,38,38,.08); }
+
+    .hero-title { font-family: var(--font-display); font-size: 58px; font-weight: 900; color: #fff; line-height: 1.05; letter-spacing: -2px; margin-bottom: 18px; }
+    .hero-title .accent { color: #f87171; }
+
+    .hero-sub { font-size: 17px; color: #9ca3af; line-height: 1.8; max-width: 500px; margin-bottom: 32px; }
+
+    /* SEARCH BAR */
+    .hero-search {
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px; padding: 6px; display: flex; gap: 6px;
+      margin-bottom: 20px; max-width: 540px; 
+    }
+
+    .search-input-wrap { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
+    .search-icon { font-size: 16px; color: #6b7280; flex-shrink: 0; }
+    .search-input { flex: 1; border: none; outline: none; background: transparent; font-size: 14px; font-family: var(--font); color: #fff; }
+    .search-input::placeholder { color: #4b5563; }
+
+    .search-divider { width: 1px; background: rgba(255,255,255,.1); margin: 8px 0; }
+
+    .location-wrap { display: flex; align-items: center; gap: 6px; padding: 8px 12px; }
+    .location-wrap span { font-size: 14px; font-weight: 700; color: #9ca3af; white-space: nowrap; }
+
+    .search-btn { padding: 11px 12px; border-radius: 11px; background: var(--red); color: #fff; border: none; font-size: 14px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: background .15s; white-space: nowrap; }
+    .search-btn:hover { background: var(--red-dark); }
+
+    /* SERVICE CHIPS */
+    .service-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+    .chip { padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,.12); color: #9ca3af; cursor: pointer; transition: all .15s; }
+    .chip:hover { border-color: rgba(255,255,255,.3); color: #fff; }
+
+    .hero-trust { display: flex; gap: 20px; flex-wrap: wrap; }
+    .trust-item { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #6b7280; }
+    .trust-check { color: #4ade80; font-size: 13px; }
+
+    /* HERO RIGHT — MOCKUP CARD */
+    .hero-card {
+      background: var(--white); border-radius: 20px 20px 0 0;
+      padding: 22px; box-shadow: 0 -24px 60px rgba(0,0,0,.3);
+    }
+
+    .hc-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .hc-title { font-size: 14px; font-weight: 900; }
+    .hc-badge { font-size: 10px; font-weight: 800; background: var(--green-light); color: #166534; padding: 3px 10px; border-radius: 999px; }
+
+    .hc-pro { display: flex; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .hc-pro:last-child { border-bottom: none; padding-bottom: 0; }
+    .hc-avatar { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; flex-shrink: 0; position: relative; }
+    .hc-online { position: absolute; bottom: -1px; right: -1px; width: 9px; height: 9px; border-radius: 50%; background: #22c55e; border: 2px solid var(--white); }
+    .hc-name { font-size: 13px; font-weight: 800; }
+    .hc-trade { font-size: 11px; color: var(--gray); font-weight: 700; margin-top: 1px; }
+    .hc-rating { font-size: 11px; color: var(--amber); font-weight: 800; }
+    .hc-right { margin-left: auto; text-align: right; }
+    .hc-price { font-size: 14px; font-weight: 900; }
+    .hc-verified { font-size: 10px; font-weight: 800; color: var(--green); margin-top: 2px; }
+
+    .hc-notification { background: var(--dark); border-radius: 12px; padding: 11px 14px; margin-top: 14px; display: flex; gap: 10px; align-items: flex-start; }
+    .notif-dot { width: 8px; height: 8px; border-radius: 50%; background: #f87171; flex-shrink: 0; margin-top: 4px; }
+    .notif-text { font-size: 12px; font-weight: 700; color: #d1d5db; line-height: 1.5; }
+    .notif-time { font-size: 10px; color: #4b5563; margin-top: 3px; font-weight: 700; }
+
+    /* ── STATS BAND ── */
+    .stats-band { background: var(--red); padding: 22px 48px; display: flex; align-items: center; justify-content: center; gap: 60px; flex-wrap: wrap; }
+    .stat-item { text-align: center; }
+    .stat-num { font-size: 32px; font-weight: 900; color: #fff; letter-spacing: -1px; line-height: 1; }
+    .stat-label { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7); margin-top: 4px; text-transform: uppercase; letter-spacing: 1px; }
+    .stat-divider { width: 1px; height: 48px; background: rgba(255,255,255,.25); }
+
+    /* ── THREE USER TYPES ── */
+    .users-section { padding: 90px 48px; max-width: 1100px; margin: 0 auto; }
+
+    .section-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--red); margin-bottom: 10px; text-align: center; }
+    .section-title { font-family: var(--font-display); font-size: 40px; font-weight: 900; letter-spacing: -1.5px; color: var(--dark); text-align: center; margin-bottom: 14px; line-height: 1.1; }
+    .section-sub { font-size: 16px; color: var(--gray); text-align: center; max-width: 560px; margin: 0 auto 56px; line-height: 1.8; }
+
+    .user-types-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+    .user-type-card {
+      border-radius: 22px; padding: 32px; position: relative; overflow: hidden;
+      transition: transform .2s; cursor: default;
+    }
+
+    .user-type-card:hover { transform: translateY(-4px); }
+
+    .user-type-card.homeowner { background: var(--green-light); border: 1px solid #bbf7d0; }
+    .user-type-card.pro { background: var(--red-light); border: 1px solid #fecaca; }
+    .user-type-card.realtor { background: var(--gold-light); border: 1px solid #fde68a; }
+
+    .utc-icon { font-size: 40px; margin-bottom: 16px; display: block; text-align: center;}
+    .utc-badge { font-size: 10px; font-weight: 900; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 8px; display: block; text-align: center;}
+    .user-type-card.homeowner .utc-badge { color: #166534; }
+    .user-type-card.pro .utc-badge { color: #991b1b; }
+    .user-type-card.realtor .utc-badge { color: var(--gold); }
+
+    .utc-title { font-size: 22px; font-weight: 900; margin-bottom: 8px; letter-spacing: -0.5px; text-align: center;}
+    .utc-price { font-size: 14px; font-weight: 900; margin-bottom: 14px; text-align: center;}
+    .user-type-card.homeowner .utc-price { color: #166534; }
+    .user-type-card.pro .utc-price { color: var(--red); }
+    .user-type-card.realtor .utc-price { color: var(--gold); }
+
+    .utc-features { display: flex; flex-direction: column; gap: 8px; margin-bottom: 22px; }
+    .utc-feat { font-size: 13px; font-weight: 700; color: var(--dark3); display: flex; gap: 8px; align-items: flex-start; }
+    .utc-feat::before { content: '✓'; font-weight: 900; flex-shrink: 0; }
+    .user-type-card.homeowner .utc-feat::before { color: var(--green); }
+    .user-type-card.pro .utc-feat::before { color: var(--red); }
+    .user-type-card.realtor .utc-feat::before { color: var(--gold); }
+
+    .utc-cta { width: 100%; padding: 12px; border-radius: 11px; font-size: 13px; font-weight: 900; cursor: pointer; font-family: var(--font); transition: all .15s; border: none; }
+    .user-type-card.homeowner .utc-cta { background: var(--green); color: #fff; }
+    .user-type-card.homeowner .utc-cta:hover { background: #15803d; }
+    .user-type-card.pro .utc-cta { background: var(--red); color: #fff; }
+    .user-type-card.pro .utc-cta:hover { background: var(--red-dark); }
+    .user-type-card.realtor .utc-cta { background: var(--gold); color: #fff; }
+    .user-type-card.realtor .utc-cta:hover { background: #92400e; }
+
+    /* ── SERVICES ── */
+    .services-section { background: var(--bg); padding: 90px 48px; }
+    .services-inner { max-width: 1100px; margin: 0 auto; }
+
+    .services-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 48px; }
+
+    .service-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 18px; padding: 24px; text-align: center;
+      transition: all .2s; cursor: pointer;
+    }
+
+    .service-card:hover { border-color: var(--red); transform: translateY(-3px); box-shadow: 0 10px 32px rgba(220,38,38,.08); }
+
+    .svc-icon { font-size: 36px; display: block; margin-bottom: 12px; }
+    .svc-name { font-size: 15px; font-weight: 900; margin-bottom: 6px; }
+    .svc-count { font-size: 12px; color: var(--gray); font-weight: 700; }
+
+    /* ── HOW IT WORKS ── */
+    .how-section { padding: 90px 48px; max-width: 1100px; margin: 0 auto; }
+
+    .how-tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 48px; }
+    .how-tab { padding: 10px 22px; border-radius: 999px; font-size: 13px; font-weight: 800; cursor: pointer; transition: all .15s; border: 1px solid var(--border); background: var(--white); color: var(--gray); }
+    .how-tab:hover { border-color: var(--dark); color: var(--dark); }
+    .how-tab.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+
+    .how-content { display: none; }
+    .how-content.active { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+
+    .how-step { text-align: center; padding: 24px 16px; }
+    .how-num { width: 52px; height: 52px; border-radius: 14px; background: var(--dark); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; margin: 0 auto 14px; }
+    .how-icon { font-size: 28px; margin-bottom: 12px; }
+    .how-title { font-size: 15px; font-weight: 900; margin-bottom: 8px; }
+    .how-body { font-size: 13px; color: var(--gray); line-height: 1.7; }
+
+    /* ── FEATURES BAND ── */
+    .features-band { background: var(--dark); padding: 90px 48px; }
+    .features-inner { max-width: 1100px; margin: 0 auto; }
+
+    .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 56px; }
+
+    .feature-card { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 28px; transition: all .2s; }
+    .feature-card:hover { background: rgba(255,255,255,.08); border-color: rgba(220,38,38,.3); }
+    .feat-icon { font-size: 32px; margin-bottom: 14px; text-align: center;}
+    .feat-title { font-size: 17px; font-weight: 900; color: #fff; margin-bottom: 8px; text-align: center;}
+    .feat-body { font-size: 14px; color: #9ca3af; line-height: 1.75; text-align: center;}
+    .feat-eyebrow { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; text-align: center;}
+
+    /* ── REALTOR BAND ── */
+    .realtor-band { background: var(--gold-light); border-top: 1px solid #fde68a; border-bottom: 1px solid #fde68a; padding: 70px 48px; }
+    .realtor-inner { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+
+    .rb-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); margin-bottom: 12px; }
+    .rb-title { font-family: var(--font-display); font-size: 38px; font-weight: 900; color: var(--dark); letter-spacing: -1.5px; line-height: 1.1; margin-bottom: 16px; }
+    .rb-sub { font-size: 15px; color: var(--gray); line-height: 1.8; margin-bottom: 24px; }
+
+    .rb-features { display: flex; flex-direction: column; gap: 10px; margin-bottom: 28px; }
+    .rb-feat { display: flex; gap: 10px; font-size: 14px; font-weight: 700; color: var(--dark3); }
+    .rb-feat::before { content: '✓'; color: var(--gold); font-weight: 900; flex-shrink: 0; }
+
+    .rb-price { display: inline-flex; align-items: center; gap: 10px; background: rgba(180,83,9,.1); border: 1px solid #fde68a; border-radius: 999px; padding: 8px 18px; font-size: 15px; font-weight: 900; color: var(--gold); margin-bottom: 20px; }
+
+    .rb-cards { display: flex; flex-direction: column; gap: 14px; }
+    .rb-card { background: var(--white); border: 1px solid #fde68a; border-radius: 16px; padding: 18px; display: flex; gap: 14px; align-items: flex-start; transition: all .2s; }
+    .rb-card:hover { border-color: var(--gold); box-shadow: 0 6px 20px rgba(180,83,9,.1); }
+    .rb-card-icon { font-size: 26px; flex-shrink: 0; }
+    .rb-card-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; }
+    .rb-card-sub { font-size: 12px; color: var(--gray); line-height: 1.6; font-weight: 600; }
+
+    /* ── SOCIAL PROOF ── */
+    .proof-section { padding: 90px 48px; background: var(--bg); }
+    .proof-inner { max-width: 1100px; margin: 0 auto; }
+
+    .testi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 56px; }
+
+    .testi-card { background: var(--white); border: 1px solid var(--border); border-radius: 18px; padding: 26px; transition: all .2s; }
+    .testi-card:hover { border-color: var(--red); transform: translateY(-2px); }
+    .testi-stars { color: #fbbf24; font-size: 14px; letter-spacing: 2px; margin-bottom: 12px; }
+    .testi-text { font-size: 14px; color: var(--dark3); line-height: 1.8; font-style: italic; margin-bottom: 18px; }
+    .testi-author { display: flex; gap: 10px; align-items: center; }
+    .testi-avatar { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px; color: #fff; flex-shrink: 0; }
+    .testi-name { font-size: 14px; font-weight: 800; }
+    .testi-meta { font-size: 12px; color: var(--gray); margin-top: 2px; }
+    .testi-type { font-size: 11px; font-weight: 800; margin-top: 4px; }
+
+    /* ── COVERAGE ── */
+    .coverage-section { padding: 90px 48px; max-width: 1100px; margin: 0 auto; }
+    .coverage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center; }
+
+    .coverage-map { background: var(--bg); border: 1px solid var(--border); border-radius: 24px; padding: 40px; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden; }
+    .map-bg { font-family: var(--font-display); font-size: 120px; font-weight: 900; color: rgba(0,0,0,.04); position: absolute; user-select: none; }
+    .city-pins { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; position: relative; z-index: 1; }
+    .city-pin { display: flex; align-items: center; gap: 5px; background: var(--white); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; color: var(--dark); transition: all .15s; }
+    .city-pin:hover { border-color: var(--red); color: var(--red); }
+    .pin-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+
+    .coming-section { margin-top: 18px; }
+    .coming-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); margin-bottom: 8px; }
+    .coming-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+    .coming-chip { padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px dashed var(--border); color: var(--gray); }
+
+    /* ── BOTTOM CTA ── */
+    .cta-section { padding: 90px 48px; }
+    .cta-wrap { max-width: 1100px; margin: 0 auto; background: var(--dark); border-radius: 28px; padding: 72px 60px; display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; position: relative; overflow: hidden; }
+    .cta-wrap::before { content: ''; position: absolute; top: -60px; right: -60px; width: 300px; height: 300px; border-radius: 50%; background: rgba(220,38,38,.12); }
+    .cta-wrap::after { content: ''; position: absolute; bottom: -80px; left: 200px; width: 240px; height: 240px; border-radius: 50%; background: rgba(220,38,38,.07); }
+    .cta-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #f87171; margin-bottom: 12px; }
+    .cta-title { font-family: var(--font-display); font-size: 42px; font-weight: 900; color: #fff; letter-spacing: -1px; margin-bottom: 14px; line-height: 1.1; position: relative; z-index: 1; }
+    .cta-sub { font-size: 15px; color: #9ca3af; line-height: 1.7; max-width: 500px; position: relative; z-index: 1; }
+    .cta-btns { display: flex; flex-direction: column; gap: 12px; align-items: flex-end; position: relative; z-index: 1; flex-shrink: 0; }
+    .cta-btn-big { padding: 15px 32px; border-radius: 13px; font-size: 14px; font-weight: 900; cursor: pointer; font-family: var(--font); transition: all .15s; border: none; white-space: nowrap; }
+    .cta-btn-big.red { background: var(--red); color: #fff; }
+    .cta-btn-big.red:hover { background: var(--red-dark); }
+    .cta-btn-big.outline { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.2); }
+    .cta-btn-big.outline:hover { background: rgba(255,255,255,.14); }
+    .cta-btn-big.gold { background: var(--gold); color: #fff; }
+    .cta-btn-big.gold:hover { background: #92400e; }
+    .cta-footnote { font-size: 12px; color: #4b5563; font-weight: 700; text-align: right; }
+
+    /* ── FOOTER ── */
+    footer { background: var(--dark); border-top: 1px solid rgba(255,255,255,.06); padding: 52px 48px 32px; }
+    .footer-grid { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 40px; }
+    .footer-brand-text { font-size: 13px; color: #6b7280; line-height: 1.7; max-width: 260px; margin-top: 12px; }
+    .footer-col-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 1.5px; color: #9ca3af; margin-bottom: 14px; }
+    .footer-link { display: block; font-size: 13px; font-weight: 700; color: #6b7280; margin-bottom: 10px; transition: color .15s; }
+    .footer-link:hover { color: #fff; }
+    .footer-bottom { max-width: 1100px; margin: 0 auto; padding-top: 24px; border-top: 1px solid rgba(255,255,255,.06); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .footer-copy { font-size: 12px; color: #4b5563; }
+    .footer-legal { display: flex; gap: 18px; }
+    .footer-legal a { font-size: 12px; font-weight: 700; color: #4b5563; }
+    .footer-legal a:hover { color: #fff; }
+
+    /* ANIMATIONS */
+    @keyframes fadeUp { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:translateY(0); } }
+    .fade-up { animation: fadeUp .6s ease both; }
+    .delay-1 { animation-delay: .1s; }
+    .delay-2 { animation-delay: .22s; }
+    .delay-3 { animation-delay: .34s; }
+
+    @media (max-width: 1060px) {
+      .hero-inner { grid-template-columns: 1fr; }
+      .hero-card { display: none; }
+      .hero-left { padding-bottom: 80px; }
+      .user-types-grid { grid-template-columns: 1fr; }
+      .services-grid { grid-template-columns: repeat(2,1fr); }
+      .how-content.active { grid-template-columns: repeat(2,1fr); }
+      .features-grid { grid-template-columns: 1fr; }
+      .realtor-inner { grid-template-columns: 1fr; gap: 40px; }
+      .testi-grid { grid-template-columns: 1fr; }
+      .coverage-grid { grid-template-columns: 1fr; }
+      .cta-wrap { grid-template-columns: 1fr; gap: 28px; }
+      .cta-btns { align-items: stretch; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 700px) {
+      header { padding: 0 20px; }
+      .header-nav { display: none; }
+      .hero { padding: 60px 20px 0; }
+      .hero-title { font-size: 38px;}
+      .stats-band { padding: 20px; gap: 20px; }
+      .stat-divider { display: none; }
+      .users-section, .how-section, .coverage-section, .cta-section { padding: 60px 20px; }
+      .services-section, .proof-section, .realtor-band, .features-band { padding: 60px 20px; }
+      .services-grid { grid-template-columns: repeat(2,1fr); }
+      .how-tabs { flex-wrap: wrap; }
+      .cta-wrap { padding: 40px 24px; }
+      .cta-title { font-size: 30px; }
+      footer { padding: 40px 20px 24px; }
+      .footer-grid { grid-template-columns: 1fr; }
+      .footer-bottom { flex-direction: column; text-align: center; }
+    }
+
+    /* ── MOBILE NAV ── */
+    .hamburger { display:none; flex-direction:column; gap:5px; cursor:pointer; padding:4px; background:none; border:none; }
+    .hamburger span { width:22px; height:2px; background:#fff; border-radius:2px; display:block; transition:all .3s; }
+    .hamburger.open span:nth-child(1) { transform:rotate(45deg) translate(5px,5px); }
+    .hamburger.open span:nth-child(2) { opacity:0; }
+    .hamburger.open span:nth-child(3) { transform:rotate(-45deg) translate(5px,-5px); }
+    .mobile-nav { display:none; position:fixed; top:64px; left:0; right:0; background:var(--dark); padding:12px 16px 20px; border-bottom:1px solid rgba(255,255,255,.1); z-index:99; flex-direction:column; gap:2px; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+    .mobile-nav.open { display:flex; }
+    .mobile-nav-link { padding:12px 16px; border-radius:10px; font-size:14px; font-weight:700; color:#9ca3af; text-decoration:none; transition:all .15s; }
+    .mobile-nav-link:hover, .mobile-nav-link.active { background:rgba(255,255,255,.06); color:#fff; }
+    .mobile-nav-divider { height:1px; background:rgba(255,255,255,.06); margin:8px 0; }
+    .mobile-nav-cta { margin-top:8px; padding:12px 16px; border-radius:10px; background:var(--red); color:#fff; font-size:14px; font-weight:800; text-decoration:none; text-align:center; }
+    @media (max-width:768px) {
+      .header-nav { display:none !important; }
+      .hamburger { display:flex; }
+    }
+
+    /* ── GLOBAL MOBILE IMPROVEMENTS ── */
+    @media (max-width:768px) {
+      /* Better touch targets */
+      .btn, .btn-sm, button { min-height:40px; }
+      /* Readable body text */
+      body { font-size:15px; }
+      /* Stack grids on mobile */
+      .stats-strip, .stats-grid { grid-template-columns:1fr 1fr !important; gap:10px !important; }
+      .fears-grid, .features-grid, .trust-grid, .testi-grid, .how-grid { grid-template-columns:1fr !important; }
+      .services-grid, .pros-grid { grid-template-columns:1fr 1fr !important; gap:10px !important; }
+      /* Hero adjustments */
+      .hero { padding:48px 20px 56px !important; }
+      .hero-inner { grid-template-columns:1fr !important; gap:32px !important; }
+      .hero-card, .comparison-card { display:none; } /* hide demo cards on mobile hero */
+      /* Header padding */
+      header { padding:0 16px !important; }
+      /* Modal full screen on mobile */
+      .modal-overlay { padding:0 !important; align-items:flex-end !important; }
+      .modal, .vd-modal { border-radius:20px 20px 0 0 !important; max-height:92vh !important; }
+      /* Page padding */
+      .page, .content { padding-left:16px !important; padding-right:16px !important; }
+      /* Filter tabs scroll */
+      .filter-bar, .cat-tabs { overflow-x:auto; flex-wrap:nowrap !important; padding-bottom:4px; }
+      .filter-tab, .cat-tab, .filter-tab { white-space:nowrap; flex-shrink:0; }
+      /* Card actions stack */
+      .qc-footer, .lc-footer, .pc-footer { flex-direction:column !important; align-items:flex-start !important; }
+      .qc-footer-right, .lc-actions, .pc-footer-right { flex-wrap:wrap !important; }
+      /* How strip stacks */
+      .how-strip-inner { flex-direction:column !important; gap:12px !important; }
+      .how-strip-item { border-right:none !important; padding:0 !important; }
+      /* Stats band */
+      .stats-section .stats-inner, .stats-inner { grid-template-columns:1fr 1fr !important; gap:20px !important; }
+      /* Math section */
+      .math-grid { grid-template-columns:1fr !important; }
+      .math-vs { display:none !important; }
+      /* Topbar stacks */
+      .topbar { flex-direction:column !important; align-items:flex-start !important; }
+      /* Table overflow */
+      .earnings-table, .et-header, .et-row { overflow-x:auto; }
+    }
+    @media (max-width:400px) {
+      .services-grid, .pros-grid { grid-template-columns:1fr !important; }
+      .date-grid { grid-template-columns:repeat(3,1fr) !important; }
+      .add-on-grid { grid-template-columns:1fr !important; }
+    }
+  
+    /* ── SHARED HEADER ── */
+    .pp-header { background: var(--dark, #111827); padding: 0 48px; height: 66px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .pp-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+    .pp-logo { width: 36px; height: 36px; border-radius: 10px; background: #dc2626; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; flex-shrink: 0; }
+    .pp-brand-name { font-size: 18px; font-weight: 900; color: #fff; letter-spacing: -0.3px; }
+    .pp-brand-name span { color: #f87171; }
+    .pp-nav { display: flex; gap: 4px; align-items: center; }
+    .pp-nav-link { font-size: 13px; font-weight: 700; color: #9ca3af; padding: 7px 12px; border-radius: 8px; text-decoration: none; transition: all .15s; white-space: nowrap; }
+    .pp-nav-link:hover, .pp-nav-link.active { color: #fff; background: rgba(255,255,255,.07); }
+    .pp-btns { display: flex; gap: 8px; align-items: center; }
+    .pp-btn { padding: 8px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: inherit; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; border: 1px solid transparent; white-space: nowrap; }
+    .pp-btn-ghost { border-color: rgba(255,255,255,.2); color: #fff; background: transparent; }
+    .pp-btn-ghost:hover { background: rgba(255,255,255,.08); }
+    .pp-btn-red { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .pp-btn-red:hover { background: #b91c1c; }
+    /* Hamburger */
+    .pp-hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; padding: 8px; border-radius: 8px; background: transparent; border: none; }
+    .pp-hamburger:hover { background: rgba(255,255,255,.08); }
+    .pp-hamburger span { display: block; width: 22px; height: 2px; background: #fff; border-radius: 2px; transition: all .25s; }
+    .pp-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .pp-hamburger.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+    .pp-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+    /* Mobile drawer */
+    .pp-drawer { display: none; position: fixed; top: 66px; left: 0; right: 0; bottom: 0; background: #111827; z-index: 99; flex-direction: column; padding: 16px; overflow-y: auto; }
+    .pp-drawer.open { display: flex; }
+    .pp-drawer-link { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; font-size: 15px; font-weight: 700; color: #9ca3af; text-decoration: none; transition: all .15s; border: 1px solid transparent; }
+    .pp-drawer-link:hover, .pp-drawer-link.active { background: rgba(255,255,255,.06); color: #fff; border-color: rgba(255,255,255,.08); }
+    .pp-drawer-divider { height: 1px; background: rgba(255,255,255,.07); margin: 8px 0; }
+    .pp-drawer-btns { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; margin-top: auto; }
+    .pp-drawer-btn { padding: 14px; border-radius: 12px; font-size: 14px; font-weight: 800; text-align: center; text-decoration: none; transition: all .15s; border: none; cursor: pointer; font-family: inherit; }
+    .pp-drawer-btn-ghost { background: rgba(255,255,255,.06); color: #fff; border: 1px solid rgba(255,255,255,.12) !important; }
+    .pp-drawer-btn-red { background: #dc2626; color: #fff; }
+    .pp-drawer-btn-red:hover { background: #b91c1c; }
+    @media (max-width: 860px) {
+      .pp-header { padding: 0 20px; }
+      .pp-nav { display: none; }
+      .pp-btns { display: none; }
+      .pp-hamburger { display: flex; }
+    }
+    @media (min-width: 861px) {
+      .pp-drawer { display: none !important; }
+    }
+
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+    <header class="pp-header">
+    <a href="index.html" class="pp-brand">
+      <div class="pp-logo">PP</div>
+      <div class="pp-brand-name"><span>Property</span> Pros</div>
+    </a>
+    <nav class="pp-nav">
+      <a href="index.html" class="pp-nav-link active">Home</a>
+      <a href="find-a-pro.html" class="pp-nav-link">Find a Pro</a>
+      <a href="how-it-works.html" class="pp-nav-link">How It Works</a>
+
+      <a href="pricing.html" class="pp-nav-link">Pricing</a>
+      <a href="about.html" class="pp-nav-link">About</a>
+    </nav>
+    <div class="pp-btns">
+      <a href="login.html" class="pp-btn pp-btn-ghost">Log in</a>
+      <a href="post-project.html" class="pp-btn pp-btn-red">Post a project</a>
+    </div>
+    <button class="pp-hamburger" id="pp-hamburger" onclick="toggleMenu()" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <!-- MOBILE DRAWER -->
+  <div class="pp-drawer" id="pp-drawer">
+    <a href="index.html" class="pp-drawer-link active">🏠 Home</a>
+    <a href="find-a-pro.html" class="pp-drawer-link">🔍 Find a Pro</a>
+    <a href="how-it-works.html" class="pp-drawer-link">💡 How It Works</a>
+    <a href="pricing.html" class="pp-drawer-link">🏷️ Pricing</a>
+    <a href="blog.html" class="pp-drawer-link">📖 Blog</a>
+    <a href="about.html" class="pp-drawer-link">ℹ️ About</a>
+    <a href="contact.html" class="pp-drawer-link">✉️ Contact</a>
+    <div class="pp-drawer-divider"></div>
+    <a href="property-owner-landing.html" class="pp-drawer-link">👤 For Property Owners</a>
+    <a href="pro-landing.html" class="pp-drawer-link">🔧 For Contractors</a>
+    <a href="realtor-landing.html" class="pp-drawer-link">🏡 For Realtors</a>
+    <div class="pp-drawer-divider"></div>
+    <div class="pp-drawer-btns">
+      <a href="login.html" class="pp-drawer-btn pp-drawer-btn-ghost">Log in</a>
+      <a href="post-project.html" class="pp-drawer-btn pp-drawer-btn-red">Post a project free →</a>
+    </div>
+  </div>
+  <nav class="mobile-nav" id="mobile-nav">
+    <a href="property-owner-landing.html" class="mobile-nav-link ".strip()>🏠 For Property Owners</a>
+    <a href="pro-landing.html" class="mobile-nav-link ".strip()>🔨 For contractors</a>
+    <a href="realtor-landing.html" class="mobile-nav-link ".strip()>🏡 For realtors</a>
+    <a href="pricing.html" class="mobile-nav-link ".strip()>💰 Pricing</a>
+    <a href="about.html" class="mobile-nav-link ".strip()>ℹ️ About</a>
+    <a href="contact.html" class="mobile-nav-link ".strip()>📞 Contact</a>
+    <a href="login.html" class="mobile-nav-cta">Log in / Sign up</a>
+  </nav>
+
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-glow"></div>
+    <div class="hero-inner">
+      <div class="hero-left">
+        <div class="hero-eyebrow fade-up"><i data-lucide="home"></i> America's trusted home services marketplace</div>
+        <h1 class="hero-title fade-up delay-1">
+          Find the right pro.<br>
+          Get it done <span class="accent">right.</span>
+        </h1>
+        <p class="hero-sub fade-up delay-2">
+          Connect with verified, rated, and insured local Professionals for any home project — from roof replacements to driveways to full remodels.
+        </p>
+
+        <div class="hero-search fade-up delay-2">
+          <div class="search-input-wrap">
+            <span class="search-icon"><i data-lucide="search"></i></span>
+            <input class="search-input" placeholder="What do you need done?" />
+          </div>
+          <div class="search-divider"></div>
+          <div class="location-wrap">
+            <span>📍</span>
+            <input id="heroZip" class="search-input" inputmode="numeric" maxlength="5" placeholder="Enter your ZIP" style="max-width:140px" onkeydown="if(event.key==='Enter')heroFindPros()" />
+          </div>
+          <button class="search-btn" onclick="heroFindPros()">Find pros</button>
+        </div>
+        <div class="fade-up delay-2" style="display:flex;align-items:center;gap:14px;margin-top:12px">
+          <button type="button" id="heroGeo" onclick="heroUseLocation()" style="display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:#9ca3af;font-weight:700;font-size:13px;cursor:pointer"><i data-lucide="locate-fixed" style="width:14px;height:14px"></i> Use my current location</button>
+        </div>
+        <div id="heroMsg" hidden style="margin-top:12px;max-width:520px;padding:11px 14px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.45"></div>
+
+        <div class="service-chips fade-up delay-3">
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">Roofing</span>
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">Driveways</span>
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">Remodeling</span>
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">Masonry</span>
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">Painting</span>
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">Landscaping</span>
+          <span class="chip" onclick="window.location='property-owner-dashboard.html'">+ More</span>
+        </div>
+
+        <div class="hero-trust fade-up delay-3">
+          <div class="trust-item"><span class="trust-check">✓</span> Always free for Property Owners</div>
+          <div class="trust-item"><span class="trust-check">✓</span> License & insurance verified</div>
+          <div class="trust-item"><span class="trust-check">✓</span> Two-way ratings</div>
+        </div>
+      </div>
+
+      <!-- HERO CARD MOCKUP -->
+      <!-- <div>
+        <div class="hero-card">
+          <div class="hc-header">
+            <div class="hc-title">Verified pros near you</div>
+            <div class="hc-badge">12 online now</div>
+          </div>
+          <div class="hc-pro">
+            <div class="hc-avatar" style="background:#111827">KH<div class="hc-online"></div></div>
+            <div><div class="hc-name">Kev Hernandez Contracting</div><div class="hc-trade">Roofing · Austin, TX</div><div class="hc-rating">★ 4.8</div></div>
+            <div class="hc-right"><div class="hc-price">From $150</div><div class="hc-verified">✓ Verified</div></div>
+          </div>
+          <div class="hc-pro">
+            <div class="hc-avatar" style="background:#059669">PM<div class="hc-online"></div></div>
+            <div><div class="hc-name">Premier Paving & Masonry</div><div class="hc-trade">Driveways · Atlanta, GA</div><div class="hc-rating">★ 4.9</div></div>
+            <div class="hc-right"><div class="hc-price">From $800</div><div class="hc-verified">✓ Verified</div></div>
+          </div>
+          <div class="hc-pro">
+            <div class="hc-avatar" style="background:#7c3aed">SL</div>
+            <div><div class="hc-name">StoneLine Outdoor</div><div class="hc-trade">Masonry · Chicago, IL</div><div class="hc-rating">★ 4.9</div></div>
+            <div class="hc-right"><div class="hc-price">From $500</div><div class="hc-verified">✓ Verified</div></div>
+          </div>
+          <div class="hc-notification">
+            <div class="notif-dot"></div>
+            <div>
+              <div class="notif-text">Apex Roofing quoted $4,200 on your roof project</div>
+              <div class="notif-time">2 minutes ago</div>
+            </div>
+          </div>
+        </div> -->
+      </div> 
+    </div>
+  </section>
+
+  <!-- STATS BAND -->
+  <div class="stats-band">
+    <div class="stat-item"><div class="stat-num">50,000+</div><div class="stat-label">Verified pros</div></div>
+    <div class="stat-divider"></div>
+    <div class="stat-item"><div class="stat-num">200,000+</div><div class="stat-label">Projects completed</div></div>
+    <div class="stat-divider"></div>
+    <div class="stat-item"><div class="stat-num">All 50</div><div class="stat-label">States covered</div></div>
+    <div class="stat-divider"></div>
+    <div class="stat-item"><div class="stat-num">4.8★</div><div class="stat-label">Avg. pro rating</div></div>
+    <div class="stat-divider"></div>
+    <div class="stat-item"><div class="stat-num">2 hrs</div><div class="stat-label">Avg. response time</div></div>
+  </div>
+
+  <!-- THREE USER TYPES -->
+  <section class="users-section">
+    <div class="section-eyebrow">Who it's for</div>
+    <div class="section-title">Built for everyone involved<br>in the home.</div>
+    <div class="section-sub">Whether you own a home, work on homes, or help people buy and sell them — Property Pros was built for you.</div>
+
+    <div class="user-types-grid">
+
+      <div class="user-type-card homeowner">
+        <span class="utc-icon"><i data-lucide="home" style="color: #059669;"></i></span>
+        <span class="utc-badge">For Property Owners</span>
+        <div class="utc-title">Find a trusted Pro in minutes</div>
+        <div class="utc-price">Free — always</div>
+        <div class="utc-features">
+          <div class="utc-feat">Post unlimited projects</div>
+          <div class="utc-feat">Compare quotes from verified pros</div>
+          <div class="utc-feat">Message pros before hiring</div>
+          <div class="utc-feat">Rate pros — and be rated fairly</div>
+          <div class="utc-feat">Save favorite pros for future work</div>
+        </div>
+        <button class="utc-cta" onclick="window.location='post-project.html'">Post a project — it's free →</button>
+      </div>
+
+      <div class="user-type-card pro">
+        <span class="utc-icon"><i data-lucide="hammer" style="color: var(--red-dark);"></i></span>
+        <span class="utc-badge">For service professionals</span>
+        <div class="utc-title">Grow your business with verified leads</div>
+        <div class="utc-price"><span data-pp-price="pro_monthly">$9.99</span> / month · 14-day free trial</div>
+        <div class="utc-features">
+          <div class="utc-feat">Unlimited leads in your area</div>
+          <div class="utc-feat">Browse open projects + get matched leads</div>
+          <div class="utc-feat">Full quote tool, messaging & scheduling</div>
+          <div class="utc-feat">Verified badge with license review</div>
+          <div class="utc-feat">Analytics, earnings tracking & more</div>
+        </div>
+        <button class="utc-cta" onclick="window.location='login.html'">Start free trial →</button>
+      </div>
+
+      <div class="user-type-card realtor">
+        <span class="utc-icon"><i data-lucide="briefcase" style="color: var(--gold);"></i></span>
+        <span class="utc-badge">For realtors</span>
+        <div class="utc-title">The contractor tool your clients need</div>
+        <div class="utc-price">$24.99 / Annually · 14-day free trial</div>
+        <div class="utc-features">
+          <div class="utc-feat">Post projects on behalf of clients</div>
+          <div class="utc-feat">Post-inspection repair tracker</div>
+          <div class="utc-feat">Pre-listing project checklist</div>
+          <div class="utc-feat">Closing gift referral links</div>
+          <div class="utc-feat">Client management dashboard</div>
+        </div>
+        <button class="utc-cta" onclick="window.location='realtor-landing.html'">Learn more →</button>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SERVICES -->
+  <section class="services-section">
+    <div class="services-inner">
+      <div class="section-eyebrow">Services</div>
+      <div class="section-title">Every trade. One platform.</div>
+      <div class="section-sub">From emergency roof leaks to full kitchen remodels — find verified pros for any home service.</div>
+      <div class="services-grid">
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="home" style="color: var(--red-dark);"></i></span><div class="svc-name">Roofing</div><div class="svc-count">8,400+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="road" style="color: var(--red-dark);"></i></span><div class="svc-name">Driveways & Paving</div><div class="svc-count">4,200+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="hammer" style="color: var(--red-dark);"></i></span><div class="svc-name">Remodeling</div><div class="svc-count">7,800+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="brick-wall" style="color: var(--red-dark);"></i></span><div class="svc-name">Masonry</div><div class="svc-count">3,600+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="paintbrush" style="color: var(--red-dark);"></i></span><div class="svc-name">Painting</div><div class="svc-count">6,100+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="leaf" style="color: var(--red-dark);"></i></span><div class="svc-name">Landscaping</div><div class="svc-count">5,300+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="zap" style="color: var(--red-dark);"></i></span><div class="svc-name">Electrical</div><div class="svc-count">4,700+ pros nationwide</div></div>
+        <div class="service-card" onclick="window.location='property-owner-dashboard.html'"><span class="svc-icon"><i data-lucide="truck" style="color: var(--red-dark);"></i></span><div class="svc-name">Junk Removal</div><div class="svc-count">2,900+ pros nationwide</div></div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- PLATFORM FEATURES -->
+  <section class="features-band">
+    <div class="features-inner">
+      <div class="section-eyebrow" style="color:#f87171;text-align:center">Platform features</div>
+      <div class="section-title" style="color:#fff;text-align:center">Everything built in. Nothing extra to buy.</div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feat-eyebrow" style="color:#f87171">Accountability</div>
+          <div class="feat-icon"><i data-lucide="handshake" style="color: #f87171"></i></div>
+          <div class="feat-title">Two-way rating system</div>
+          <div class="feat-body">Pros rate Property Owners. Property Owners rate pros. Ratings are anonymous until both sides submit — no retaliation, just honest feedback. Every Property Owners gets a Trust Score visible to pros.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feat-eyebrow" style="color:#4ade80">Trust</div>
+          <div class="feat-icon"><i data-lucide="check-check" style="color: #4ade80;"></i></div>
+          <div class="feat-title">License & insurance verified</div>
+          <div class="feat-body">Every verified pro has submitted their state license and insurance documents for review. The badge isn't handed out — it's earned through a real document verification process.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feat-eyebrow" style="color:#fcd34d">Transparency</div>
+          <div class="feat-icon"><i data-lucide="dollar-sign" style="color: #fcd34d;"></i></div>
+          <div class="feat-title">No pay-per-lead surprises</div>
+          <div class="feat-body">Pros pay <span data-pp-price="pro_monthly">$9.99</span>/month flat. Property Owners pay nothing. Realtors pay <span data-pp-price="realtor_monthly">$24.99</span>/month. No hidden fees, no per-lead charges, no commissions on jobs. What you see is exactly what you get.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feat-eyebrow" style="color:#f87171">Speed</div>
+          <div class="feat-icon"><i data-lucide="zap" style="color: #f87171;"></i></div>
+          <div class="feat-title">Quotes in minutes, not days</div>
+          <div class="feat-body">Average first quote arrives within 2 hours. Browse projects, get matched leads, and respond instantly — all from a single dashboard built for how contractors actually work.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feat-eyebrow" style="color:#4ade80">Tools</div>
+          <div class="feat-icon"><i data-lucide="calendar" style="color: #4ade80;"></i></div>
+          <div class="feat-title">Full business dashboard for pros</div>
+          <div class="feat-body">Job scheduling, task checklists, a 5-step quote tracker, earnings chart, billing dashboard, instant messaging with image and video sharing — every tool in one place.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feat-eyebrow" style="color:#fcd34d">Local</div>
+          <div class="feat-icon"><i data-lucide="pin" style="color: #fcd34d;"></i></div>
+          <div class="feat-title">Truly local, everywhere</div>
+          <div class="feat-body">We're not just a national directory. Every market we enter gets real depth — verified pros, actual reviews, and local knowledge. Whether you're in a major city or a small town, we find you someone real.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REALTOR BAND -->
+  <section class="realtor-band">
+    <div class="realtor-inner">
+      <div>
+        <div class="rb-eyebrow"><i data-lucide="home"></i> For real estate professionals</div>
+        <div class="rb-title">The contractor tool your clients need — and your deals depend on.</div>
+        <div class="rb-sub">Post-inspection repairs are the #1 deal killer. Property Pros gives you a verified contractor network, an inspection repair tracker, and closing gift referral links — all in one <span data-pp-price="realtor_monthly">$24.99</span>/month dashboard.</div>
+        <div class="rb-price">$24.99 / Annually · 14-day free trial included</div>
+        <div class="rb-features">
+          <div class="rb-feat">Post projects on behalf of any client without leaving your dashboard</div>
+          <div class="rb-feat">Track every inspection repair item with quote status per line</div>
+          <div class="rb-feat">Generate personalized closing gift links for every client</div>
+          <!-- <div class="rb-feat">Earn referral credits — $3/month per active client you refer</div> -->
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <a href="realtor-landing.html" class="btn btn-gold btn-lg">See how it works →</a>
+          <a href="login.html" class="btn btn-outline btn-lg">Start free trial</a>
+        </div>
+      </div>
+      <div class="rb-cards">
+        <div class="rb-card">
+          <div class="rb-card-icon"><i data-lucide="search"></i></div>
+          <div><div class="rb-card-title">Post-inspection repair tracker</div><div class="rb-card-sub">Tag each flagged inspection item as a project and track quotes for every repair — all in one view. Keep deals alive without the chaos.</div></div>
+        </div>
+        <div class="rb-card">
+          <div class="rb-card-icon"><i data-lucide="gift"></i></div>
+          <div><div class="rb-card-title">Closing gift referral link</div><div class="rb-card-sub">Every client gets a branded link to your trusted contractor network at closing. Stay relevant years after the sale.</div></div>
+        </div>
+        <div class="rb-card">
+          <div class="rb-card-icon"><i data-lucide="users"></i></div>
+          <div><div class="rb-card-title">Client management dashboard</div><div class="rb-card-sub">A full client roster tied to their properties and projects. See every active quote and hired pro — organized by client.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIALS -->
+  <section class="proof-section">
+    <div class="proof-inner">
+      <div class="section-eyebrow">Real results</div>
+      <div class="section-title">What people are saying.</div>
+      <div class="testi-grid">
+        <div class="testi-card">
+          <div class="testi-stars">★★★★★</div>
+          <div class="testi-text">I was spending $600 a month on Thumbtack winning 3 jobs. I paid $9.99 here and won 7 jobs last month. The math is embarrassing — I should have switched sooner.</div>
+          <div class="testi-author">
+            <div class="testi-avatar" style="background:linear-gradient(135deg,#dc2626,#7f1d1d)">KH</div>
+            <div><div class="testi-name">Kevin H.</div><div class="testi-meta">Roofing · Austin, TX</div><div class="testi-type" style="color:var(--red)">Service Pro</div></div>
+          </div>
+        </div>
+        <div class="testi-card">
+          <div class="testi-stars">★★★★★</div>
+          <div class="testi-text">I had a post-inspection with 9 repair items and a 5-day deadline. I posted everything Monday morning and had quotes on 7 by Tuesday noon. Deal closed on time. I've been recommending it to every realtor in my office.</div>
+          <div class="testi-author">
+            <div class="testi-avatar" style="background:linear-gradient(135deg,#b45309,#92400e)">SR</div>
+            <div><div class="testi-name">Sarah L.</div><div class="testi-meta">Realtor · Keller Williams</div><div class="testi-type" style="color:var(--gold)">Realtor Pro</div></div>
+          </div>
+        </div>
+        <div class="testi-card">
+          <div class="testi-stars">★★★★★</div>
+          <div class="testi-text">Got 3 quotes in under 2 hours for a driveway replacement. All three pros were verified and showed up when they said they would. Hired one, job was done in a day. Couldn't be easier.</div>
+          <div class="testi-author">
+            <div class="testi-avatar" style="background:linear-gradient(135deg,#1d4ed8,#1e3a8a)">MS</div>
+            <div><div class="testi-name">Maria S.</div><div class="testi-meta">Property Owner · Denver, CO</div><div class="testi-type" style="color:var(--green)">Property Owner</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COVERAGE -->
+  <section class="coverage-section">
+    <div class="coverage-grid">
+      <div>
+        <div class="section-eyebrow" style="text-align:left">Where we operate</div>
+        <div class="section-title" style="text-align:left;font-size:36px">Now live in<br>Rhode Island.</div>
+        <div style="font-size:16px;color:var(--gray);line-height:1.8;margin-bottom:24px">Property Pros is launching in Rhode Island — connecting property owners with verified local contractors across the state. We're expanding across New England next. Enter your ZIP to see who's available near you, or join the waitlist for your area.</div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px">
+          <div style="background:var(--green-light);border:1px solid #bbf7d0;border-radius:12px;padding:12px 18px;text-align:center;min-width:120px"><div style="font-size:15px;font-weight:900;color:var(--green)">Rhode Island</div><div style="font-size:11px;font-weight:800;color:var(--gray);text-transform:uppercase;letter-spacing:.8px;margin-top:2px">Live now</div></div>
+          <div style="background:var(--blue-light);border:1px solid #bfdbfe;border-radius:12px;padding:12px 18px;text-align:center;min-width:120px"><div style="font-size:15px;font-weight:900;color:var(--blue)">Massachusetts</div><div style="font-size:11px;font-weight:800;color:var(--gray);text-transform:uppercase;letter-spacing:.8px;margin-top:2px">Coming soon</div></div>
+          <div style="background:var(--amber-light);border:1px solid #fde68a;border-radius:12px;padding:12px 18px;text-align:center;min-width:120px"><div style="font-size:15px;font-weight:900;color:var(--amber)">Connecticut</div><div style="font-size:11px;font-weight:800;color:var(--gray);text-transform:uppercase;letter-spacing:.8px;margin-top:2px">Coming soon</div></div>
+        </div>
+        <a href="find-a-pro.html" class="btn btn-red btn-lg">Find pros near you →</a>
+      </div>
+      <div class="coverage-map">
+        <div class="map-bg" style="font-size:80px;opacity:.06">RI</div>
+        <div class="city-pins">
+          <div class="city-pin"><div class="pin-dot"></div>Providence</div>
+          <div class="city-pin"><div class="pin-dot"></div>Cranston</div>
+          <div class="city-pin"><div class="pin-dot"></div>Warwick</div>
+          <div class="city-pin"><div class="pin-dot"></div>Pawtucket</div>
+          <div class="city-pin"><div class="pin-dot"></div>East Providence</div>
+          <div class="city-pin"><div class="pin-dot"></div>Woonsocket</div>
+          <div class="city-pin"><div class="pin-dot"></div>Newport</div>
+          <div class="city-pin"><div class="pin-dot"></div>Johnston</div>
+          <div class="city-pin"><div class="pin-dot"></div>North Providence</div>
+          <div class="city-pin"><div class="pin-dot"></div>Cumberland</div>
+          <div class="city-pin"><div class="pin-dot"></div>West Warwick</div>
+          <div class="city-pin"><div class="pin-dot"></div>Coventry</div>
+          <div class="city-pin"><div class="pin-dot"></div>Lincoln</div>
+          <div class="city-pin"><div class="pin-dot"></div>Bristol</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM CTA -->
+  <section class="cta-section">
+    <div class="cta-wrap">
+      <div style="position:relative;z-index:1">
+        <div class="cta-eyebrow">Ready to get started?</div>
+        <div class="cta-title">The right pro is waiting.<br>Post your project for free.</div>
+        <div class="cta-sub">Join Property Owners, contractors, and realtors across the country already using Property Pros. Property Owners post free. Pros start at <span data-pp-price="pro_monthly">$9.99</span>/month. Realtors at <span data-pp-price="realtor_monthly">$24.99</span>/month.</div>
+      </div>
+      <div class="cta-btns">
+        <button class="cta-btn-big red" onclick="window.location='post-project.html'">Post a project — free</button>
+        <button class="cta-btn-big outline" onclick="window.location='login.html'">Join as a service pro</button>
+        <button class="cta-btn-big gold" onclick="window.location='realtor-landing.html'">Realtor Pro — learn more</button>
+        <div class="cta-footnote">No credit card required · Cancel anytime · 14-day free trial for pros</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-grid">
+      <div>
+        <div class="brand">
+          <div class="logo">PP</div>
+          <div class="brand-name"><span>Property</span> Pros</div>
+        </div>
+        <div class="footer-brand-text">Connecting Property Owners across the US with verified, trusted local service professionals. Free for Property Owners, always.</div>
+      </div>
+      <div>
+        <div class="footer-col-title">For Property Owners</div>
+        <a href="property-owner-landing.html" class="footer-link" style="color:#86efac;font-weight:800">🏠 Why Property Pros</a>
+        <a href="property-owner-dashboard.html" class="footer-link">Find a pro</a>
+        <a href="post-project.html" class="footer-link">Post a project</a>
+        <a href="property-owner-messages.html" class="footer-link">Messages</a>
+        <a href="property-owner-settings.html" class="footer-link">My account</a>
+      </div>
+      <div>
+        <div class="footer-col-title">For Contractors</div>
+        <a href="pro-landing.html" class="footer-link" style="color:#fca5a5;font-weight:800">🔧 Why Property Pros</a>
+        <a href="leads.html" class="footer-link">Browse leads</a>
+        <a href="quick-jobs-pro.html" class="footer-link">Quick Jobs</a>
+        <a href="dashboard.html" class="footer-link">Dashboard</a>
+        <a href="pricing.html" class="footer-link">Pricing — $9.99/mo</a>
+      </div>
+      <div>
+        <div class="footer-col-title">For Realtors</div>
+        <a href="realtor-landing.html" class="footer-link" style="color:#fcd34d;font-weight:800">🏡 Why Property Pros</a>
+        <a href="realtor-dashboard.html" class="footer-link">Dashboard</a>
+        <a href="realtor-clients.html" class="footer-link">Client management</a>
+        <a href="realtor-post-project.html" class="footer-link">Post a project</a>
+        <a href="realtor-referrals.html" class="footer-link">Referrals</a>
+      </div>
+      <div>
+        <div class="footer-col-title">Company</div>
+        <a href="about.html" class="footer-link">About us</a>
+        <a href="pricing.html" class="footer-link">Pricing</a>
+        <a href="contact.html" class="footer-link">Contact</a>
+         <a href="community-fund.html" class="footer-link">Community Fund</a>
+        <a href="terms.html" class="footer-link">Terms</a>
+        <a href="privacy.html" class="footer-link">Privacy</a>
+        <a href="404.html" class="footer-link">404</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="footer-copy">© 2026 Property Pros, LLC · All rights reserved</div>
+      <div class="footer-legal">
+        <a href="terms.html">Terms of service</a>
+        <a href="privacy.html">Privacy policy</a>
+        <a href="contact.html">Help center</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /* ---- Territory / market config (inline, scale-ready) ----
+       Launch a new state by changing its status from 'comingSoon' to 'live'. */
+    const PP_MARKETS=[
+      {state:'Rhode Island',abbr:'RI',status:'live',       zips:['028','029'], lat:41.82,ln:-71.41},
+      {state:'Massachusetts',abbr:'MA',status:'comingSoon',zips:['010','011','012','013','014','015','016','017','018','019','020','021','022','023','024','025','026','027','055'], lat:42.36,ln:-71.06},
+      {state:'Connecticut', abbr:'CT',status:'comingSoon', zips:['060','061','062','063','064','065','066','067','068','069'], lat:41.77,ln:-72.67},
+    ];
+    function ppZip(v){return (v||'').replace(/\D/g,'').slice(0,5);}
+    function ppCheckZip(v){const z=ppZip(v);if(z.length<3)return{status:'unknown',market:null,zip:z};const m=PP_MARKETS.find(m=>m.zips.includes(z.slice(0,3)));if(!m)return{status:'unknown',market:null,zip:z};return{status:m.status,market:m,zip:z};}
+    function heroMsg(kind,chk){
+      const el=document.getElementById('heroMsg');if(!el)return;
+      if(kind==='clear'){el.hidden=true;el.innerHTML='';return;}
+      el.hidden=false;
+      if(kind==='coming'){el.style.background='#eff6ff';el.style.color='#1d4ed8';
+        el.innerHTML="We're not live in "+chk.market.state+" yet \u2014 <a href='waitlist.html?zip="+chk.zip+"&state="+chk.market.abbr+"' style='color:inherit;text-decoration:underline'>join the waitlist</a> and we'll tell you when we launch your area.";}
+      else{el.style.background='#fff7ed';el.style.color='#c2410c';
+        el.innerHTML="We don't serve that area yet \u2014 we're live in Rhode Island, with more states coming. <a href='waitlist.html' style='color:inherit;text-decoration:underline'>Join the waitlist</a>.";}
+    }
+    function heroFindPros(){
+      const z=ppZip(document.getElementById('heroZip').value);
+      if(z.length<5){heroMsg('clear');return window.location='find-a-pro.html';}
+      const chk=ppCheckZip(z);
+      if(chk.status==='live'){window.location='find-a-pro.html?zip='+chk.zip;}
+      else if(chk.status==='comingSoon'){heroMsg('coming',chk);}
+      else{heroMsg('unknown',chk);}
+    }
+    function heroUseLocation(){
+      if(!navigator.geolocation)return heroMsg('unknown',{});
+      const b=document.getElementById('heroGeo');if(b)b.textContent='Locating\u2026';
+      navigator.geolocation.getCurrentPosition(function(pos){
+        let best=PP_MARKETS[0],bd=1e9;
+        for(const m of PP_MARKETS){const d=Math.hypot(m.lat-pos.coords.latitude,m.ln-pos.coords.longitude);if(d<bd){bd=d;best=m;}}
+        if(b)b.innerHTML='<i data-lucide="locate-fixed" style="width:14px;height:14px"></i> Use my current location';
+        if(window.lucide)lucide.createIcons();
+        if(best.status==='live'){window.location='find-a-pro.html';}
+        else{heroMsg('coming',{market:best,zip:''});}
+      },function(){if(b)b.innerHTML='<i data-lucide="locate-fixed" style="width:14px;height:14px"></i> Use my current location';heroMsg('unknown',{});});
+    }
+
+    function switchHow(tab, id) {
+      document.querySelectorAll('.how-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.how-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('how-' + id).classList.add('active');
+    }
+  
+    // Mobile nav
+    function toggleMobileNav() {
+      const nav = document.getElementById('mobile-nav');
+      const btn = document.getElementById('hamburger-btn');
+      if (!nav) return;
+      nav.classList.toggle('open');
+      btn.classList.toggle('open');
+    }
+    document.querySelectorAll('.mobile-nav-link, .mobile-nav-cta').forEach(l => {
+      l.addEventListener('click', () => {
+        document.getElementById('mobile-nav')?.classList.remove('open');
+        document.getElementById('hamburger-btn')?.classList.remove('open');
+      });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+
+  <!-- COOKIE CONSENT -->
+  <div id="pp-cookie-banner" role="dialog" aria-label="Cookie consent"
+       style="display:none;position:fixed;left:16px;right:16px;bottom:16px;z-index:1000;max-width:760px;margin:0 auto;
+              align-items:center;gap:14px;flex-wrap:wrap;background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,.12);
+              border-radius:14px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);font-family:'Manrope',system-ui,sans-serif">
+    <div style="flex:1;min-width:220px;font-size:13px;font-weight:600;line-height:1.5">
+      🍪 We use cookies to keep you signed in and improve your experience. Essential cookies are needed to log in.
+      See our <a href="privacy.html" style="color:#f87171;font-weight:800;text-decoration:none">Privacy Policy</a>.
+    </div>
+    <div style="display:flex;gap:8px;flex-shrink:0">
+      <button onclick="ppCookieConsent('rejected')"
+        style="padding:9px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#e5e7eb;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit">Reject</button>
+      <button onclick="ppCookieConsent('accepted')"
+        style="padding:9px 18px;border-radius:10px;border:none;background:#dc2626;color:#fff;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit">Accept</button>
+    </div>
+  </div>
+  <script>
+    window.ppCookieConsent = function (choice) {
+      try {
+        localStorage.setItem('pp_cookie_consent', choice);
+        localStorage.setItem('pp_cookie_consent_at', new Date().toISOString());
+      } catch (e) {}
+      var b = document.getElementById('pp-cookie-banner');
+      if (b) b.style.display = 'none';
+    };
+    (function () {
+      var decided = false;
+      try { decided = !!localStorage.getItem('pp_cookie_consent'); } catch (e) {}
+      if (!decided) {
+        var b = document.getElementById('pp-cookie-banner');
+        if (b) b.style.display = 'flex';
+      }
+    })();
+  </script>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/prices.js"></script>
+</body>
+</html>

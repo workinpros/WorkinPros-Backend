@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Clients · Property Pros</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  :root{
+    --dark:#111827; --gray:#6b7280; --border:#e5e7eb; --bg:#f3f4f6; --white:#fff;
+    --gold:#b45309; --gold-light:#fef3c7; --brown:#1c1007; --accent:#fcd34d;
+    --green:#16a34a; --green-light:#f0fdf4; --blue:#2563eb; --blue-light:#eff6ff;
+    --red:#dc2626; --font:'Manrope',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--dark);min-height:100vh}
+  a{text-decoration:none;color:inherit}
+
+  /* layout */
+  .shell{display:flex}
+  .sidebar{width:224px;min-height:100vh;background:var(--brown);position:sticky;top:0;height:100vh;flex-shrink:0;display:flex;flex-direction:column;padding:14px 12px}
+  .side-brand{display:flex;align-items:center;gap:9px;padding:6px 8px 16px}
+  .side-brand .logo{width:30px;height:30px;border-radius:8px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:#fff}
+  .side-brand .name{font-size:15px;font-weight:900;color:#fff}
+  .side-brand .name span{color:var(--accent)}
+  .nav-label{font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--accent);padding:14px 8px 6px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);cursor:pointer;margin-bottom:2px}
+  .nav-item i{width:17px;height:17px}
+  .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+  .nav-item.active{background:var(--gold);color:#fff}
+  .main{flex:1;min-width:0}
+
+  /* header */
+  header{background:var(--brown);height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)}
+  .h-right{display:flex;align-items:center;gap:6px}
+  .h-icon{position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#cbb8a8}
+  .h-icon .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;background:var(--gold);border-radius:50%;border:2px solid var(--brown)}
+  .h-avatar{width:34px;height:34px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)}
+  .hamb{display:none;width:38px;height:38px;border-radius:9px;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none}
+  .hamb span{display:block;width:20px;height:2px;background:#cbb8a8;border-radius:2px}
+
+  /* content */
+  .wrap{max-width:880px;margin:0 auto;padding:28px 24px 80px}
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:6px}
+  .page-title{font-size:26px;font-weight:900;letter-spacing:-.02em}
+  .page-sub{color:var(--gray);font-size:14px;margin-top:3px;max-width:440px;line-height:1.5}
+  .add-btn{display:inline-flex;align-items:center;gap:7px;background:var(--gold);color:#fff;border:none;border-radius:11px;padding:12px 18px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);white-space:nowrap;box-shadow:0 6px 18px rgba(180,83,9,.28)}
+  .add-btn:hover{background:#92400e}
+  .add-btn i{width:17px;height:17px}
+
+  .summary{display:flex;gap:10px;margin:20px 0 22px;flex-wrap:wrap}
+  .sum{flex:1;min-width:120px;background:var(--white);border:1px solid var(--border);border-radius:12px;padding:13px 16px}
+  .sum .n{font-size:22px;font-weight:900}
+  .sum .l{font-size:11.5px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.5px;margin-top:1px}
+
+  /* client cards */
+  .clients{display:flex;flex-direction:column;gap:14px}
+  .client{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .c-top{display:flex;align-items:flex-start;gap:13px}
+  .c-av{width:46px;height:46px;border-radius:12px;background:var(--gold-light);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;flex-shrink:0}
+  .c-id{flex:1;min-width:0}
+  .c-name{font-size:16px;font-weight:800}
+  .c-addr{font-size:13px;color:var(--gray);font-weight:600;margin-top:2px;display:flex;align-items:center;gap:5px}
+  .c-addr i{width:13px;height:13px}
+  .need-pill{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:11.5px;font-weight:800;text-transform:capitalize}
+  .need-pill.active{background:var(--amber-light);color:var(--amber)}
+  .need-pill.closed{background:var(--green-light);color:var(--green)}
+  .need-pill.cancelled{background:#fef2f2;color:var(--red)}
+  .need-pill.inspect{background:#f5f3ff;color:#7c3aed}
+
+  /* progress */
+  .track{margin-top:15px;padding-top:15px;border-top:1px solid var(--border)}
+  .track-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px;gap:10px}
+  .status-badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800}
+  .status-badge .pulse{width:9px;height:9px;border-radius:50%;background:var(--gold);animation:pulse 1.3s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+  .meta{font-size:12px;color:var(--gray);font-weight:700;text-align:right;white-space:nowrap}
+  .meta b{color:var(--dark)}
+  .c-action{margin-top:14px;display:flex;gap:9px;flex-wrap:wrap}
+  .btn{padding:10px 16px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);border:none}
+  .btn-gold{background:var(--gold);color:#fff}
+  .btn-gold:hover{background:#92400e}
+  .btn-ghost{background:var(--bg);color:var(--dark);border:1px solid var(--border)}
+  .btn-ghost:hover{background:#e9ebee}
+
+  /* modal */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(17,24,39,.55);z-index:200;align-items:center;justify-content:center;padding:18px}
+  .overlay.on{display:flex}
+  .modal{background:var(--white);border-radius:18px;width:100%;max-width:460px;max-height:90vh;overflow-y:auto;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+  .m-head{padding:20px 22px 0;display:flex;align-items:flex-start;justify-content:space-between}
+  .m-title{font-size:18px;font-weight:900}
+  .m-sub{font-size:13px;color:var(--gray);font-weight:600;margin-top:3px}
+  .m-x{background:none;border:none;cursor:pointer;color:var(--gray);padding:4px}
+  .m-body{padding:18px 22px 22px}
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12px;font-weight:800;margin-bottom:5px}
+  .field input,.field textarea,.field select{width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:var(--font);outline:none;background:var(--white)}
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--gold)}
+  .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}
+  .row:first-of-type{border-top:none}
+  .row input[type=checkbox]{width:16px;height:16px;accent-color:var(--gold);cursor:pointer;flex-shrink:0}
+  .row-main{flex:1;min-width:0}
+  .row-title{font-weight:700;font-size:14px}
+  .row.done .row-title{color:var(--gray);text-decoration:line-through}
+  .row-meta{font-size:12px;font-weight:800;color:var(--gray);white-space:nowrap}
+  .add-row{display:flex;gap:8px;margin-top:8px}
+  .add-row input{flex:1;padding:9px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:13px;font-family:var(--font);outline:none;min-width:0}
+  .add-row input:focus{border-color:var(--gold)}
+  .m-foot{display:flex;gap:9px;margin-top:6px}
+  .m-foot .btn{flex:1;text-align:center}
+  .empty{text-align:center;padding:60px 20px;color:var(--gray)}
+  .empty i{width:42px;height:42px;color:#d1d5db;margin-bottom:12px}
+  .empty .et{font-size:16px;font-weight:800;color:var(--dark)}
+  .empty .es{font-size:13.5px;margin-top:4px}
+
+  /* drawer */
+  .drawer{display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:var(--brown);border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto}
+  .drawer.on{display:flex}
+  .drawer .nav-item{color:rgba(255,255,255,.7)}
+
+  @media(max-width:760px){ .sidebar{display:none} .hamb{display:flex} }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px">
+    <div style="width:32px;height:32px;border-radius:9px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+    <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:var(--accent)">Property</span> Pros</div>
+  </a>
+  <div class="h-right">
+    <a href="realtor-notifications.html" class="h-icon"><i data-lucide="bell"></i><span class="dot"></span></a>
+    <div class="h-avatar hw-avatar-btn" data-pp-initials onclick="toggleHwMenu()">··</div>
+    <button class="hamb" onclick="toggleHwMenu()"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="nav-label">Workspace</div>
+    <a href="realtor-dashboard.html" class="nav-item"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+    <a href="realtor-projects.html" class="nav-item"><i data-lucide="briefcase"></i> My Projects</a>
+    <a href="realtor-clients.html" class="nav-item active"><i data-lucide="users"></i> Clients</a>
+    <a href="realtor-messages.html" class="nav-item"><i data-lucide="message-square"></i> Messages</a>
+    <a href="realtor-notifications.html" class="nav-item"><i data-lucide="bell"></i> Notifications</a>
+    <div class="nav-label">Account</div>
+    <a href="realtor-billing.html" class="nav-item"><i data-lucide="credit-card"></i> Plan &amp; Billing</a>
+    <a href="realtor-settings.html" class="nav-item"><i data-lucide="settings"></i> Settings</a>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="wrap">
+      <div class="page-head">
+        <div>
+          <div class="page-title">Clients</div>
+          <div class="page-sub">Add a client, pick what they need, and Property Pros connects them with local pros on demand.</div>
+        </div>
+        <button class="add-btn" onclick="openAdd()"><i data-lucide="plus"></i> Add Client</button>
+      </div>
+
+      <div class="summary" id="summary"></div>
+      <div class="clients" id="clients"></div>
+    </div>
+  </main>
+</div>
+
+<!-- DRAWER (mobile) -->
+<div class="drawer" id="hw-drawer">
+  <a href="realtor-dashboard.html" class="nav-item"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+    <a href="realtor-projects.html" class="nav-item"><i data-lucide="briefcase"></i> My Projects</a>
+  <a href="realtor-clients.html" class="nav-item"><i data-lucide="users"></i> Clients</a>
+  <a href="realtor-messages.html" class="nav-item"><i data-lucide="message-square"></i> Messages</a>
+  <a href="realtor-notifications.html" class="nav-item"><i data-lucide="bell"></i> Notifications</a>
+  <a href="realtor-billing.html" class="nav-item"><i data-lucide="credit-card"></i> Plan &amp; Billing</a>
+  <a href="realtor-settings.html" class="nav-item"><i data-lucide="settings"></i> Settings</a>
+</div>
+
+<!-- ADD CLIENT MODAL -->
+<div class="overlay" id="addOverlay">
+  <div class="modal">
+    <div class="m-head">
+      <div><div class="m-title" id="add-title">Add a client</div><div class="m-sub" id="add-sub">Create a client record for your pipeline.</div></div>
+      <button class="m-x" onclick="closeAdd()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="m-body">
+      <div class="field"><label>Client name</label><input id="f-name" placeholder="e.g. James Carter" /></div>
+      <div class="field"><label>Property address</label><input id="f-addr" data-pp-address placeholder="e.g. 24 Maple St, Cranston, RI" /></div>
+      <div class="field"><label>Phone</label><input id="f-phone" placeholder="(401) 555-0199" /></div>
+      <div class="field"><label>Email</label><input id="f-email" placeholder="james@email.com" /></div>
+      <div class="m-foot">
+        <button class="btn btn-ghost" onclick="closeAdd()">Cancel</button>
+        <button class="btn btn-gold" id="add-save-btn" onclick="saveClient()">Add client</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSACTION PORTAL MODAL -->
+<div class="overlay" id="reqOverlay">
+  <div class="modal">
+    <div class="m-head">
+      <div><div class="m-title" id="req-title">Request</div><div class="m-sub" id="req-sub"></div></div>
+      <button class="m-x" onclick="closeReq()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="m-body" id="req-body"></div>
+  </div>
+</div>
+
+<script>
+function val(id){ return (document.getElementById(id)?.value||'').trim(); }
+function toggleHwMenu(){ document.getElementById('hw-drawer').classList.toggle('on'); }
+function closeHwMenu(){ document.getElementById('hw-drawer').classList.remove('on'); }
+function openAdd(){
+  window.__editClientId = null;
+  ['f-name','f-addr','f-phone','f-email'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=''; });
+  var t=document.getElementById('add-title'); if(t) t.textContent='Add a client';
+  var s=document.getElementById('add-sub'); if(s) s.textContent='Create a client record for your pipeline.';
+  var b=document.getElementById('add-save-btn'); if(b) b.textContent='Add client';
+  document.getElementById('addOverlay').classList.add('on');
+}
+function closeAdd(){ document.getElementById('addOverlay').classList.remove('on'); }
+function openReq(){ document.getElementById('reqOverlay').classList.add('on'); }
+function closeReq(){ document.getElementById('reqOverlay').classList.remove('on'); }
+lucide.createIcons();
+</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/address.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Live realtor clients + transactions + portal links ──
+    (function () {
+      var state = { clients: [], transactions: [] };
+
+      function initials(n) {
+        return (n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '??';
+      }
+
+      function txByClientId(transactions) {
+        var out = {};
+        transactions.forEach(function (t) {
+          if (!t.client_id) return;
+          if (!out[t.client_id]) out[t.client_id] = t;
+        });
+        return out;
+      }
+
+      function summaryHtml(clients, transactions) {
+        var active = clients.length;
+        var open = transactions.filter(function (t) { return t.status === 'active'; }).length;
+        var closed = transactions.filter(function (t) { return t.status === 'closed'; }).length;
+        return '' +
+          '<div class="sum"><div class="n">' + active + '</div><div class="l">Active clients</div></div>' +
+          '<div class="sum"><div class="n" style="color:var(--gold)">' + open + '</div><div class="l">Open transactions</div></div>' +
+          '<div class="sum"><div class="n" style="color:var(--green)">' + closed + '</div><div class="l">Closed transactions</div></div>';
+      }
+
+      function statusPill(status) {
+        var cls = status === 'closed' ? 'closed' : status === 'cancelled' ? 'cancelled' : 'active';
+        return '<span class="need-pill ' + cls + '">' + PP.ui.escape(status || 'active') + '</span>';
+      }
+
+      function row(c, tx) {
+        var detail = (c.address ? PP.ui.escape(c.address) : 'No address') +
+          (c.email ? ' · ' + PP.ui.escape(c.email) : '') +
+          (c.phone ? ' · ' + PP.ui.escape(c.phone) : '');
+        var txUi = tx
+          ? '<div class="track">' +
+              '<div class="track-head">' +
+                '<span class="status-badge" style="color:var(--gold)"><i data-lucide="clipboard-check" style="width:15px;height:15px"></i> Transaction in progress</span>' +
+                '<div class="meta"><b>' + PP.ui.escape(tx.property_address || c.address || 'Property') + '</b><br>' + PP.ui.escape(tx.status || 'active') + '</div>' +
+              '</div>' +
+              '<div class="c-action">' +
+                '<button class="btn btn-gold" onclick="window.realtorClients.manageTransaction(\'' + tx.id + '\')">Manage</button>' +
+                '<button class="btn btn-ghost" onclick="window.realtorClients.generatePortalLink(\'' + tx.id + '\')">Generate portal link</button>' +
+                '<button class="btn btn-ghost" onclick="window.realtorClients.previewPortal(\'' + tx.id + '\')">Preview portal</button>' +
+                '<button class="btn btn-ghost" onclick="window.realtorClients.revokePortalLink(\'' + tx.id + '\')">Revoke link</button>' +
+              '</div>' +
+            '</div>'
+          : '<div class="track"><div class="c-action">' +
+              '<button class="btn btn-gold" onclick="window.realtorClients.startTransaction(\'' + c.id + '\')">Start transaction</button>' +
+            '</div></div>';
+        return '' +
+          '<div class="client">' +
+            '<div class="c-top">' +
+              '<div class="c-av">' + initials(c.name) + '</div>' +
+              '<div class="c-id"><div class="c-name">' + PP.ui.escape(c.name) + '</div><div class="c-addr"><i data-lucide="map-pin"></i> ' + detail + '</div></div>' +
+              (tx ? statusPill(tx.status) : '<span class="need-pill inspect">No transaction</span>') +
+              '<button class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="window.realtorClients.editClient(\'' + c.id + '\')"><i data-lucide="pencil" style="width:13px;height:13px"></i> Edit</button>' +
+              '<button class="btn btn-ghost" style="font-size:12px;padding:5px 12px;color:var(--red)" onclick="window.realtorClients.deleteClient(\'' + c.id + '\')"><i data-lucide="trash-2" style="width:13px;height:13px"></i> Delete</button>' +
+            '</div>' +
+            txUi +
+          '</div>';
+      }
+
+      function render() {
+        var summary = document.getElementById('summary');
+        if (summary) summary.innerHTML = summaryHtml(state.clients, state.transactions);
+        var wrap = document.getElementById('clients');
+        if (!wrap) return;
+        if (!state.clients.length) {
+          wrap.innerHTML = '<div class="empty"><i data-lucide="users"></i><div class="et">No clients yet</div><div class="es">Add your first client to get started.</div></div>';
+          if (window.lucide) lucide.createIcons();
+          return;
+        }
+        var byClient = txByClientId(state.transactions);
+        wrap.innerHTML = state.clients.map(function (c) { return row(c, byClient[c.id]); }).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function previewHtml(data) {
+        function items(arr, row) {
+          if (!arr || !arr.length) return '<div class="empty">Nothing here yet.</div>';
+          return arr.map(row).join('');
+        }
+        return '' +
+          '<div class="field"><label>Property</label><div style="font-weight:800">' + PP.ui.escape(data.property_address || '—') + '</div></div>' +
+          '<div class="field"><label>Status</label><div>' + PP.ui.escape(data.status || 'active') + '</div></div>' +
+          '<div class="field"><label>Checklist</label>' + items(data.checklist, function (i) {
+            return '<div class="row' + (i.is_complete ? ' done' : '') + '"><div class="row-main"><div class="row-title">' + PP.ui.escape(i.label || '') + '</div></div></div>';
+          }) + '</div>' +
+          '<div class="field"><label>Deadlines</label>' + items(data.deadlines, function (d) {
+            var label = d.label || d.kind || 'Deadline';
+            return '<div class="row"><div class="row-main"><div class="row-title">' + PP.ui.escape(label) + '</div></div><div class="row-meta">' + (d.due_at ? PP.ui.date(d.due_at) : '') + '</div></div>';
+          }) + '</div>' +
+          '<div class="field"><label>Repairs</label>' + items(data.repairs, function (r) {
+            return '<div class="row"><div class="row-main"><div class="row-title">' + PP.ui.escape(r.finding || '') + '</div></div><div class="row-meta">' + PP.ui.escape(r.status || 'open') + '</div></div>';
+          }) + '</div>';
+      }
+
+      function openPreviewModal(title, html) {
+        document.getElementById('req-title').textContent = title;
+        document.getElementById('req-sub').textContent = 'Read-only preview of what your client sees';
+        document.getElementById('req-body').innerHTML = html + '<div class="m-foot"><button class="btn btn-ghost" onclick="closeReq()">Close</button></div>';
+        openReq();
+      }
+
+      // ── Editable transaction workspace (realtor-only; client portal stays read-only) ──
+      function manageHtml(txId, data) {
+        var tx = data.transaction || {};
+        function items(arr, row) {
+          if (!arr || !arr.length) return '<div style="font-size:13px;color:var(--gray);padding:6px 0">Nothing here yet.</div>';
+          return arr.map(row).join('');
+        }
+        var statuses = ['active', 'closed', 'cancelled'];
+        return '' +
+          '<div class="field"><label>Property</label><div style="font-weight:800">' + PP.ui.escape(tx.property_address || '—') + '</div></div>' +
+          '<div class="field"><label>Status</label><select id="mg-status" onchange="window.realtorClients.mgSetStatus(\'' + txId + '\', this.value)">' +
+            statuses.map(function (s) {
+              return '<option value="' + s + '"' + (tx.status === s ? ' selected' : '') + '>' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>';
+            }).join('') + '</select></div>' +
+          '<div class="field"><label>Checklist</label>' + items(data.checklist, function (i) {
+            return '<div class="row' + (i.is_complete ? ' done' : '') + '">' +
+              '<input type="checkbox"' + (i.is_complete ? ' checked' : '') + ' onchange="window.realtorClients.mgToggleChecklist(\'' + txId + '\',\'' + i.id + '\', this.checked)" />' +
+              '<div class="row-main"><div class="row-title">' + PP.ui.escape(i.label || '') + '</div></div></div>';
+          }) +
+          '<div class="add-row"><input id="mg-check-input" placeholder="e.g. Order title search" /><button class="btn btn-gold" onclick="window.realtorClients.mgAddChecklist(\'' + txId + '\')">Add</button></div></div>' +
+          '<div class="field"><label>Deadlines</label>' + items(data.deadlines, function (d) {
+            var label = d.label || d.kind || 'Deadline';
+            return '<div class="row"><div class="row-main"><div class="row-title">' + PP.ui.escape(label) + '</div></div>' +
+              '<div class="row-meta">' + (d.due_at ? PP.ui.date(d.due_at) : '') + '</div></div>';
+          }) +
+          '<div class="add-row"><input id="mg-dl-title" placeholder="e.g. Inspection contingency" /><input id="mg-dl-date" type="date" style="flex:0 0 140px" /><button class="btn btn-gold" onclick="window.realtorClients.mgAddDeadline(\'' + txId + '\')">Add</button></div></div>' +
+          '<div class="field"><label>Inspection repairs</label>' + items(data.inspection_items, function (r) {
+            return '<div class="row"><div class="row-main"><div class="row-title">' + PP.ui.escape(r.finding || '') + '</div></div>' +
+              '<div class="row-meta">' + PP.ui.escape(r.status || 'open') + '</div></div>';
+          }) +
+          '<div class="add-row"><input id="mg-insp-input" placeholder="e.g. Leaky kitchen faucet" /><button class="btn btn-gold" onclick="window.realtorClients.mgAddInspection(\'' + txId + '\')">Add</button></div></div>';
+      }
+
+      async function renderManage(txId) {
+        var data = await PP.api.transactions.get(txId);
+        document.getElementById('req-title').textContent = 'Manage transaction';
+        document.getElementById('req-sub').textContent = 'Edits show up on your client\u2019s portal instantly';
+        document.getElementById('req-body').innerHTML = manageHtml(txId, data) +
+          '<div class="m-foot"><button class="btn btn-ghost" onclick="closeReq()">Close</button></div>';
+        if (window.lucide) lucide.createIcons();
+      }
+
+      async function refresh() {
+        var responses = await Promise.all([
+          PP.api.clients.list(),
+          PP.api.transactions.list(),
+        ]);
+        state.clients = responses[0].clients || [];
+        state.transactions = responses[1].transactions || [];
+        render();
+      }
+
+      window.realtorClients = {
+        startTransaction: async function (clientId) {
+          var c = state.clients.find(function (x) { return x.id === clientId; });
+          if (!c) return;
+          if (!c.address) { PP.ui.toast('Client address is required before starting a transaction', 'error'); return; }
+          try {
+            await PP.api.transactions.create({ client_id: c.id, property_address: c.address, side: 'seller' });
+            PP.ui.toast('Transaction started');
+            await refresh();
+          } catch (e) { PP.ui.toast(e.message || 'Could not start transaction', 'error'); }
+        },
+        generatePortalLink: async function (txId) {
+          try {
+            var res = await PP.api.transactions.portalLink(txId);
+            await navigator.clipboard.writeText(res.url);
+            PP.ui.toast('Portal link copied');
+          } catch (e) { PP.ui.toast(e.message || 'Could not generate portal link', 'error'); }
+        },
+        previewPortal: async function (txId) {
+          try {
+            var data = await PP.api.transactions.portalPreview(txId);
+            openPreviewModal('Client portal preview', previewHtml(data));
+            if (window.lucide) lucide.createIcons();
+          } catch (e) { PP.ui.toast(e.message || 'Could not load portal preview', 'error'); }
+        },
+        revokePortalLink: async function (txId) {
+          try {
+            await PP.api.transactions.revokePortalLink(txId);
+            PP.ui.toast('Portal link revoked');
+          } catch (e) { PP.ui.toast(e.message || 'Could not revoke portal link', 'error'); }
+        },
+        deleteClient: async function (clientId) {
+          if (!confirm('Delete this client? This cannot be undone.')) return;
+          try {
+            await PP.api.clients.remove(clientId);
+            PP.ui.toast('Client deleted');
+            await refresh();
+          } catch (e) { PP.ui.toast(e.message || 'Could not delete client', 'error'); }
+        },
+        manageTransaction: async function (txId) {
+          try {
+            await renderManage(txId);
+            openReq();
+          } catch (e) { PP.ui.toast(e.message || 'Could not load transaction', 'error'); }
+        },
+        mgAddChecklist: async function (txId) {
+          var label = val('mg-check-input');
+          if (!label) { PP.ui.toast('Enter a checklist item first', 'error'); return; }
+          try {
+            await PP.api.transactions.addChecklistItem(txId, label);
+            await renderManage(txId);
+          } catch (e) { PP.ui.toast(e.message || 'Could not add checklist item', 'error'); }
+        },
+        mgToggleChecklist: async function (txId, itemId, done) {
+          try {
+            await PP.api.transactions.toggleChecklistItem(txId, itemId, done);
+            await renderManage(txId);
+          } catch (e) { PP.ui.toast(e.message || 'Could not update checklist item', 'error'); await renderManage(txId).catch(function () {}); }
+        },
+        mgAddDeadline: async function (txId) {
+          var title = val('mg-dl-title');
+          var date = val('mg-dl-date');
+          if (!title || !date) { PP.ui.toast('Enter a deadline title and date', 'error'); return; }
+          try {
+            await PP.api.transactions.addDeadline(txId, 'other', date, title);
+            await renderManage(txId);
+          } catch (e) { PP.ui.toast(e.message || 'Could not add deadline', 'error'); }
+        },
+        mgAddInspection: async function (txId) {
+          var finding = val('mg-insp-input');
+          if (!finding) { PP.ui.toast('Describe the repair item first', 'error'); return; }
+          try {
+            await PP.api.transactions.addInspectionItem(txId, { finding: finding });
+            await renderManage(txId);
+          } catch (e) { PP.ui.toast(e.message || 'Could not add repair item', 'error'); }
+        },
+        mgSetStatus: async function (txId, status) {
+          try {
+            await PP.api.transactions.update(txId, { status: status });
+            PP.ui.toast('Status updated');
+            await renderManage(txId);
+            await refresh();
+          } catch (e) { PP.ui.toast(e.message || 'Could not update status', 'error'); await renderManage(txId).catch(function () {}); }
+        },
+        editClient: function (clientId) {
+          var c = state.clients.find(function (x) { return x.id === clientId; });
+          if (!c) return;
+          window.__editClientId = clientId;
+          [['f-name', c.name], ['f-addr', c.address], ['f-phone', c.phone], ['f-email', c.email]].forEach(function (p) {
+            var el = document.getElementById(p[0]); if (el) el.value = p[1] || '';
+          });
+          var t = document.getElementById('add-title'); if (t) t.textContent = 'Edit client';
+          var s = document.getElementById('add-sub'); if (s) s.textContent = 'Update this client’s details.';
+          var b = document.getElementById('add-save-btn'); if (b) b.textContent = 'Save changes';
+          document.getElementById('addOverlay').classList.add('on');
+          if (window.lucide) lucide.createIcons();
+        },
+      };
+
+      // Add OR edit a client — the modal is dual-purpose (window.__editClientId set = edit mode).
+      window.saveClient = async function () {
+        var name = (document.getElementById('f-name') || {}).value || '';
+        if (!name.trim()) { PP.ui.toast('Client name is required', 'error'); return; }
+        var data = {
+          name: name.trim(),
+          address: (document.getElementById('f-addr') || {}).value || '',
+          phone: (document.getElementById('f-phone') || {}).value || '',
+          email: (document.getElementById('f-email') || {}).value || '',
+        };
+        try {
+          if (window.__editClientId) { await PP.api.clients.update(window.__editClientId, data); PP.ui.toast('Client updated'); }
+          else { await PP.api.clients.create(data); PP.ui.toast('Client added'); }
+          window.__editClientId = null;
+          ['f-name', 'f-addr', 'f-phone', 'f-email'].forEach(function (id) {
+            var el = document.getElementById(id); if (el) el.value = '';
+          });
+          closeAdd();
+          await refresh();
+        } catch (e) { PP.ui.toast(e.message || 'Could not save client', 'error'); }
+      };
+      window.addClient = window.saveClient; // backward-compat
+
+      document.addEventListener('pp:auth', function () {
+        refresh().catch(function (e) { PP.ui.toast(e.message || 'Could not load clients', 'error'); });
+      });
+      if (window.PP && PP.onActivity) PP.onActivity(function () { refresh().catch(function () {}); });
+    })();
+  </script>
+</body>
+</html>

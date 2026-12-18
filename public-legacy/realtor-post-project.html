@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Prep to Sell · Property Pros</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  :root{
+    --dark:#111827; --gray:#6b7280; --border:#e5e7eb; --bg:#f3f4f6; --white:#fff;
+    --gold:#b45309; --gold-light:#fef3c7; --brown:#1c1007; --accent:#fcd34d;
+    --green:#16a34a; --green-light:#f0fdf4; --blue:#2563eb; --blue-light:#eff6ff; --red:#dc2626;
+    --font:'Manrope',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--dark);min-height:100vh}
+  a{text-decoration:none;color:inherit}
+  .shell{display:flex}
+  .sidebar{width:224px;min-height:100vh;background:var(--brown);position:sticky;top:0;height:100vh;flex-shrink:0;display:flex;flex-direction:column;padding:14px 12px}
+  .side-brand{display:flex;align-items:center;gap:9px;padding:6px 8px 16px}
+  .side-brand .logo{width:30px;height:30px;border-radius:8px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:11px;color:#fff}
+  .side-brand .name{font-size:15px;font-weight:900;color:#fff}
+  .side-brand .name span{color:var(--accent)}
+  .nav-label{font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:var(--accent);padding:14px 8px 6px}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);cursor:pointer;margin-bottom:2px}
+  .nav-item i{width:17px;height:17px}
+  .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+  .nav-item.active{background:var(--gold);color:#fff}
+  .main{flex:1;min-width:0}
+  header{background:var(--brown);height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)}
+  .h-right{display:flex;align-items:center;gap:6px}
+  .h-icon{position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#cbb8a8}
+  .h-icon .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;background:var(--gold);border-radius:50%;border:2px solid var(--brown)}
+  .h-avatar{width:34px;height:34px;border-radius:50%;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)}
+  .hamb{display:none;width:38px;height:38px;border-radius:9px;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none}
+  .hamb span{display:block;width:20px;height:2px;background:#cbb8a8;border-radius:2px}
+
+  .wrap{max-width:760px;margin:0 auto;padding:28px 24px 80px}
+  .back{display:inline-flex;align-items:center;gap:6px;color:var(--gray);font-size:13px;font-weight:700;margin-bottom:14px}
+  .back i{width:15px;height:15px}
+  .page-title{font-size:26px;font-weight:900;letter-spacing:-.02em}
+  .page-sub{color:var(--gray);font-size:14px;margin-top:4px;line-height:1.5;max-width:520px}
+
+  .card{background:var(--white);border:1px solid var(--border);border-radius:16px;padding:20px;margin-top:18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .card-label{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--gray);margin-bottom:12px}
+  .field{margin-bottom:6px}
+  .field label{display:block;font-size:12px;font-weight:800;margin-bottom:6px}
+  .field select,.field input{width:100%;padding:12px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;font-family:var(--font);background:var(--white);outline:none}
+  .field select:focus,.field input:focus{border-color:var(--gold)}
+
+  .svc-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .svc{display:flex;gap:12px;padding:14px;border:1.5px solid var(--border);border-radius:13px;cursor:pointer;transition:all .15s;align-items:flex-start}
+  .svc:hover{border-color:var(--gold);background:#fffdf8}
+  .svc.sel{border-color:var(--gold);background:#fffdf8}
+  .svc .ic{width:40px;height:40px;border-radius:11px;background:var(--gold-light);color:var(--gold);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .svc .ic i{width:19px;height:19px}
+  .svc .t{font-size:14px;font-weight:800}
+  .svc .d{font-size:12px;color:var(--gray);font-weight:600;margin-top:2px;line-height:1.35}
+  .svc .check{width:21px;height:21px;border-radius:7px;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-left:auto}
+  .svc.sel .check{background:var(--gold);border-color:var(--gold);color:#fff}
+  .svc .check i{width:13px;height:13px;opacity:0}
+  .svc.sel .check i{opacity:1}
+
+  .bar{position:sticky;bottom:0;margin-top:20px;background:var(--white);border:1px solid var(--border);border-radius:14px;padding:15px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;box-shadow:0 -4px 20px rgba(0,0,0,.06)}
+  .bar .sum{font-size:13px;font-weight:700;color:var(--gray)}
+  .bar .sum b{color:var(--dark);font-size:15px}
+  .send-btn{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:#fff;border:none;border-radius:11px;padding:13px 22px;font-size:14px;font-weight:800;cursor:pointer;font-family:var(--font);white-space:nowrap}
+  .send-btn:hover{background:#92400e}
+  .send-btn:disabled{opacity:.5;cursor:not-allowed}
+  .send-btn i{width:17px;height:17px}
+
+  /* dispatch / responses */
+  .dispatch{text-align:center;padding:50px 20px}
+  .dispatch .pulse-ring{width:70px;height:70px;border-radius:50%;background:var(--gold-light);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;animation:pr 1.4s infinite}
+  @keyframes pr{0%,100%{box-shadow:0 0 0 0 rgba(180,83,9,.3)}50%{box-shadow:0 0 0 16px rgba(180,83,9,0)}}
+  .dispatch .pulse-ring i{width:30px;height:30px;color:var(--gold)}
+  .dispatch .dt{font-size:18px;font-weight:900}
+  .dispatch .ds{font-size:13.5px;color:var(--gray);font-weight:600;margin-top:5px}
+  .pro-resp{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px solid var(--border);border-radius:13px;margin-bottom:10px}
+  .pro-resp .pav{width:42px;height:42px;border-radius:11px;background:#7f1d1d;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;flex-shrink:0}
+  .pro-resp .pname{font-size:14px;font-weight:800}
+  .pro-resp .pmeta{font-size:12px;color:var(--gray);font-weight:600;margin-top:1px}
+  .pro-resp .pprice{font-size:17px;font-weight:900;color:var(--gold)}
+  .btn{padding:9px 15px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font);border:none}
+  .btn-gold{background:var(--gold);color:#fff}
+  .btn-ghost{background:var(--bg);color:var(--dark);border:1px solid var(--border)}
+  .done-box{text-align:center;padding:40px 20px}
+  .done-box .dc{width:60px;height:60px;border-radius:50%;background:var(--green-light);color:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 16px}
+  .done-box .dc i{width:30px;height:30px}
+
+  .drawer{display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:var(--brown);border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto}
+  .drawer.on{display:flex}
+  .drawer .nav-item{color:rgba(255,255,255,.7)}
+  @media(max-width:760px){ .sidebar{display:none} .hamb{display:flex} .svc-grid{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+
+<header>
+  <a href="realtor-dashboard.html" style="display:flex;align-items:center;gap:10px">
+    <div style="width:32px;height:32px;border-radius:9px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+    <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:var(--accent)">Property</span> Pros</div>
+  </a>
+  <div class="h-right">
+    <a href="realtor-notifications.html" class="h-icon"><i data-lucide="bell"></i><span class="dot"></span></a>
+    <div class="h-avatar hw-avatar-btn" data-pp-initials onclick="toggleHwMenu()">··</div>
+    <button class="hamb" onclick="toggleHwMenu()"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<div class="shell">
+  <!-- PROPOSED CANONICAL NAV -->
+  <aside class="sidebar">
+    <div class="nav-label">Workspace</div>
+    <a href="realtor-dashboard.html" class="nav-item"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+    <a href="realtor-projects.html" class="nav-item"><i data-lucide="briefcase"></i> My Projects</a>
+    <a href="realtor-clients.html" class="nav-item"><i data-lucide="users"></i> Clients</a>
+    <a href="realtor-messages.html" class="nav-item"><i data-lucide="message-square"></i> Messages</a>
+    <a href="realtor-notifications.html" class="nav-item"><i data-lucide="bell"></i> Notifications</a>
+    <div class="nav-label">Account</div>
+    <a href="realtor-billing.html" class="nav-item"><i data-lucide="credit-card"></i> Plan &amp; Billing</a>
+    <a href="realtor-settings.html" class="nav-item"><i data-lucide="settings"></i> Settings</a>
+  </aside>
+
+  <main class="main">
+    <div class="wrap" id="view"></div>
+  </main>
+</div>
+
+<div class="drawer" id="hw-drawer">
+  <a href="realtor-dashboard.html" class="nav-item"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+    <a href="realtor-projects.html" class="nav-item"><i data-lucide="briefcase"></i> My Projects</a>
+  <a href="realtor-clients.html" class="nav-item"><i data-lucide="users"></i> Clients</a>
+  <a href="realtor-messages.html" class="nav-item"><i data-lucide="message-square"></i> Messages</a>
+  <a href="realtor-notifications.html" class="nav-item"><i data-lucide="bell"></i> Notifications</a>
+  <a href="realtor-billing.html" class="nav-item"><i data-lucide="credit-card"></i> Plan &amp; Billing</a>
+  <a href="realtor-settings.html" class="nav-item"><i data-lucide="settings"></i> Settings</a>
+</div>
+
+<script>
+function toggleHwMenu(){ var d=document.getElementById('hw-drawer'); if(d) d.classList.toggle('on'); }
+function closeHwMenu(){ var d=document.getElementById('hw-drawer'); if(d) d.classList.remove('on'); }
+
+// "Prep a home" — dynamic services from the admin registry, a description per chosen service,
+// and on send each service goes out as its own real project that pros bid on independently.
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+  function view() { return $('view'); }
+
+  var CLIENTS = [];      // {id, name, address}
+  var SERVICES = [];     // {name, icon, requires_verification} from /api/services
+  var picked = [];       // selected service names (order preserved)
+  var descBy = {};       // slug(service) -> description text
+
+  function clientOptions() {
+    var opts = CLIENTS.map(function (c) {
+      return '<option value="' + esc(c.id) + '" data-addr="' + esc(c.address || '') + '">' +
+        esc(c.name + (c.address ? ' — ' + c.address : '')) + '</option>';
+    }).join('');
+    return '<option value="">Select a client…</option>' + opts + '<option value="__new">+ New property / address…</option>';
+  }
+
+  function serviceCard(s) {
+    var sel = picked.indexOf(s.name) !== -1;
+    return '<div class="svc ' + (sel ? 'sel' : '') + '" data-name="' + esc(s.name) + '" onclick="rpToggle(this)">' +
+      '<div class="ic" style="font-size:20px">' + (s.icon || '🔧') + '</div>' +
+      '<div style="flex:1"><div class="t">' + esc(s.name) + '</div>' +
+      (s.requires_verification ? '<div class="d">Licensed &amp; Insured pros</div>' : '') + '</div>' +
+      '<div class="check"><i data-lucide="check"></i></div></div>';
+  }
+
+  function descSection() {
+    if (!picked.length) return '';
+    var cards = picked.map(function (name) {
+      var id = slug(name);
+      return '<div style="border:1.5px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px">' +
+        '<div style="font-size:13px;font-weight:800;margin-bottom:8px">' + esc(name) + '</div>' +
+        '<textarea data-desc="' + esc(id) + '" oninput="rpDesc(this)" placeholder="Describe the ' + esc(name.toLowerCase()) +
+        ' work needed — scope, rooms, materials, anything pros should know…" ' +
+        'style="width:100%;min-height:70px;padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:13px;font-family:var(--font);resize:vertical;outline:none">' +
+        esc(descBy[id] || '') + '</textarea></div>';
+    }).join('');
+    return '<div class="card"><div class="card-label">Describe each request</div>' +
+      '<div style="font-size:12px;color:var(--gray);font-weight:600;margin:-6px 0 12px">Each service is sent as its own project that pros bid on independently.</div>' +
+      cards + '</div>';
+  }
+
+  function render() {
+    view().innerHTML =
+      '<a href="realtor-clients.html" class="back"><i data-lucide="arrow-left"></i> Back to clients</a>' +
+      '<div class="page-title">Prep a home to sell</div>' +
+      '<div class="page-sub">Pick the services your client\'s home needs. Each one is sent to Property Pros as its own project — local pros bid on them independently.</div>' +
+      '<div class="card"><div class="card-label">Whose home?</div>' +
+        '<div class="field"><label>Client</label><select id="client" onchange="rpClientChange()">' + clientOptions() + '</select></div>' +
+        '<div class="field" id="newAddrWrap" style="display:none;margin-top:10px"><label>Property address</label><input id="newAddr" data-pp-address placeholder="e.g. 5 Cove Rd, Bristol, RI" /></div>' +
+      '</div>' +
+      '<div class="card"><div class="card-label">What does it need?</div>' +
+        '<div class="svc-grid" id="svcGrid">' +
+          (SERVICES.length ? SERVICES.map(serviceCard).join('') : '<div style="color:var(--gray);font-size:13px;font-weight:600">Loading services…</div>') +
+        '</div></div>' +
+      '<div id="descWrap">' + descSection() + '</div>' +
+      '<div class="card"><div class="card-label">Timing</div>' +
+        '<div class="field"><label>Target list date (optional)</label><input id="listdate" type="date" /></div></div>' +
+      '<div class="bar"><div class="sum" id="sum">Select services to send</div>' +
+        '<button class="send-btn" id="send" onclick="rpSend(this)" disabled><i data-lucide="send"></i> Send to Property Pros</button></div>';
+    if (window.lucide) lucide.createIcons();
+    if (window.PP && PP.address) PP.address.init(view());
+    updateBar();
+  }
+
+  function updateBar() {
+    var n = picked.length;
+    $('sum').innerHTML = n ? '<b>' + n + '</b> service' + (n > 1 ? 's' : '') + ' · ' + n + ' project' + (n > 1 ? 's' : '') + ' will be sent' : 'Select services to send';
+    $('send').disabled = n === 0;
+  }
+
+  function captureDesc() {
+    view().querySelectorAll('textarea[data-desc]').forEach(function (t) { descBy[t.getAttribute('data-desc')] = t.value; });
+  }
+
+  window.rpToggle = function (el) {
+    captureDesc();
+    var name = el.getAttribute('data-name');
+    var i = picked.indexOf(name);
+    if (i === -1) picked.push(name); else picked.splice(i, 1);
+    el.classList.toggle('sel');
+    $('descWrap').innerHTML = descSection();
+    if (window.lucide) lucide.createIcons();
+    updateBar();
+  };
+  window.rpDesc = function (t) { descBy[t.getAttribute('data-desc')] = t.value; };
+  window.rpClientChange = function () {
+    var sel = $('client'); var opt = sel.options[sel.selectedIndex];
+    var hasAddr = opt && (opt.getAttribute('data-addr') || '').trim();
+    $('newAddrWrap').style.display = (sel.value === '__new' || (sel.value && !hasAddr)) ? 'block' : 'none';
+  };
+
+  function currentAddress() {
+    var sel = $('client'); if (!sel) return '';
+    var typed = $('newAddr') ? $('newAddr').value.trim() : '';
+    if (sel.value === '__new') return typed;
+    var opt = sel.options[sel.selectedIndex];
+    var addr = opt ? (opt.getAttribute('data-addr') || '').trim() : '';
+    return addr || typed;
+  }
+
+  window.rpSend = async function (btn) {
+    if (!picked.length) return;
+    captureDesc();
+    var sel = $('client');
+    var clientId = (sel && sel.value && sel.value !== '__new') ? sel.value : null;
+    var address = currentAddress();
+    if (!address) {
+      $('newAddrWrap').style.display = 'block';
+      PP.ui.toast('Add the property address', 'error');
+      if ($('newAddr')) $('newAddr').focus();
+      return;
+    }
+    var listdate = $('listdate') ? $('listdate').value : '';
+    var orig = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Sending…';
+    var created = 0, failed = 0, firstErr = '';
+    for (var k = 0; k < picked.length; k++) {
+      var name = picked[k];
+      try {
+        await PP.api.projects.create({
+          title: name + ' — ' + address.split(',')[0],
+          category: name,
+          description: descBy[slug(name)] || '',
+          address: address,
+          on_behalf_of_client_id: clientId || undefined,
+          timeline: listdate || undefined,
+        });
+        created++;
+      } catch (e) { failed++; if (!firstErr) firstErr = (e && e.message) || ''; }
+    }
+    if (created) { done(created, failed, address); }
+    else { btn.disabled = false; btn.textContent = orig; PP.ui.toast(firstErr || 'Could not send your requests', 'error'); }
+  };
+
+  function done(created, failed, address) {
+    view().innerHTML =
+      '<div class="done-box"><div class="dc"><i data-lucide="check"></i></div>' +
+      '<div class="page-title" style="font-size:22px">' + created + ' request' + (created > 1 ? 's' : '') + ' sent</div>' +
+      '<div class="page-sub" style="margin:6px auto 0">Each service went out as its own project for ' + esc(address.split(',')[0]) +
+      '. Local pros will send quotes — track them under My Projects.' + (failed ? ' (' + failed + ' couldn\'t be sent.)' : '') + '</div>' +
+      '<div style="margin-top:20px;display:flex;gap:10px;justify-content:center">' +
+        '<a href="realtor-projects.html"><button class="btn btn-gold">View my projects</button></a>' +
+        '<a href="javascript:void(0)" onclick="rpReset()"><button class="btn btn-ghost">Prep another home</button></a>' +
+      '</div></div>';
+    if (window.lucide) lucide.createIcons();
+  }
+  window.rpReset = function () { picked = []; descBy = {}; render(); };
+
+  async function load() {
+    render(); // shell first (services still loading)
+    try { var cr = await PP.api.clients.list(); CLIENTS = (cr.clients || []).map(function (c) { return { id: c.id, name: c.name, address: c.address || '' }; }); } catch (e) {}
+    try { var sr = await PP.api.services.list(); SERVICES = (sr.services || []); } catch (e) {}
+    render();
+  }
+
+  document.addEventListener('pp:auth', load);
+})();
+</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/address.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+</body>
+</html>

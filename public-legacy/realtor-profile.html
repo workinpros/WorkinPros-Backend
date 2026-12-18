@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile — Property Pros (Realtor)</title>
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  :root{
+    --gold:#b45309; --gold-dk:#1c1007; --label:#fcd34d;
+    --inactive:rgba(255,255,255,.65);
+    --ink:#1c1007; --slate:#475569; --muted:#94a3b8;
+    --line:#e7e2dc; --bg:#faf8f5; --card:#ffffff; --soft:#f5f1ec;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  a{text-decoration:none;color:inherit}
+
+  /* Header */
+  header{position:sticky;top:0;z-index:40;height:60px;background:var(--gold-dk);
+         display:flex;align-items:center;gap:14px;padding:0 18px;color:#fff;
+         border-bottom:1px solid rgba(255,255,255,.08)}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.3px}
+  .logo .mark{width:30px;height:30px;border-radius:8px;background:var(--gold);
+              display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
+  .h-spacer{flex:1}
+  .icon-btn{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;
+            color:#fff;cursor:pointer;position:relative;background:transparent;border:0}
+  .icon-btn:hover{background:rgba(255,255,255,.1)}
+  .dot{position:absolute;top:8px;right:9px;width:7px;height:7px;border-radius:50%;
+       background:var(--label);border:2px solid var(--gold-dk)}
+  .avatar{width:34px;height:34px;border-radius:50%;background:var(--gold);color:#fff;
+          display:grid;place-items:center;font-weight:700;font-size:13px}
+  .hamburger{display:none}
+
+  /* Layout */
+  .shell{display:flex;min-height:calc(100vh - 60px)}
+  aside{width:220px;flex-shrink:0;background:var(--gold-dk);color:#fff;padding:18px 12px;
+        position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto}
+  .sec-label{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--label);
+             font-weight:700;margin:16px 10px 6px}
+  .sec-label:first-child{margin-top:0}
+  .nav-link{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:9px;
+            color:var(--inactive);font-size:14px;font-weight:500;margin-bottom:2px}
+  .nav-link:hover{background:rgba(255,255,255,.08);color:#fff}
+  .nav-link.active{background:var(--gold);color:#fff;font-weight:600}
+  .nav-link i{width:18px;height:18px}
+
+  main{flex:1;padding:26px clamp(16px,4vw,40px);max-width:1100px}
+
+  .page-head{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  .page-head h1{font-size:24px;font-weight:800;letter-spacing:-.4px}
+  .page-head p{color:var(--slate);font-size:14px;margin-top:3px}
+  .head-actions{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .toggle-live{display:flex;align-items:center;gap:9px;background:var(--card);
+               border:1px solid var(--line);padding:8px 13px;border-radius:10px;font-size:13px;
+               font-weight:600}
+  .switch{position:relative;width:40px;height:22px;background:var(--gold);border-radius:20px;cursor:pointer}
+  .switch::after{content:"";position:absolute;top:2px;left:20px;width:18px;height:18px;
+                 border-radius:50%;background:#fff;transition:.2s}
+  .switch.off{background:#cbd5e1}.switch.off::after{left:2px}
+
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;
+       font-size:14px;font-weight:600;cursor:pointer;border:1px solid transparent}
+  .btn-primary{background:var(--gold);color:#fff}
+  .btn-primary:hover{background:#97450a}
+  .btn-ghost{background:var(--card);color:var(--gold);border-color:var(--line)}
+  .btn-ghost:hover{background:var(--soft)}
+  .btn i{width:16px;height:16px}
+
+  .grid{display:grid;grid-template-columns:320px 1fr;gap:22px;align-items:start}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .card + .card{margin-top:18px}
+  .card h2{font-size:15px;font-weight:700;margin-bottom:4px}
+  .card .hint{font-size:12.5px;color:var(--muted);margin-bottom:14px}
+
+  /* Preview card */
+  .preview .big-avatar{width:84px;height:84px;border-radius:50%;background:var(--gold);
+            color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;margin:0 auto 12px}
+  .preview .name{text-align:center;font-size:19px;font-weight:800}
+  .preview .role{text-align:center;color:var(--gold);font-weight:600;font-size:13px;margin-top:2px}
+  .preview .brokerage{text-align:center;color:var(--slate);font-size:13px;margin-top:2px}
+  .preview .loc{text-align:center;color:var(--muted);font-size:12.5px;margin-top:6px;
+                display:flex;align-items:center;justify-content:center;gap:5px}
+  .preview .loc i{width:14px;height:14px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px;
+         border-top:1px solid var(--line);padding-top:16px}
+  .stat{text-align:center}
+  .stat .num{font-size:20px;font-weight:800;color:var(--gold-dk)}
+  .stat .lbl{font-size:11px;color:var(--muted);margin-top:2px}
+
+  /* Promote banner */
+  .promote{background:linear-gradient(135deg,var(--gold-dk),#3a2410);color:#fff;border-radius:14px;
+           padding:18px;margin-bottom:18px;display:flex;gap:14px;align-items:center}
+  .promote i{width:26px;height:26px;color:var(--label);flex-shrink:0}
+  .promote .ptxt strong{display:block;font-size:14.5px}
+  .promote .ptxt span{font-size:12.5px;color:rgba(255,255,255,.8)}
+
+  /* Form */
+  label.field{display:block;font-size:12.5px;font-weight:600;color:var(--slate);margin-bottom:6px}
+  input[type=text],input[type=tel],input[type=email],input[type=url],textarea,select{
+       width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;
+       font-family:inherit;background:#fff;color:var(--ink)}
+  input:focus,textarea:focus,select:focus{outline:2px solid rgba(180,83,9,.25);border-color:var(--gold)}
+  textarea{min-height:96px;resize:vertical}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .fgroup{margin-bottom:14px}
+  .fgroup:last-child{margin-bottom:0}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);background:#fff;color:var(--slate);padding:7px 13px;
+        border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;user-select:none}
+  .chip.on{background:var(--gold);border-color:var(--gold);color:#fff}
+  .chip.area{background:var(--soft);border-color:var(--soft);color:var(--gold-dk);cursor:default}
+
+  .save-bar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);
+            padding:18px 0 4px;margin-top:18px;display:flex;justify-content:flex-end;gap:10px}
+
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(120%);
+         background:var(--gold-dk);color:#fff;padding:12px 20px;border-radius:11px;font-size:14px;
+         font-weight:600;display:flex;align-items:center;gap:9px;box-shadow:0 12px 30px rgba(0,0,0,.25);
+         transition:.3s;z-index:90}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .toast i{width:18px;height:18px;color:var(--label)}
+
+  /* Drawer */
+  .scrim{position:fixed;inset:0;background:rgba(28,16,7,.5);opacity:0;visibility:hidden;
+         transition:.25s;z-index:50}
+  .scrim.open{opacity:1;visibility:visible}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:280px;background:var(--gold-dk);color:#fff;
+          transform:translateX(100%);transition:.28s;z-index:60;padding:18px 14px;overflow-y:auto}
+  .drawer.open{transform:translateX(0)}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .drawer-head .who{display:flex;align-items:center;gap:10px}
+  .drawer-head .avatar{width:38px;height:38px}
+  .drawer-head .who small{display:block;color:var(--inactive);font-size:12px}
+
+  @media(max-width:900px){
+    aside{display:none}
+    .hamburger{display:grid}
+    .grid{grid-template-columns:1fr}
+    .preview{order:-1}
+    .row2{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="realtor-dashboard.html">
+    <span class="mark">PP</span> Property&nbsp;Pros
+  </a>
+  <div class="h-spacer"></div>
+  <button class="icon-btn" aria-label="Notifications" onclick="location.href='realtor-notifications.html'">
+    <i data-lucide="bell"></i><span class="dot"></span>
+  </button>
+  <div class="avatar" title="Sarah Rivera">SR</div>
+  <button class="icon-btn hamburger" aria-label="Menu" onclick="toggleHwMenu()">
+    <i data-lucide="menu"></i>
+  </button>
+</header>
+
+<div class="shell">
+  <!-- Sidebar -->
+  <aside>
+    <div class="sec-label">Workspace</div>
+    <a class="nav-link" href="realtor-dashboard.html"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+    <a class="nav-link" href="realtor-projects.html"><i data-lucide="briefcase"></i> My Projects</a>
+    <a class="nav-link" href="realtor-clients.html"><i data-lucide="users"></i> Clients</a>
+    <a class="nav-link active" href="realtor-profile.html"><i data-lucide="id-card"></i> My Profile</a>
+    <a class="nav-link" href="realtor-referrals.html"><i data-lucide="share-2"></i> Referrals</a>
+    <a class="nav-link" href="realtor-post-project.html"><i data-lucide="plus-square"></i> Post a Project</a>
+
+    <div class="sec-label">Activity</div>
+    <a class="nav-link" href="realtor-messages.html"><i data-lucide="message-square"></i> Messages</a>
+    <a class="nav-link" href="realtor-notifications.html"><i data-lucide="bell"></i> Notifications</a>
+
+    <div class="sec-label">Account</div>
+    <a class="nav-link" href="realtor-billing.html"><i data-lucide="credit-card"></i> Billing</a>
+    <a class="nav-link" href="realtor-settings.html"><i data-lucide="settings"></i> Settings</a>
+  </aside>
+
+  <!-- Main -->
+  <main>
+    <div class="page-head">
+      <div>
+        <h1>My Profile</h1>
+        <p>This is your public marketing page. Property Owners thinking about buying or selling can find you and reach out.</p>
+      </div>
+      <div class="head-actions">
+        <div class="toggle-live">
+          <span id="liveLabel">Profile is live</span>
+          <div class="switch" id="liveSwitch" onclick="toggleLive()"></div>
+        </div>
+        <a class="btn btn-ghost" href="realtor-public-profile.html" target="_blank">
+          <i data-lucide="external-link"></i> View public profile
+        </a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- Preview / stats -->
+      <div>
+        <div class="card preview">
+          <div class="big-avatar">SR</div>
+          <div class="name">Sarah Rivera</div>
+          <div class="role">Realtor®</div>
+          <div class="brokerage">Keller Williams RI</div>
+          <div class="loc"><i data-lucide="map-pin"></i> Cranston &amp; Greater Providence, RI</div>
+          <div class="stats">
+            <div class="stat"><div class="num">248</div><div class="lbl">Profile views</div></div>
+            <div class="stat"><div class="num">12</div><div class="lbl">Leads this month</div></div>
+            <div class="stat"><div class="num">31</div><div class="lbl">Saved by</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Profile photo</h2>
+          <div class="hint">Square image, at least 400×400px.</div>
+          <button class="btn btn-ghost" style="width:100%"><i data-lucide="upload"></i> Upload photo</button>
+        </div>
+      </div>
+
+      <!-- Editable form -->
+      <div>
+        <div class="promote">
+          <i data-lucide="megaphone"></i>
+          <div class="ptxt">
+            <strong>Your headline is your hook</strong>
+            <span>This shows at the top of your public page — make it about how you help.</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Basics</h2>
+          <div class="hint">The essentials property owners see first.</div>
+          <div class="fgroup">
+            <label class="field">Headline</label>
+            <input id="rf-headline" type="text" value="">
+          </div>
+          <div class="row2">
+            <div class="fgroup">
+              <label class="field">Full name</label>
+              <input id="rf-name" type="text" value="">
+            </div>
+            <div class="fgroup">
+              <label class="field">Brokerage</label>
+              <input id="rf-brokerage" type="text" value="">
+            </div>
+          </div>
+          <div class="row2">
+            <div class="fgroup">
+              <label class="field">Title</label>
+              <input type="text" value="Realtor®">
+            </div>
+            <div class="fgroup">
+              <label class="field">License #</label>
+              <input type="text" value="RI-REB-0042817">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>About</h2>
+          <div class="hint">A short bio in your own voice — what you do and who you help.</div>
+          <textarea id="rf-bio"></textarea>
+        </div>
+
+        <div class="card">
+          <h2>What I help with</h2>
+          <div class="hint">Tap to highlight the services you want leads for.</div>
+          <div class="chips" id="specialties">
+            <div class="chip on">Buying a home</div>
+            <div class="chip on">Selling a home</div>
+            <div class="chip on">First-time buyers</div>
+            <div class="chip on">Pre-listing repairs</div>
+            <div class="chip">Investment properties</div>
+            <div class="chip">Relocation</div>
+            <div class="chip">Rentals</div>
+            <div class="chip">New construction</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Areas served</h2>
+          <div class="hint">Where you work — helps nearby property owners find you.</div>
+          <div class="chips" style="margin-bottom:12px">
+            <span class="chip area">Cranston</span>
+            <span class="chip area">Warwick</span>
+            <span class="chip area">Providence</span>
+            <span class="chip area">Johnston</span>
+            <span class="chip area">West Warwick</span>
+          </div>
+          <input type="text" placeholder="Add a town or ZIP and press Enter">
+        </div>
+
+        <div class="card">
+          <h2>Details &amp; contact</h2>
+          <div class="row2">
+            <div class="fgroup">
+              <label class="field">Years of experience</label>
+              <input id="rf-years" type="text" value="">
+            </div>
+            <div class="fgroup">
+              <label class="field">Languages</label>
+              <input id="rf-languages" type="text" value="">
+            </div>
+          </div>
+          <div class="row2">
+            <div class="fgroup">
+              <label class="field">Phone</label>
+              <input id="rf-phone" type="tel" value="">
+            </div>
+            <div class="fgroup">
+              <label class="field">Email</label>
+              <input id="rf-email" type="email" value="">
+            </div>
+          </div>
+          <div class="fgroup">
+            <label class="field">Website</label>
+            <input type="url" value="https://sarahriverahomes.com">
+          </div>
+        </div>
+
+        <div class="save-bar">
+          <button class="btn btn-ghost" onclick="location.href='realtor-dashboard.html'">Cancel</button>
+          <button class="btn btn-primary" onclick="saveProfile()"><i data-lucide="check"></i> Save profile</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Drawer -->
+<div class="scrim" id="scrim" onclick="closeHwMenu()"></div>
+<nav class="drawer" id="drawer">
+  <div class="drawer-head">
+    <div class="who">
+      <div class="avatar">SR</div>
+      <div><strong>Sarah Rivera</strong><small>Keller Williams RI</small></div>
+    </div>
+    <button class="icon-btn" onclick="closeHwMenu()"><i data-lucide="x"></i></button>
+  </div>
+  <div class="sec-label">Workspace</div>
+  <a class="nav-link" href="realtor-dashboard.html"><i data-lucide="layout-dashboard"></i> Dashboard</a>
+    <a class="nav-link" href="realtor-projects.html"><i data-lucide="briefcase"></i> My Projects</a>
+  <a class="nav-link" href="realtor-clients.html"><i data-lucide="users"></i> Clients</a>
+  <a class="nav-link active" href="realtor-profile.html"><i data-lucide="id-card"></i> My Profile</a>
+  <a class="nav-link" href="realtor-referrals.html"><i data-lucide="share-2"></i> Referrals</a>
+  <a class="nav-link" href="realtor-post-project.html"><i data-lucide="plus-square"></i> Post a Project</a>
+  <div class="sec-label">Activity</div>
+  <a class="nav-link" href="realtor-messages.html"><i data-lucide="message-square"></i> Messages</a>
+  <a class="nav-link" href="realtor-notifications.html"><i data-lucide="bell"></i> Notifications</a>
+  <div class="sec-label">Account</div>
+  <a class="nav-link" href="realtor-billing.html"><i data-lucide="credit-card"></i> Billing</a>
+  <a class="nav-link" href="realtor-settings.html"><i data-lucide="settings"></i> Settings</a>
+</nav>
+
+<div class="toast" id="toast"><i data-lucide="check-circle"></i> Profile saved</div>
+
+<script>
+  function toggleHwMenu(){document.getElementById('drawer').classList.add('open');
+    document.getElementById('scrim').classList.add('open');}
+  function closeHwMenu(){document.getElementById('drawer').classList.remove('open');
+    document.getElementById('scrim').classList.remove('open');}
+
+  document.getElementById('specialties').addEventListener('click',e=>{
+    if(e.target.classList.contains('chip')) e.target.classList.toggle('on');
+  });
+
+  function toggleLive(){
+    const s=document.getElementById('liveSwitch'), l=document.getElementById('liveLabel');
+    s.classList.toggle('off');
+    l.textContent = s.classList.contains('off') ? 'Profile hidden' : 'Profile is live';
+  }
+
+  let toastTimer;
+  function saveProfile(){
+    const t=document.getElementById('toast');
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+  }
+
+  lucide.createIcons();
+</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/nav.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Realtor profile: load, save, visibility ──
+    (function () {
+      function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+      function set(id, v) { var el = document.getElementById(id); if (el) el.value = v == null ? '' : v; }
+      function selectedSpecialties() {
+        return [].slice.call(document.querySelectorAll('#specialties .chip.on')).map(function (c) { return c.textContent.trim(); });
+      }
+      function selectedAreas() {
+        return [].slice.call(document.querySelectorAll('.chip.area')).map(function (c) { return c.textContent.trim(); });
+      }
+
+      async function load() {
+        try {
+          var r = await PP.api.realtors.myProfile();
+          var p = r.profile || {};
+          set('rf-headline', p.headline);
+          set('rf-name', p.full_name);
+          set('rf-brokerage', p.brokerage);
+          set('rf-bio', p.bio);
+          set('rf-years', p.years_experience);
+          set('rf-languages', (p.languages || []).join(', '));
+          set('rf-phone', p.contact || '');
+          set('rf-email', p.email);
+          // Reflect visibility on the live switch.
+          var s = document.getElementById('liveSwitch'), l = document.getElementById('liveLabel');
+          if (s && l) {
+            if (p.visibility === 'hidden') { s.classList.add('off'); l.textContent = 'Profile hidden'; }
+            else { s.classList.remove('off'); l.textContent = 'Profile is live'; }
+          }
+        } catch (err) { /* leave blanks */ }
+      }
+
+      window.saveProfile = async function () {
+        try {
+          var years = parseInt((val('rf-years').match(/\d+/) || [])[0], 10);
+          await PP.api.realtors.updateProfile({
+            headline: val('rf-headline'),
+            brokerage: val('rf-brokerage'),
+            bio: val('rf-bio'),
+            specialties: selectedSpecialties(),
+            areas_served: selectedAreas(),
+            years_experience: isNaN(years) ? null : years,
+            languages: val('rf-languages').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
+            contact: val('rf-phone') || val('rf-email'),
+          });
+          if (val('rf-name')) await PP.api.auth.updateMe({ full_name: val('rf-name') });
+          var t = document.getElementById('toast');
+          if (t) { t.classList.add('show'); setTimeout(function () { t.classList.remove('show'); }, 2200); }
+          else PP.ui.toast('✓ Profile saved');
+        } catch (err) { PP.ui.toast(err.message || 'Could not save', 'error'); }
+      };
+
+      window.toggleLive = async function () {
+        var s = document.getElementById('liveSwitch'), l = document.getElementById('liveLabel');
+        s.classList.toggle('off');
+        var hidden = s.classList.contains('off');
+        l.textContent = hidden ? 'Profile hidden' : 'Profile is live';
+        try { await PP.api.realtors.setVisibility(hidden ? 'hidden' : 'live'); }
+        catch (err) { PP.ui.toast(err.message || 'Could not update visibility', 'error'); }
+      };
+
+      document.addEventListener('pp:auth', load);
+    })();
+  </script>
+</body>
+</html>

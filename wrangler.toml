@@ -1,0 +1,162 @@
+# Must match the Cloudflare Worker that has Git / Workers Builds connected
+# (dashboard Worker name: workinpros). Deploying as a different name makes
+# that Build show as failed even when the old "propertypros" Worker updates.
+name = "workinpros"
+account_id = "ea6d98f94290a780d1b4180d4098a7ff"  # montyvillmix99 (client) — matches the D1 id below
+main = "worker/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Cloudflare Email Sending — transactional email (verification, password reset, notifications)
+# via the Worker binding. No third-party API key. Declared at the top level (must come before any
+# [table] header in TOML). One-time setup by the client:
+#   wrangler email sending enable <your-domain>
+# then set EMAIL_FROM to a verified address on that domain (e.g. noreply@<your-domain>).
+# Until then, the email adapter logs to the console instead of sending.
+send_email = [
+  { name = "EMAIL" }
+]
+
+# Static assets: Astro SPA builds to ./dist (single index.html + assets).
+# For Cloudflare Workers Builds, set Build command to: npm run build:ci
+# (Do not use wrangler [build] here — it also runs on `wrangler dev` and breaks local.)
+# Keep Worker logs (incl. api.uncaught errors) searchable in the Cloudflare dashboard.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none" # Worker owns the SPA fallback (services/publicRoutes.ts); requires the /app shell in dist
+# Required so fetch() can 301 http→https and apex→www before HTML is served.
+# Without this, matching assets bypass the Worker and Safari can stay on "Not Secure" HTTP.
+run_worker_first = true
+
+# Bundle the phone UI preview HTML as a string (Worker route, not the Astro/Netlify site).
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+
+# D1 — create with:  wrangler d1 create propertypros-db   then paste the id below.
+[[d1_databases]]
+binding = "DB"
+database_name = "propertypros-db"
+# This is the propertypros-db on the deploying Cloudflare account (montyvillmix99).
+# A previous edit pointed at an id that exists on no reachable account, which broke
+# every deploy/migration. If the client later hosts their own DB, change it here AND
+# set the GitHub secrets (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID) to match.
+database_id = "efa67669-1cc1-45a4-b34c-c9d4a5abeb9f"
+migrations_dir = "worker/db/migrations"
+
+# R2 — create with:  wrangler r2 bucket create propertypros-media
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "propertypros-media"
+
+# Durable rate-limit counters (survives isolate restarts; falls back to memory if missing).
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "5d65e7235eb94978ac89199d21359ee4"
+
+# Background jobs (review release, deadline reminders, notification fan-out, token cleanup).
+[triggers]
+crons = ["0 * * * *", "*/5 * * * *"]   # hourly jobs + 5-min calendar email reminders only
+
+[vars]
+WORKER_ENV = "production"
+# Canonical production origin (emails, checkout redirects, referral links, OAuth docs).
+# Attach workinpros.com AND www.workinpros.com as custom domains on this Worker.
+# The Worker 301s http→https and apex→www (see worker/services/origin.ts).
+# Also turn on SSL/TLS → Edge Certificates → Always Use HTTPS in the zone.
+PUBLIC_ORIGIN = "https://www.workinpros.com"
+# Must be an address on a domain onboarded for Cloudflare Email Sending.
+EMAIL_FROM = "noreply@workinpros.com"
+# Native Google Sign-In audience (public client ID, not a secret). Website Google still uses
+# Admin → API keys for GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.
+GOOGLE_IOS_CLIENT_ID = "41511836305-2fsejlmlhj8ub7ns6vq7h5uimuevm9s9.apps.googleusercontent.com"
+# Stripe / Google / Email keys: set in Admin → API keys (encrypted in D1, overlaid per request).
+# Do NOT commit Stripe keys here. Production rejects sk_test_/pk_test_ at runtime.
+# Only Cloudflare secrets that must stay in wrangler:
+#   npx wrangler secret put SESSION_HMAC_KEY   # encrypts Admin API keys
+# Optional: BOOTSTRAP_SECRET for first admin.
+APPLE_BUNDLE_ID = "com.workinpros.app"
+APPLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
+APPLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
+APPLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
+APPLE_ENVIRONMENT = "Production"
+# p383b: public Team ID (printed in the AASA); without it the
+# association file is empty and no universal link opens the app.
+APPLE_TEAM_ID = "NJNDGTZ5LB"
+APPLE_ROOT_SPKI_B64 = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEmOkvPUBypO2TInKBExzdEJXxxaNOcdwUFtkO5aYFKndke19OONO7HES1f/UftjJiXcnphFtPME8RWgD9WFgMpfUPLE0HRxN12peXl28xXO0rnXsgO9i5VNlemaQ6UQox"
+
+[env.local]
+send_email = [
+  { name = "EMAIL" }
+]
+
+[env.local.vars]
+WORKER_ENV = "local"
+EMAIL_FROM = "noreply@workinpros.com"
+APPLE_BUNDLE_ID = "com.workinpros.app"
+APPLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
+APPLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
+APPLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
+APPLE_ENVIRONMENT = "Sandbox"
+APPLE_ROOT_SPKI_B64 = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEmOkvPUBypO2TInKBExzdEJXxxaNOcdwUFtkO5aYFKndke19OONO7HES1f/UftjJiXcnphFtPME8RWgD9WFgMpfUPLE0HRxN12peXl28xXO0rnXsgO9i5VNlemaQ6UQox"
+# Optional local Stripe test keys (never used when WORKER_ENV=production):
+# STRIPE_PUBLISHABLE_KEY = "pk_test_…"
+[[env.local.d1_databases]]
+binding = "DB"
+database_name = "propertypros-db"
+database_id = "efa67669-1cc1-45a4-b34c-c9d4a5abeb9f"
+migrations_dir = "worker/db/migrations"
+
+[[env.local.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "propertypros-media"
+
+[env.staging]
+name = "workinpros-staging"
+workers_dev = true
+send_email = [
+  { name = "EMAIL" }
+]
+
+[env.staging.vars]
+ALLOWED_PREVIEW_ORIGINS = "https://workinpros-preview.netlify.app,https://staging--workinpros-preview.netlify.app,https://deploy-preview-*--workinpros-preview.netlify.app"
+WORKER_ENV = "staging"
+APPLE_BUNDLE_ID = "com.workinpros.app"
+APPLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
+APPLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
+APPLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
+APPLE_ENVIRONMENT = "Sandbox"
+APPLE_ROOT_SPKI_B64 = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEmOkvPUBypO2TInKBExzdEJXxxaNOcdwUFtkO5aYFKndke19OONO7HES1f/UftjJiXcnphFtPME8RWgD9WFgMpfUPLE0HRxN12peXl28xXO0rnXsgO9i5VNlemaQ6UQox"
+PUBLIC_ORIGIN = "https://workinpros-staging.propertypros.workers.dev"
+EMAIL_FROM = "noreply@workinpros.com"
+GOOGLE_IOS_CLIENT_ID = "41511836305-2fsejlmlhj8ub7ns6vq7h5uimuevm9s9.apps.googleusercontent.com"
+
+[env.staging.assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "none" # Worker owns the SPA fallback (services/publicRoutes.ts); requires the /app shell in dist
+run_worker_first = true
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "propertypros-db-staging"
+database_id = "e778ffea-de1f-487f-bd53-8d1beea8c054"
+migrations_dir = "worker/db/migrations"
+
+[[env.staging.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "propertypros-media-staging"
+
+[[env.staging.kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "6d196ed7b7f6402d8db628700a6218ed"
+
+[env.staging.triggers]
+crons = ["0 * * * *", "*/5 * * * *"]

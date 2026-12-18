@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Your Property Pros schedule — view and manage all upcoming jobs in one place." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jobs & Schedule — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626;
+      --red-dark: #b91c1c;
+      --red-light: #fef2f2;
+      --dark: #111827;
+      --dark2: #1f2937;
+      --dark3: #374151;
+      --gray: #6b7280;
+      --border: #e5e7eb;
+      --bg: #f3f4f6;
+      --white: #ffffff;
+      --green: #16a34a;
+      --green-light: #f0fdf4;
+      --amber: #d97706;
+      --amber-light: #fffbeb;
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --purple: #7c3aed;
+      --purple-light: #f5f3ff;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--dark);
+      display: block; min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+
+
+
+
+    .sb-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: var(--red); display: flex; align-items: center;
+      justify-content: center; font-weight: 900; font-size: 13px; color: #fff;
+    }
+
+    .sb-title { font-size: 16px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .sb-title .red { color: #f87171; }
+
+
+    .sb-section-label {
+      font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+      color: #4b5563; font-weight: 800; padding: 10px 8px 4px;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 700; color: #9ca3af;
+      cursor: pointer; margin-bottom: 2px;
+      text-decoration: none; transition: all .15s;
+    }
+
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { background: var(--red); color: #fff; }
+    .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+    .nav-badge {
+      margin-left: auto; background: var(--red); color: #fff;
+      font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px;
+    }
+
+    .nav-item.active .nav-badge { background: rgba(255,255,255,.25); }
+
+
+
+
+
+
+
+
+    /* MAIN */
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+
+    /* TOPBAR */
+    .topbar {
+      display: flex; justify-content: space-between;
+      align-items: center; padding: 22px 28px 0;
+      flex-shrink: 0;
+    }
+
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+    .topbar-right { display: flex; gap: 10px; align-items: center; }
+
+    /* BUTTONS */
+    .btn {
+      padding: 10px 18px; border-radius: 10px; font-size: 13px;
+      font-weight: 800; cursor: pointer; font-family: var(--font);
+      transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none; border: 1px solid var(--border);
+    }
+
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-outline { background: var(--white); color: var(--dark); }
+    .btn-outline:hover { background: var(--bg); }
+
+    .btn-sm {
+      padding: 7px 13px; border-radius: 8px; font-size: 12px;
+      font-weight: 800; cursor: pointer; font-family: var(--font);
+      transition: all .15s; border: 1px solid var(--border);
+      background: var(--white); color: var(--dark); display: inline-flex; align-items: center; gap: 5px;
+    }
+
+    .btn-sm:hover { background: var(--bg); }
+    .btn-sm.red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-sm.dark { background: var(--dark); color: #fff; border-color: var(--dark); }
+    .btn-sm.green { background: var(--green); color: #fff; border-color: var(--green); }
+
+    /* STATS */
+    .stats-strip {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 14px; padding: 18px 28px;
+    }
+
+    .stat-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+
+    .stat-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); }
+    .stat-num { font-size: 26px; font-weight: 900; letter-spacing: -1px; margin: 5px 0 2px; }
+    .stat-num.red { color: var(--red); }
+    .stat-num.green { color: var(--green); }
+    .stat-num.amber { color: var(--amber); }
+    .stat-tag { font-size: 12px; font-weight: 700; color: var(--gray); }
+    .stat-tag.up { color: var(--green); }
+
+    /* LAYOUT */
+    .content-layout {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 0;
+      flex: 1;
+      padding: 0 28px 28px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* CALENDAR SECTION */
+    .calendar-section {
+      display: flex; flex-direction: column; gap: 16px;
+      overflow-y: auto; padding-right: 16px;
+    }
+
+    /* TABS */
+    .tab-bar {
+      display: flex; gap: 4px;
+      border-bottom: 1px solid var(--border);
+      background: var(--white); border-radius: 14px 14px 0 0;
+      padding: 10px 14px 0;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      padding: 9px 16px; font-size: 13px; font-weight: 800;
+      cursor: pointer; border: none; background: none;
+      font-family: var(--font); color: var(--gray);
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+      transition: all .15s;
+    }
+
+    .tab.active { color: var(--red); border-bottom-color: var(--red); }
+    .tab:hover:not(.active) { color: var(--dark); }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* CALENDAR */
+    .calendar-wrap {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 0 0 14px 14px; padding: 0;
+      overflow: hidden;
+    }
+
+    .cal-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+    }
+
+    .cal-month { font-size: 16px; font-weight: 900; }
+
+    .cal-nav-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--white);
+      cursor: pointer; font-size: 16px; display: flex;
+      align-items: center; justify-content: center; transition: all .15s;
+    }
+
+    .cal-nav-btn:hover { background: var(--bg); }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+
+    .cal-day-header {
+      text-align: center; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 1px; color: var(--gray);
+      padding: 10px 4px; border-bottom: 1px solid var(--border);
+    }
+
+    .cal-day {
+      min-height: 90px; padding: 8px 6px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer; transition: background .15s;
+      position: relative;
+    }
+
+    .cal-day:nth-child(7n) { border-right: none; }
+    .cal-day:hover { background: #fafafa; }
+    .cal-day.other-month { background: var(--bg); }
+    .cal-day.today { background: #fff7f7; }
+    .cal-day.selected { background: var(--red-light); }
+
+    .day-num {
+      font-size: 13px; font-weight: 800; margin-bottom: 4px;
+      width: 24px; height: 24px; display: flex; align-items: center;
+      justify-content: center; border-radius: 50%;
+    }
+
+    .cal-day.today .day-num {
+      background: var(--red); color: #fff;
+    }
+
+    .cal-day.other-month .day-num { color: #d1d5db; }
+
+    .cal-event {
+      font-size: 10px; font-weight: 800; padding: 2px 6px;
+      border-radius: 4px; margin-bottom: 2px; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+    }
+
+    .cal-event.roof { background: #fef2f2; color: #991b1b; }
+    .cal-event.drive { background: var(--blue-light); color: #1e40af; }
+    .cal-event.masonry { background: var(--amber-light); color: #92400e; }
+    .cal-event.junk { background: var(--green-light); color: #166534; }
+    .cal-event.estimate { background: var(--purple-light); color: #5b21b6; }
+
+    /* JOB LIST */
+    .jobs-list { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+
+    .job-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; transition: all .2s;
+      border-left: 4px solid transparent;
+    }
+
+    .job-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+    .job-card.roof-border { border-left-color: var(--red); }
+    .job-card.drive-border { border-left-color: var(--blue); }
+    .job-card.masonry-border { border-left-color: var(--amber); }
+    .job-card.junk-border { border-left-color: var(--green); }
+    .job-card.estimate-border { border-left-color: var(--purple); }
+
+    .job-header {
+      display: flex; justify-content: space-between;
+      align-items: flex-start; margin-bottom: 12px;
+    }
+
+    .job-title { font-size: 15px; font-weight: 900; margin-bottom: 4px; }
+    .job-meta { font-size: 12px; color: var(--gray); display: flex; gap: 12px; flex-wrap: wrap; }
+    .job-meta span { display: flex; align-items: center; gap: 4px; }
+
+    .badge {
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; display: inline-block;
+    }
+
+    .badge-scheduled { background: var(--blue-light); color: #1e40af; }
+    .badge-inprogress { background: var(--amber-light); color: #92400e; }
+    .badge-completed { background: var(--green-light); color: #166534; }
+    .badge-estimate { background: var(--purple-light); color: #5b21b6; }
+    .badge-cancelled { background: var(--bg); color: var(--gray); }
+
+    .job-details {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 10px; margin: 12px 0; padding: 12px;
+      background: var(--bg); border-radius: 10px;
+    }
+
+    .job-detail-item { }
+    .job-detail-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); }
+    .job-detail-val { font-size: 13px; font-weight: 800; margin-top: 3px; }
+    .job-detail-val.green { color: var(--green); }
+
+    .job-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-top: 12px; border-top: 1px solid var(--border);
+    }
+
+    .job-client {
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .client-avatar {
+      width: 30px; height: 30px; border-radius: 8px;
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 11px;
+    }
+
+    .client-name { font-size: 13px; font-weight: 800; }
+    .client-loc { font-size: 11px; color: var(--gray); }
+
+    .job-actions { display: flex; gap: 6px; }
+
+    /* PROGRESS BAR */
+    .progress-wrap { margin: 10px 0 4px; }
+    .progress-label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; color: var(--gray); margin-bottom: 5px; }
+    .progress-bar { height: 5px; background: var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; }
+    .progress-fill.red { background: var(--red); }
+    .progress-fill.amber { background: var(--amber); }
+    .progress-fill.green { background: var(--green); }
+
+    /* RIGHT PANEL */
+    .right-panel {
+      border-left: 1px solid var(--border);
+      padding-left: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+
+    .panel-title {
+      font-size: 13px; font-weight: 900; margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .panel-link { font-size: 12px; color: var(--red); font-weight: 700; cursor: pointer; }
+
+    /* TODAY'S SCHEDULE */
+    .today-item {
+      display: flex; gap: 10px; margin-bottom: 12px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+
+    .today-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+
+    .today-time {
+      font-size: 11px; font-weight: 800; color: var(--gray);
+      width: 42px; flex-shrink: 0; padding-top: 3px; text-align: right;
+    }
+
+    .today-line {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+    }
+
+    .today-dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px;
+    }
+
+    .today-connector { width: 2px; flex: 1; background: var(--border); min-height: 20px; }
+
+    .today-info { flex: 1; }
+    .today-title { font-size: 13px; font-weight: 800; margin-bottom: 2px; }
+    .today-detail { font-size: 11px; color: var(--gray); }
+
+    /* WEATHER */
+    .weather-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0;
+    }
+
+    .weather-day { text-align: center; }
+    .weather-icon { font-size: 20px; }
+    .weather-temp { font-size: 13px; font-weight: 800; margin-top: 3px; }
+    .weather-label { font-size: 10px; color: var(--gray); font-weight: 700; }
+
+    /* QUICK ADD */
+    .quick-add-form { display: flex; flex-direction: column; gap: 10px; }
+
+    .qa-input {
+      width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; font-family: var(--font);
+      color: var(--dark); transition: border-color .15s;
+    }
+
+    .qa-input:focus { outline: none; border-color: var(--red); }
+
+    /* MODAL */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.5); z-index: 100;
+      align-items: center; justify-content: center;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--white); border-radius: 20px;
+      padding: 28px; width: 100%; max-width: 520px;
+      margin: 16px; box-shadow: 0 25px 60px rgba(0,0,0,.2);
+      max-height: 90vh; overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .modal-title { font-size: 18px; font-weight: 900; }
+
+    .modal-close {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--white); cursor: pointer; font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .modal-close:hover { background: var(--bg); }
+
+    .form-group { margin-bottom: 14px; }
+
+    label {
+      display: block; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .8px;
+      color: var(--dark3); margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="date"], input[type="time"], select, textarea {
+      width: 100%; padding: 10px 13px; border: 1px solid var(--border);
+      border-radius: 9px; font-size: 13px; font-family: var(--font);
+      color: var(--dark); background: var(--white); transition: border-color .15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(220,38,38,.08);
+    }
+
+    textarea { resize: vertical; min-height: 80px; line-height: 1.6; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .modal-footer {
+      display: flex; justify-content: flex-end; gap: 10px;
+      margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);
+    }
+
+    /* COLOR PICKER */
+    .color-row { display: flex; gap: 8px; margin-top: 6px; }
+    .color-swatch {
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: all .15s;
+    }
+    .color-swatch:hover, .color-swatch.selected { border-color: var(--dark); transform: scale(1.1); }
+
+    /* JOB DETAIL MODAL */
+    .detail-section { margin-bottom: 18px; }
+    .detail-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); margin-bottom: 8px; }
+
+    .checklist { display: flex; flex-direction: column; gap: 8px; }
+    .check-item {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+
+    .check-box {
+      width: 20px; height: 20px; border-radius: 6px;
+      border: 2px solid var(--border); display: flex;
+      align-items: center; justify-content: center; flex-shrink: 0;
+      transition: all .15s;
+    }
+
+    .check-item.done .check-box { background: var(--green); border-color: var(--green); color: #fff; font-size: 11px; }
+    .check-item.done span { text-decoration: line-through; color: var(--gray); }
+
+    @media (max-width: 1100px) {
+      .content-layout { grid-template-columns: 1fr; }
+      .right-panel { border-left: none; border-top: 1px solid var(--border); padding-left: 0; padding-top: 16px; }
+    }
+
+    @media (max-width: 900px) {
+  
+      .stats-strip { grid-template-columns: repeat(2, 1fr); }
+      .job-details { grid-template-columns: repeat(2, 1fr); }
+      .form-row { grid-template-columns: 1fr; }
+      .content-layout { padding: 0 16px 16px; }
+      .topbar { padding: 16px 16px 0; }
+      .stats-strip { padding: 16px; }
+    }
+    @media (max-width:768px) { aside { display:none !important; } }
+  </style>
+<style data-pp-sidebar-override>
+/* Always-red contractor sidebar — consistent with the dashboard (matches how the
+   property owner sidebar is always green). Overrides the prototype's white aside. */
+aside{background:#7f1d1d!important;border-right:1px solid rgba(255,255,255,.08)!important;border-top:none!important}
+aside a{color:rgba(255,255,255,.72)!important;background:transparent!important}
+aside a:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
+aside a[style*="fef2f2"]{background:#dc2626!important;color:#fff!important}
+aside div[style*="color:#dc2626"]{color:#fca5a5!important}
+</style>
+</head>
+<body>
+  <header style="background:#7f1d1d;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.06)">
+    <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#dc2626;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#f87171">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#dc2626;border-radius:50%;border:2px solid #111827"></div>
+      </a>
+      <div onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">KH</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#7f1d1d;border-left:1px solid rgba(255,255,255,.07);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Main</div>
+    <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="leads.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="zap" size="15"></i> Leads</a>
+    <a href="quotes.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="send" size="15"></i> My Quotes</a>
+    <a href="messages.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="message-circle" size="15"></i> Messages</a>
+    <a href="schedule.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.06);text-decoration:none;margin-bottom:2px;transition:background .15s"><i data-lucide="calendar" size="15"></i> Schedule</a>
+    <div style="height:1px;background:rgba(255,255,255,.07);margin:8px 4px"></div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Business</div>
+    <a href="billing.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="credit-card" size="15"></i> Billing</a>
+    <a href="notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="bell-ring" size="15"></i> Notifications</a>
+    <a href="settings.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="settings" size="15"></i> Settings</a>
+    <div style="height:1px;background:rgba(255,255,255,.07);margin:8px 4px"></div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#4b5563;padding:10px 10px 4px">Help</div>
+    <a href="contractor-guide.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="book" size="15"></i> Contractor Guide</a>
+    <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:700;color:#9ca3af;text-decoration:none;margin-bottom:2px;transition:background .15s" onmouseover="this.style.background='rgba(255,255,255,.06)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='#9ca3af'"><i data-lucide="life-buoy" size="15"></i> Support</a>
+    <div style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px">
+        <div style="width:36px;height:36px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff">KH</div>
+        <div><div style="font-size:13px;font-weight:800;color:#fff">Kevin Hernandez</div><div style="font-size:11px;color:#6b7280">Pro · Apex Roofing Group</div></div>
+      </div>
+      <a href="index.html" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:800;color:#f87171;text-decoration:none;transition:background .15s" onmouseover="this.style.background='rgba(220,38,38,.1)'" onmouseout="this.style.background='transparent'"><i data-lucide="log-out" size="15"></i> Log out</a>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  
+<div style="display:flex;min-height:calc(100vh - 60px)">
+    <aside style="width:220px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;border-top:3px solid #dc2626;padding:20px 14px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto">
+      <div style="margin-bottom:20px">
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Main</div>
+        <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="layout-dashboard" style="width:16px;height:16px;flex-shrink:0"></i> Dashboard</a>
+        <a href="leads.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="zap" style="width:16px;height:16px;flex-shrink:0"></i> Leads<span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">4</span></a>
+        <a href="quotes.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="send" style="width:16px;height:16px;flex-shrink:0"></i> My Quotes<span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">7</span></a>
+        <a href="messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="message-circle" style="width:16px;height:16px;flex-shrink:0"></i> Messages<span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">3</span></a>
+        <a href="schedule.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;background:#fef2f2;color:#dc2626;font-weight:800;text-decoration:none;margin-bottom:2px"><i data-lucide="calendar" style="width:16px;height:16px;flex-shrink:0"></i> Schedule</a>
+      </div>
+      <div style="margin-bottom:20px">
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Business</div>
+        <a href="billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="credit-card" style="width:16px;height:16px;flex-shrink:0"></i> Billing</a>
+        <a href="notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="bell-ring" style="width:16px;height:16px;flex-shrink:0"></i> Notifications</a>
+        <a href="settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:16px;height:16px;flex-shrink:0"></i> Settings</a>
+      </div>
+      <div>
+        <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Help</div>
+        <a href="contractor-guide.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="book" style="width:16px;height:16px;flex-shrink:0"></i> Contractor guide</a>
+        <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="life-buoy" style="width:16px;height:16px;flex-shrink:0"></i> Support</a>
+      </div>
+    </aside>
+  <div style="flex:1;min-width:0">
+<div class="main">
+
+    <div class="topbar">
+      <div>
+        <div class="page-title">Jobs &amp; Schedule</div>
+        <div class="page-sub">Manage your active jobs and upcoming appointments.</div>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-outline" onclick="openModal('addJobModal')">+ Add estimate</button>
+        <button class="btn btn-red" onclick="openModal('addJobModal')">+ Schedule job</button>
+      </div>
+    </div>
+
+    <!-- STATS STRIP -->
+    <div class="stats-strip">
+      <div class="stat-card">
+        <div class="stat-label">Active jobs</div>
+        <div class="stat-num red" id="sc-active">0</div>
+        <div class="stat-tag">in progress</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Upcoming</div>
+        <div class="stat-num amber" id="sc-upcoming">0</div>
+        <div class="stat-tag">scheduled ahead</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Completed</div>
+        <div class="stat-num green" id="sc-completed">0</div>
+        <div class="stat-tag">all time</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Revenue this month</div>
+        <div class="stat-num green" id="sc-revenue">$0</div>
+        <div class="stat-tag">from completed jobs</div>
+      </div>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="content-layout">
+
+      <!-- LEFT: CALENDAR + JOBS -->
+      <div class="calendar-section">
+
+        <!-- TABS -->
+        <div style="background:var(--white);border:1px solid var(--border);border-radius:14px;overflow:hidden">
+          <div class="tab-bar" style="border-radius:0">
+            <button class="tab active" onclick="switchTab('calendar', this)">📅 Calendar</button>
+            <button class="tab" onclick="switchTab('jobs-list', this)">📋 Job list</button>
+          </div>
+
+          <!-- CALENDAR TAB -->
+          <div id="tab-calendar" class="tab-content active">
+            <div class="cal-nav">
+              <button class="cal-nav-btn" onclick="changeMonth(-1)">‹</button>
+              <div class="cal-month" id="cal-month-label">April 2026</div>
+              <div style="display:flex;gap:8px;align-items:center">
+                <button class="btn-sm" onclick="goToday()">Today</button>
+                <button class="cal-nav-btn" onclick="changeMonth(1)">›</button>
+              </div>
+            </div>
+            <div class="cal-grid" id="cal-grid">
+              <div class="cal-day-header">Sun</div>
+              <div class="cal-day-header">Mon</div>
+              <div class="cal-day-header">Tue</div>
+              <div class="cal-day-header">Wed</div>
+              <div class="cal-day-header">Thu</div>
+              <div class="cal-day-header">Fri</div>
+              <div class="cal-day-header">Sat</div>
+            </div>
+          </div>
+
+          <!-- JOB LIST TAB -->
+          <div id="tab-jobs-list" class="tab-content">
+            <div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <input style="flex:1;min-width:160px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:var(--font)" placeholder="🔍 Search jobs..." />
+              <select style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:var(--font);color:var(--dark)">
+                <option>All statuses</option>
+                <option>In progress</option>
+                <option>Scheduled</option>
+                <option>Completed</option>
+                <option>Estimate</option>
+              </select>
+              <select style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:var(--font);color:var(--dark)">
+                <option>All services</option>
+                <option>Roofing</option>
+                <option>Driveways</option>
+                <option>Masonry</option>
+                <option>Junk removal</option>
+              </select>
+            </div>
+            <div class="jobs-list">
+
+              <!-- JOB 1 - IN PROGRESS -->
+              <div class="job-card roof-border">
+                <div class="job-header">
+                  <div>
+                    <div class="job-title">Full roof replacement — Sample Client</div>
+                    <div class="job-meta">
+                      <span>📍 Cranston, RI</span>
+                      <span>📅 Apr 19–21, 2026</span>
+                      <span>🏠 Residential</span>
+                    </div>
+                  </div>
+                  <span class="badge badge-inprogress">In progress</span>
+                </div>
+                <div class="progress-wrap">
+                  <div class="progress-label"><span>Job progress</span><span>Day 1 of 3</span></div>
+                  <div class="progress-bar"><div class="progress-fill amber" style="width:33%"></div></div>
+                </div>
+                <div class="job-details">
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Job value</div>
+                    <div class="job-detail-val green">$5,400</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Start time</div>
+                    <div class="job-detail-val">7:00 AM</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Crew size</div>
+                    <div class="job-detail-val">3 people</div>
+                  </div>
+                </div>
+                <div class="job-footer">
+                  <div class="job-client">
+                    <div class="client-avatar" style="background:#7c3aed">MS</div>
+                    <div>
+                      <div class="client-name">Sample Client</div>
+                      <div class="client-loc">Cranston, RI 02910</div>
+                    </div>
+                  </div>
+                  <div class="job-actions">
+                    <button class="btn-sm" onclick="openJobDetail()">View details</button>
+                    <button class="btn-sm dark">Message</button>
+                    <button class="btn-sm green">Mark complete</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- JOB 2 - SCHEDULED -->
+              <div class="job-card drive-border">
+                <div class="job-header">
+                  <div>
+                    <div class="job-title">Driveway resurfacing — James Whitfield</div>
+                    <div class="job-meta">
+                      <span>📍 Providence, RI</span>
+                      <span>📅 Apr 23, 2026</span>
+                      <span>🏠 Residential</span>
+                    </div>
+                  </div>
+                  <span class="badge badge-scheduled">Scheduled</span>
+                </div>
+                <div class="job-details">
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Job value</div>
+                    <div class="job-detail-val green">$1,850</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Start time</div>
+                    <div class="job-detail-val">8:00 AM</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Est. duration</div>
+                    <div class="job-detail-val">1 day</div>
+                  </div>
+                </div>
+                <div class="job-footer">
+                  <div class="job-client">
+                    <div class="client-avatar" style="background:#0369a1">JW</div>
+                    <div>
+                      <div class="client-name">James Whitfield</div>
+                      <div class="client-loc">Providence, RI 02903</div>
+                    </div>
+                  </div>
+                  <div class="job-actions">
+                    <button class="btn-sm" onclick="openJobDetail()">View details</button>
+                    <button class="btn-sm dark">Message</button>
+                    <button class="btn-sm">Reschedule</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- JOB 3 - ESTIMATE -->
+              <div class="job-card estimate-border">
+                <div class="job-header">
+                  <div>
+                    <div class="job-title">Free estimate — Stone retaining wall</div>
+                    <div class="job-meta">
+                      <span>📍 Pawtucket, RI</span>
+                      <span>📅 Apr 22, 2026 · 10:00 AM</span>
+                    </div>
+                  </div>
+                  <span class="badge badge-estimate">Estimate</span>
+                </div>
+                <div class="job-details">
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Client budget</div>
+                    <div class="job-detail-val">$2,500–$5,000</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Duration</div>
+                    <div class="job-detail-val">~1 hour</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Lead source</div>
+                    <div class="job-detail-val">Property Pros</div>
+                  </div>
+                </div>
+                <div class="job-footer">
+                  <div class="job-client">
+                    <div class="client-avatar" style="background:#92400e">DL</div>
+                    <div>
+                      <div class="client-name">David Lim</div>
+                      <div class="client-loc">Pawtucket, RI 02860</div>
+                    </div>
+                  </div>
+                  <div class="job-actions">
+                    <button class="btn-sm" onclick="openJobDetail()">View details</button>
+                    <button class="btn-sm dark">Get directions</button>
+                    <button class="btn-sm red">Send quote after</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- JOB 4 - COMPLETED -->
+              <div class="job-card junk-border">
+                <div class="job-header">
+                  <div>
+                    <div class="job-title">Basement cleanout — Tanya Brooks</div>
+                    <div class="job-meta">
+                      <span>📍 Warwick, RI</span>
+                      <span>📅 Completed Apr 17, 2026</span>
+                    </div>
+                  </div>
+                  <span class="badge badge-completed">Completed ✓</span>
+                </div>
+                <div class="progress-wrap">
+                  <div class="progress-bar"><div class="progress-fill green" style="width:100%"></div></div>
+                </div>
+                <div class="job-details">
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Earned</div>
+                    <div class="job-detail-val green">$650</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Review</div>
+                    <div class="job-detail-val">⭐ Pending</div>
+                  </div>
+                  <div class="job-detail-item">
+                    <div class="job-detail-label">Payout</div>
+                    <div class="job-detail-val">Apr 21</div>
+                  </div>
+                </div>
+                <div class="job-footer">
+                  <div class="job-client">
+                    <div class="client-avatar" style="background:#065f46">TB</div>
+                    <div>
+                      <div class="client-name">Tanya Brooks</div>
+                      <div class="client-loc">Warwick, RI 02886</div>
+                    </div>
+                  </div>
+                  <div class="job-actions">
+                    <button class="btn-sm">View summary</button>
+                    <button class="btn-sm dark">Request review</button>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div class="right-panel">
+
+        <!-- TODAY'S SCHEDULE -->
+        <div class="panel-card">
+          <div class="panel-title">
+            <span id="today-date">Today</span>
+            <span class="panel-link" onclick="openModal('addJobModal')">+ Add</span>
+          </div>
+          <div id="today-list">
+            <div style="font-size:12px;color:#9ca3af;font-weight:700;padding:8px 0">No jobs scheduled for today.</div>
+          </div>
+        </div>
+
+        <!-- WEATHER WIDGET -->
+        <div class="panel-card">
+          <div class="panel-title">Work week weather</div>
+          <div class="weather-strip" id="weather-strip">
+            <div style="font-size:12px;color:#9ca3af;font-weight:700;padding:8px 0">Loading forecast…</div>
+          </div>
+          <div id="weather-note" style="display:none;font-size:11px;color:var(--amber);font-weight:800;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)"></div>
+        </div>
+
+        <!-- UPCOMING JOBS -->
+        <div class="panel-card">
+          <div class="panel-title">
+            Upcoming jobs
+            <span class="panel-link" style="cursor:pointer" onclick="var b=document.querySelector('.tab[onclick*=jobs-list]'); if(b) b.click();">View all</span>
+          </div>
+          <div id="upcoming-list" style="display:flex;flex-direction:column;gap:10px">
+            <div style="font-size:12px;color:#9ca3af;font-weight:700;padding:8px 0">No upcoming jobs.</div>
+          </div>
+        </div>
+
+        <!-- QUICK ADD -->
+        <div class="panel-card">
+          <div class="panel-title">Quick add job</div>
+          <div class="quick-add-form">
+            <input class="qa-input" placeholder="Job title / service type" />
+            <input class="qa-input" type="text" placeholder="Client name" />
+            <input class="qa-input" type="date" value="2026-04-22" />
+            <input class="qa-input" type="time" value="08:00" />
+            <button class="btn btn-red" style="width:100%;justify-content:center" onclick="openModal('addJobModal')">Schedule job</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD JOB MODAL -->
+  <div class="modal-overlay" id="addJobModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Schedule a job</div>
+        <button class="modal-close" onclick="closeModal('addJobModal')">✕</button>
+      </div>
+
+      <div class="form-group">
+        <label>Job type</label>
+        <select>
+          <option>Scheduled job</option>
+          <option>Free estimate</option>
+          <option>Follow-up visit</option>
+          <option>Material pickup</option>
+          <option>Other</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Job title / service</label>
+        <input type="text" placeholder="e.g. Full roof replacement" />
+      </div>
+
+      <div class="form-group">
+        <label>Client name</label>
+        <input type="text" placeholder="Client name" />
+      </div>
+
+      <div class="form-group">
+        <label>Location / address</label>
+        <input type="text" placeholder="e.g. 123 Main St, Cranston, RI" />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start date</label>
+          <input type="date" value="2026-04-22" />
+        </div>
+        <div class="form-group">
+          <label>End date</label>
+          <input type="date" value="2026-04-22" />
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start time</label>
+          <input type="time" value="08:00" />
+        </div>
+        <div class="form-group">
+          <label>Job value ($)</label>
+          <input type="text" placeholder="e.g. 1850" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Crew size</label>
+        <select>
+          <option>Solo (just me)</option>
+          <option>2 people</option>
+          <option>3 people</option>
+          <option>4+ people</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>Notes</label>
+        <textarea placeholder="Any special instructions, access info, or materials needed..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Calendar color</label>
+        <div class="color-row">
+          <div class="color-swatch selected" style="background:var(--red)" onclick="selectColor(this)"></div>
+          <div class="color-swatch" style="background:var(--blue)" onclick="selectColor(this)"></div>
+          <div class="color-swatch" style="background:var(--green)" onclick="selectColor(this)"></div>
+          <div class="color-swatch" style="background:var(--amber)" onclick="selectColor(this)"></div>
+          <div class="color-swatch" style="background:var(--purple)" onclick="selectColor(this)"></div>
+          <div class="color-swatch" style="background:var(--dark)" onclick="selectColor(this)"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('addJobModal')">Cancel</button>
+        <button class="btn btn-red" onclick="closeModal('addJobModal')">Save job</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JOB DETAIL MODAL -->
+  <div class="modal-overlay" id="jobDetailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title" id="jd-title">Job</div>
+          <div style="font-size:13px;color:var(--gray);margin-top:2px" id="jd-sub"></div>
+        </div>
+        <button class="modal-close" onclick="closeModal('jobDetailModal')">✕</button>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap" id="jd-badges"></div>
+
+      <div class="detail-section" id="jd-notes-section">
+        <div class="detail-label">Job notes</div>
+        <div style="font-size:13px;color:var(--gray);background:var(--bg);padding:12px;border-radius:10px;line-height:1.7" id="jd-notes"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('jobDetailModal')">Close</button>
+        <button class="btn btn-outline" id="jd-message" onclick="ppMessageClient()">Message client</button>
+        <button class="btn btn-red" id="jd-action" onclick="ppJobDetailAction()">Mark complete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESCHEDULE MODAL -->
+  <div class="modal-overlay" id="rescheduleModal">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">Reschedule job</div>
+          <div style="font-size:13px;color:var(--gray);margin-top:2px" id="rs-sub"></div>
+        </div>
+        <button class="modal-close" onclick="closeModal('rescheduleModal')">✕</button>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>New date</label>
+          <input type="date" id="rs-date" />
+        </div>
+        <div class="form-group">
+          <label>New time</label>
+          <input type="time" id="rs-time" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('rescheduleModal')">Cancel</button>
+        <button class="btn btn-red" onclick="ppConfirmReschedule()">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ---- MODAL ---- */
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    var JD_BOOKING = null;
+    function jdEsc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+    function openJobDetail(id) {
+      var b = (window.__schedBookings || []).filter(function (x) { return x.id === id; })[0];
+      if (!b) return; // no matching booking (e.g. a calendar cell with no id) → do nothing
+      JD_BOOKING = b;
+      // Title + subline (parties, location, and date/time ONLY if scheduled).
+      document.getElementById('jd-title').textContent = b.title || 'Job';
+      var subParts = [b.homeowner_name || 'Property Owner'];
+      if (b.address) subParts.push(b.address);
+      if (b.scheduled_at) {
+        var d = new Date(b.scheduled_at);
+        var opt = { month: 'short', day: 'numeric' };
+        if (d.getHours() || d.getMinutes()) { opt.hour = 'numeric'; opt.minute = '2-digit'; }
+        subParts.push(d.toLocaleString('en-US', opt));
+      }
+      document.getElementById('jd-sub').textContent = subParts.join(' · ');
+      // Badges: status, category, amount (each only if present).
+      var badges = '';
+      var stMap = { confirmed: ['#eff6ff', '#1e40af', 'Booked'], in_progress: ['#fffbeb', '#92400e', 'In progress'], completed: ['#f0fdf4', '#166534', 'Completed'], cancelled: ['#fef2f2', '#991b1b', 'Cancelled'] };
+      var st = stMap[b.status] || ['#f3f4f6', '#374151', b.status];
+      badges += '<span class="badge" style="background:' + st[0] + ';color:' + st[1] + '">' + st[2] + '</span>';
+      if (b.category) badges += '<span class="badge" style="background:var(--red-light);color:#991b1b">' + jdEsc(b.category) + '</span>';
+      if (b.amount_cents != null) badges += '<span class="badge" style="background:var(--green-light);color:#166534">' + PP.ui.money(b.amount_cents) + '</span>';
+      document.getElementById('jd-badges').innerHTML = badges;
+      // Notes = the real project/quick-job description; hide the section if there are none.
+      var notes = (b.notes || '').trim();
+      document.getElementById('jd-notes-section').style.display = notes ? '' : 'none';
+      document.getElementById('jd-notes').textContent = notes;
+      // Action button reflects the two-sided flow.
+      var act = document.getElementById('jd-action');
+      if (b.status === 'confirmed') { act.textContent = 'Start job'; act.disabled = false; act.style.opacity = ''; }
+      else if (b.status === 'in_progress') {
+        if (b.pro_marked_done_at) { act.textContent = 'Awaiting property owner confirmation'; act.disabled = true; act.style.opacity = '.55'; }
+        else { act.textContent = 'Finish job'; act.disabled = false; act.style.opacity = ''; }
+      } else { act.textContent = b.status === 'completed' ? 'Completed' : '—'; act.disabled = true; act.style.opacity = '.55'; }
+      openModal('jobDetailModal');
+    }
+    window.ppMessageClient = function () {
+      if (JD_BOOKING && JD_BOOKING.homeowner_id) location.href = 'messages.html?to=' + encodeURIComponent(JD_BOOKING.homeowner_id);
+    };
+    window.ppJobDetailAction = async function () {
+      if (!JD_BOOKING) return;
+      try {
+        if (JD_BOOKING.status === 'confirmed') { await PP.api.bookings.start(JD_BOOKING.id); PP.ui.toast('Job started'); }
+        else if (JD_BOOKING.status === 'in_progress' && !JD_BOOKING.pro_marked_done_at) {
+          if (!confirm('Mark this job finished? The property owner will be asked to confirm.')) return;
+          await PP.api.bookings.finish(JD_BOOKING.id); PP.ui.toast('Marked finished — waiting on property owner confirmation');
+        } else return;
+        closeModal('jobDetailModal');
+        if (window.__schedReload) window.__schedReload();
+      } catch (e) { PP.ui.toast(e.message || 'Could not update job', 'error'); }
+    };
+
+    document.querySelectorAll('.modal-overlay').forEach(o => {
+      o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+    });
+
+    /* ---- TABS ---- */
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    /* ---- CALENDAR ---- */
+    // Populated from the pro's real bookings (see the wiring IIFE at the bottom).
+    let events = {};
+
+    let currentYear = new Date().getFullYear(), currentMonth = new Date().getMonth();
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+    function buildCalendar() {
+      const grid = document.getElementById('cal-grid');
+      // Remove day cells (keep headers)
+      const headers = Array.from(grid.querySelectorAll('.cal-day-header'));
+      grid.innerHTML = '';
+      headers.forEach(h => grid.appendChild(h));
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const daysInPrev = new Date(currentYear, currentMonth, 0).getDate();
+      const today = new Date();
+
+      document.getElementById('cal-month-label').textContent = `${months[currentMonth]} ${currentYear}`;
+
+      // Prev month padding
+      for (let i = firstDay - 1; i >= 0; i--) {
+        const d = document.createElement('div');
+        d.className = 'cal-day other-month';
+        d.innerHTML = `<div class="day-num">${daysInPrev - i}</div>`;
+        grid.appendChild(d);
+      }
+
+      // Current month
+      for (let d = 1; d <= daysInMonth; d++) {
+        const cell = document.createElement('div');
+        const isToday = d === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear();
+        cell.className = 'cal-day' + (isToday ? ' today' : '');
+        cell.innerHTML = `<div class="day-num">${d}</div>`;
+        cell.onclick = () => {
+          document.querySelectorAll('.cal-day.selected').forEach(c => c.classList.remove('selected'));
+          cell.classList.add('selected');
+        };
+
+        // Events
+        const key = `${currentYear}-${String(currentMonth + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        if (events[key]) {
+          events[key].forEach(ev => {
+            const e = document.createElement('div');
+            e.className = `cal-event ${ev.cls}`;
+            e.textContent = ev.label;
+            e.onclick = (evt) => { evt.stopPropagation(); openJobDetail(); };
+            cell.appendChild(e);
+          });
+        }
+
+        grid.appendChild(cell);
+      }
+
+      // Next month padding
+      const total = firstDay + daysInMonth;
+      const remaining = total % 7 === 0 ? 0 : 7 - (total % 7);
+      for (let d = 1; d <= remaining; d++) {
+        const cell = document.createElement('div');
+        cell.className = 'cal-day other-month';
+        cell.innerHTML = `<div class="day-num">${d}</div>`;
+        grid.appendChild(cell);
+      }
+    }
+
+    function changeMonth(dir) {
+      currentMonth += dir;
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      buildCalendar();
+    }
+
+    function goToday() {
+      const now = new Date();
+      currentMonth = now.getMonth();
+      currentYear = now.getFullYear();
+      buildCalendar();
+    }
+
+    /* ---- CHECKLIST ---- */
+    function toggleCheck(item) {
+      item.classList.toggle('done');
+      const box = item.querySelector('.check-box');
+      box.textContent = item.classList.contains('done') ? '✓' : '';
+    }
+
+    /* ---- COLOR PICKER ---- */
+    function selectColor(el) {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    buildCalendar();
+  </script>
+
+
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>lucide.createIcons();</script>
+  </div>
+</div>
+  <script>
+  function toggleHwMenu() {
+    const drawer = document.getElementById('hw-drawer');
+    const overlay = document.getElementById('hw-overlay');
+    const isOpen = drawer.style.display === 'flex';
+    drawer.style.display = isOpen ? 'none' : 'flex';
+    overlay.style.display = isOpen ? 'none' : 'block';
+    document.body.style.overflow = isOpen ? '' : 'hidden';
+  }
+  function closeHwMenu() {
+    document.getElementById('hw-drawer').style.display = 'none';
+    document.getElementById('hw-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Live pro bookings list ──
+    (function () {
+      var BADGE = {
+        confirmed: ['badge-scheduled', 'Scheduled'],
+        in_progress: ['badge-inprogress', 'In progress'],
+        completed: ['badge-completed', 'Completed'],
+        cancelled: ['badge-cancelled', 'Cancelled'],
+      };
+
+      function card(b) {
+        var badge = BADGE[b.status] || ['', b.status];
+        var actions = '';
+        if (b.status === 'confirmed') {
+          actions = '<button class="btn-sm dark" onclick="ppStart(\'' + b.id + '\')">Start job</button>' +
+            '<button class="btn-sm" onclick="ppReschedule(\'' + b.id + '\')">Reschedule</button>' +
+            '<button class="btn-sm" style="margin-left:auto;background:var(--red);color:#fff;border:none" onclick="ppCancelBooking(\'' + b.id + '\')">Cancel</button>';
+        } else if (b.status === 'in_progress') {
+          actions = b.pro_marked_done_at
+            ? '<span class="badge" style="background:var(--amber-light);color:#92400e">⏳ Awaiting property owner confirmation</span>'
+            : '<button class="btn-sm" style="background:var(--green);color:#fff" onclick="ppFinish(\'' + b.id + '\')">✓ Finish job</button>';
+        }
+        return '<div class="job-card">' +
+          '<div class="job-header"><div>' +
+          '<div class="job-title">' + PP.ui.escape(b.title) + ' — ' + PP.ui.escape(b.homeowner_name || 'Property Owner') + '</div>' +
+          '<div class="job-meta"><span>📍 ' + PP.ui.escape(b.address || '—') + '</span>' +
+          '<span>📅 ' + (b.scheduled_at ? PP.ui.date(b.scheduled_at) : 'Date TBD') + '</span></div></div>' +
+          '<span class="badge ' + badge[0] + '">' + badge[1] + '</span></div>' +
+          '<div class="job-details"><div class="job-detail-item">' +
+          '<div class="job-detail-label">Job value</div>' +
+          '<div class="job-detail-val green">' + (b.amount_cents != null ? PP.ui.money(b.amount_cents) : '—') + '</div></div></div>' +
+          '<div class="lead-actions" style="padding:10px 0 0;display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn-sm" onclick="openJobDetail(\'' + b.id + '\')">View details</button>' + actions + '</div>' +
+          '</div>';
+      }
+
+      function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+      function renderStats(bookings) {
+        var now = new Date();
+        var monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        var active = bookings.filter(function (b) { return b.status === 'in_progress'; });
+        var upcoming = bookings.filter(function (b) { return b.status === 'confirmed'; });
+        var completed = bookings.filter(function (b) { return b.status === 'completed'; });
+        var revenue = completed.reduce(function (s, b) {
+          return s + ((b.completed_at && b.completed_at >= monthStart && b.amount_cents) ? b.amount_cents : 0);
+        }, 0);
+        setText('sc-active', active.length);
+        setText('sc-upcoming', upcoming.length);
+        setText('sc-completed', completed.length);
+        setText('sc-revenue', PP.ui.money(revenue));
+      }
+      function renderToday(bookings) {
+        var now = new Date();
+        var dateEl = document.getElementById('today-date');
+        if (dateEl) dateEl.textContent = 'Today — ' + now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        var key = now.toISOString().slice(0, 10);
+        var todays = bookings.filter(function (b) {
+          return b.scheduled_at && String(b.scheduled_at).slice(0, 10) === key &&
+            (b.status === 'confirmed' || b.status === 'in_progress');
+        }).sort(function (a, b) { return (a.scheduled_at || '') < (b.scheduled_at || '') ? -1 : 1; });
+        var host = document.getElementById('today-list');
+        if (!host) return;
+        host.innerHTML = todays.length ? todays.map(function (b) {
+          var t = new Date(b.scheduled_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+          return '<div class="today-item"><div class="today-time">' + t + '</div>' +
+            '<div class="today-line"><div class="today-dot" style="background:var(--red)"></div></div>' +
+            '<div class="today-info"><div class="today-title">' + PP.ui.escape(b.title || 'Job') + '</div>' +
+            '<div class="today-detail">' + PP.ui.escape(b.address || '') + '</div></div></div>';
+        }).join('') : '<div style="font-size:12px;color:#9ca3af;font-weight:700;padding:8px 0">No jobs scheduled for today.</div>';
+      }
+      var UP_CATICON = { Roofing: '🏠', 'Driveways & Paving': '🛣️', Masonry: '🧱', Painting: '🎨',
+        Plumbing: '🚿', Electrical: '💡', Landscaping: '🌳', Carpentry: '🔨', HVAC: '❄️',
+        Flooring: '🪵', Cleaning: '🧹', Concrete: '🧱', Fencing: '🚧', Windows: '🪟' };
+      function upCatIcon(c) { return UP_CATICON[c] || '🛠️'; }
+      function upShortName(n) {
+        if (!n) return 'Client';
+        var p = String(n).trim().split(/\s+/);
+        return p.length > 1 ? p[0] + ' ' + p[1].charAt(0) + '.' : p[0];
+      }
+      function renderUpcoming(bookings) {
+        var host = document.getElementById('upcoming-list');
+        if (!host) return;
+        var up = bookings.filter(function (b) { return b.status === 'confirmed' || b.status === 'in_progress'; })
+          .sort(function (a, b) { return (a.scheduled_at || '￿') < (b.scheduled_at || '￿') ? -1 : 1; })
+          .slice(0, 5);
+        if (!up.length) {
+          host.innerHTML = '<div style="font-size:12px;color:#9ca3af;font-weight:700;padding:8px 0">No upcoming jobs.</div>';
+          return;
+        }
+        host.innerHTML = up.map(function (b) {
+          var when = b.scheduled_at
+            ? new Date(b.scheduled_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            : 'Date TBD';
+          var amt = b.amount_cents != null
+            ? '<div style="font-size:13px;font-weight:900;color:var(--green)">' + PP.ui.money(b.amount_cents) + '</div>'
+            : '<div style="font-size:11px;font-weight:800;color:var(--purple)">Estimate</div>';
+          return '<div style="display:flex;gap:10px;align-items:center;padding:10px;background:var(--bg);border-radius:10px">' +
+            '<div style="width:36px;height:36px;border-radius:10px;background:var(--blue-light);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">' + upCatIcon(b.category) + '</div>' +
+            '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800">' + PP.ui.escape(b.title || 'Job') + '</div>' +
+            '<div style="font-size:11px;color:var(--gray)">' + PP.ui.escape(upShortName(b.homeowner_name)) + ' · ' + when + '</div></div>' +
+            amt + '</div>';
+        }).join('');
+      }
+      function buildCalendarEvents(bookings) {
+        var map = {};
+        bookings.forEach(function (b) {
+          if (!b.scheduled_at) return;
+          var key = String(b.scheduled_at).slice(0, 10); // YYYY-MM-DD
+          (map[key] = map[key] || []).push({ label: b.title || 'Job', cls: 'roof' });
+        });
+        if (typeof events !== 'undefined') events = map;
+        if (typeof buildCalendar === 'function') { try { buildCalendar(); } catch (e) {} }
+      }
+      window.__schedReload = null;
+      async function loadWeather() {
+        var strip = document.getElementById('weather-strip');
+        var note = document.getElementById('weather-note');
+        if (!strip) return;
+        try {
+          var w = await PP.api.weather.week();
+          var days = w.days || [];
+          if (!days.length) throw new Error('No forecast');
+          strip.innerHTML = days.map(function (d) {
+            return '<div class="weather-day"><div class="weather-icon">' + d.icon + '</div>' +
+              '<div class="weather-temp">' + d.temp_f + '°</div><div class="weather-label">' + PP.ui.escape(d.label) + '</div></div>';
+          }).join('');
+          if (note) {
+            if (w.alert) { note.style.display = ''; note.textContent = '⚠️ ' + w.alert; }
+            else { note.style.display = 'none'; }
+          }
+        } catch (e) {
+          strip.innerHTML = '<div style="font-size:12px;color:#9ca3af;font-weight:700;padding:8px 0">' +
+            PP.ui.escape(e.message || 'Add your ZIP in Settings to see local weather.') + '</div>';
+          if (note) note.style.display = 'none';
+        }
+      }
+
+      async function load() {
+        try {
+          var res = await PP.api.bookings.list();
+          var bookings = res.bookings || [];
+          window.__schedBookings = bookings; // shared with the modal script (different scope)
+          var list = document.querySelector('#tab-jobs-list .jobs-list');
+          if (list) list.innerHTML = bookings.length ? bookings.map(card).join('')
+            : '<div style="padding:48px 20px;text-align:center;color:var(--gray);font-weight:700">No jobs scheduled yet.</div>';
+          renderStats(bookings);
+          renderToday(bookings);
+          renderUpcoming(bookings);
+          buildCalendarEvents(bookings);
+          loadWeather();
+        } catch (err) { PP.ui.toast(err.message || 'Could not load schedule', 'error'); }
+      }
+
+      var RS_BOOKING = null;
+      window.ppReschedule = function (id) {
+        var b = (window.__schedBookings || []).filter(function (x) { return x.id === id; })[0];
+        if (!b) return;
+        RS_BOOKING = b;
+        var sub = document.getElementById('rs-sub');
+        if (sub) sub.textContent = (b.title || 'Job') + ' — ' + (b.homeowner_name || 'Property Owner');
+        var d = b.scheduled_at ? new Date(b.scheduled_at) : null;
+        var valid = d && !isNaN(d);
+        document.getElementById('rs-date').value = valid
+          ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
+        document.getElementById('rs-time').value = valid
+          ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '09:00';
+        openModal('rescheduleModal');
+      };
+      window.ppConfirmReschedule = async function () {
+        if (!RS_BOOKING) return;
+        var date = document.getElementById('rs-date').value;
+        var time = document.getElementById('rs-time').value;
+        if (!date) { PP.ui.toast('Pick a new date', 'error'); return; }
+        try {
+          await PP.api.bookings.reschedule(RS_BOOKING.id, date + 'T' + (time || '09:00'));
+          closeModal('rescheduleModal');
+          RS_BOOKING = null;
+          PP.ui.toast('Job rescheduled — the property owner has been notified');
+          load();
+        } catch (e) { PP.ui.toast(e.message || 'Could not reschedule', 'error'); }
+      };
+
+      window.ppStart = async function (id) { try { await PP.api.bookings.start(id); load(); } catch (e) { PP.ui.toast(e.message, 'error'); } };
+      window.ppFinish = async function (id) { try { await PP.api.bookings.finish(id); PP.ui.toast('Marked finished — waiting on property owner confirmation'); load(); } catch (e) { PP.ui.toast(e.message, 'error'); } };
+      window.ppCancelBooking = async function (id) { try { await PP.api.bookings.cancel(id, 'Cancelled by pro'); load(); } catch (e) { PP.ui.toast(e.message, 'error'); } };
+
+      window.__schedReload = load;
+      document.addEventListener('pp:auth', load);
+      if (window.PP && PP.onActivity) PP.onActivity(load);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Your Transaction — Property Pros</title>
+  <style>
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --ink: #0f172a; --gray: #64748b;
+      --line: #e5e7eb; --bg: #f8fafc; --green: #16a34a; --amber: #d97706;
+      --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font); background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .top { background: #fff; border-bottom: 1px solid var(--line); padding: 16px 20px; }
+    .top-in { max-width: 820px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+    .logo { font-weight: 900; font-size: 18px; color: var(--red); letter-spacing: -.3px; }
+    .logo span { color: var(--ink); }
+    .badge { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--gray); text-transform: uppercase; letter-spacing: .06em; }
+    .wrap { max-width: 820px; margin: 0 auto; padding: 28px 20px 60px; }
+    .hero { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
+    .eyebrow { font-size: 12px; font-weight: 800; color: var(--red); text-transform: uppercase; letter-spacing: .08em; }
+    .addr { font-size: 24px; font-weight: 900; margin: 6px 0 12px; letter-spacing: -.4px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; padding: 5px 12px; border-radius: 999px; text-transform: capitalize; }
+    .pill.active { background: #ecfdf5; color: var(--green); }
+    .pill.closed { background: #eef2ff; color: #4338ca; }
+    .pill.cancelled { background: #fef2f2; color: var(--red); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
+    .card h2 { font-size: 15px; font-weight: 900; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .row { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+    .row:first-of-type { border-top: none; }
+    .dot { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; margin-top: 1px; }
+    .dot.done { background: var(--green); border-color: var(--green); }
+    .row-main { flex: 1; }
+    .row-title { font-weight: 700; font-size: 14px; }
+    .row.done .row-title { color: var(--gray); text-decoration: line-through; }
+    .row-sub { font-size: 12px; color: var(--gray); margin-top: 2px; }
+    .row-meta { font-size: 12px; font-weight: 800; color: var(--gray); white-space: nowrap; }
+    .row-meta.due { color: var(--amber); }
+    .empty { font-size: 13px; color: var(--gray); padding: 6px 0; }
+    .state { text-align: center; padding: 80px 20px; color: var(--gray); }
+    .state .big { font-size: 40px; margin-bottom: 12px; }
+    .state h1 { font-size: 20px; color: var(--ink); margin-bottom: 6px; }
+    .foot { text-align: center; font-size: 12px; color: var(--gray); margin-top: 26px; }
+    .foot a { color: var(--red); font-weight: 700; text-decoration: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="top-in">
+      <div class="logo">Property<span>Pros</span></div>
+      <div class="badge">Client portal</div>
+    </div>
+  </div>
+
+  <!-- Loading / error states -->
+  <div class="state" id="state-loading">Loading your transaction…</div>
+  <div class="state" id="state-error" hidden>
+    <div class="big">🔒</div>
+    <h1 id="state-error-title">This link isn't valid</h1>
+    <div id="state-error-msg">The portal link may have expired or been mistyped. Ask your agent for a fresh link.</div>
+  </div>
+
+  <!-- Content -->
+  <div class="wrap" id="content" hidden>
+    <div class="hero">
+      <div class="eyebrow">Transaction</div>
+      <div class="addr" id="addr">—</div>
+      <span class="pill" id="status">—</span>
+    </div>
+
+    <div class="card">
+      <h2>✅ Checklist</h2>
+      <div id="checklist"></div>
+    </div>
+
+    <div class="card">
+      <h2>📅 Key dates &amp; deadlines</h2>
+      <div id="deadlines"></div>
+    </div>
+
+    <div class="card">
+      <h2>🛠 Repairs &amp; inspection items</h2>
+      <div id="repairs"></div>
+    </div>
+
+    <div class="foot">
+      Shared with you by your agent via <a href="index.html">Property Pros</a>. This is a read-only view.
+    </div>
+  </div>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script>
+    (function () {
+      var esc = (window.PP && PP.ui && PP.ui.escape) || function (s) { return s == null ? '' : String(s); };
+      var fmtDate = (window.PP && PP.ui && PP.ui.date) || function (iso) { return iso || ''; };
+
+      function show(id) { document.getElementById(id).hidden = false; }
+      function hide(id) { document.getElementById(id).hidden = true; }
+
+      function rows(host, items, render) {
+        var el = document.getElementById(host);
+        if (!items || !items.length) { el.innerHTML = '<div class="empty">Nothing here yet.</div>'; return; }
+        el.innerHTML = items.map(render).join('');
+      }
+
+      function checklistRow(i) {
+        var done = !!i.is_complete;
+        return '<div class="row' + (done ? ' done' : '') + '">' +
+          '<div class="dot' + (done ? ' done' : '') + '">' + (done ? '✓' : '') + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(i.label) + '</div></div></div>';
+      }
+
+      function deadlineRow(d) {
+        var done = !!d.is_done;
+        var soon = !done && d.due_at && (new Date(d.due_at).getTime() - Date.now()) < 3 * 86400000;
+        var label = d.label || (d.kind ? d.kind.charAt(0).toUpperCase() + d.kind.slice(1) : 'Deadline');
+        return '<div class="row' + (done ? ' done' : '') + '">' +
+          '<div class="dot' + (done ? ' done' : '') + '">' + (done ? '✓' : '') + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(label) + '</div>' +
+          (d.kind && d.label ? '<div class="row-sub">' + esc(d.kind) + '</div>' : '') + '</div>' +
+          '<div class="row-meta' + (soon ? ' due' : '') + '">' + (d.due_at ? fmtDate(d.due_at) : '') + '</div></div>';
+      }
+
+      function repairRow(r) {
+        var done = r.status === 'resolved';
+        var label = r.status === 'routed' ? 'Sent to a pro' : r.status === 'resolved' ? 'Resolved' : 'Open';
+        return '<div class="row' + (done ? ' done' : '') + '">' +
+          '<div class="dot' + (done ? ' done' : '') + '">' + (done ? '✓' : '') + '</div>' +
+          '<div class="row-main"><div class="row-title">' + esc(r.finding) + '</div></div>' +
+          '<div class="row-meta">' + label + '</div></div>';
+      }
+
+      var token = new URLSearchParams(location.search).get('token');
+      if (!token) { hide('state-loading'); show('state-error'); return; }
+
+      PP.api.transactions.portal(token).then(function (data) {
+        document.getElementById('addr').textContent = data.property_address || 'Your transaction';
+        var st = document.getElementById('status');
+        st.textContent = data.status || 'active';
+        st.className = 'pill ' + (data.status || 'active');
+        rows('checklist', data.checklist, checklistRow);
+        rows('deadlines', data.deadlines, deadlineRow);
+        rows('repairs', data.repairs, repairRow);
+        hide('state-loading'); show('content');
+      }).catch(function (err) {
+        hide('state-loading'); show('state-error');
+        var expired = err && (err.status === 410 || (err.message && /expir/i.test(err.message)));
+        if (expired) {
+          document.getElementById('state-error-title').textContent = 'This link has expired';
+          document.getElementById('state-error-msg').textContent = 'Portal links expire after 30 days. Ask your agent to send a fresh link.';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

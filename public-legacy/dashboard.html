@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Property Pros Pro</title>
+  <meta name="description" content="Your Property Pros contractor dashboard — manage leads, quotes, schedule, and grow your business." />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6; --white: #fff;
+      --green: #16a34a; --green-light: #f0fdf4;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --blue: #2563eb; --blue-light: #eff6ff;
+      --font: 'Manrope', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); min-height: 100vh; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── HEADER ── */
+    header { background: #7f1d1d; height: 60px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; border-bottom: 1px solid rgba(255,255,255,.06); }
+    .hw-brand { display: flex; align-items: center; gap: 10px; }
+    .hw-logo { width: 32px; height: 32px; border-radius: 9px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; flex-shrink: 0; }
+    .hw-brand-name { font-size: 17px; font-weight: 900; color: #fff; }
+    .hw-brand-name span { color: #f87171; }
+    .hw-header-right { display: flex; align-items: center; gap: 6px; }
+    .hw-bell { position: relative; width: 38px; height: 38px; border-radius: 9px; display: flex; align-items: center; justify-content: center; color: #9ca3af; cursor: pointer; transition: all .15s; }
+    .hw-bell:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .hw-bell-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; background: var(--red); border-radius: 50%; border: 2px solid var(--dark); }
+    .hw-avatar-btn { width: 34px; height: 34px; border-radius: 50%; background: var(--red); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; cursor: pointer; border: 2px solid rgba(255,255,255,.15); transition: border-color .15s; }
+    .hw-avatar-btn:hover { border-color: rgba(255,255,255,.4); }
+    .hw-hamburger { width: 38px; height: 38px; border-radius: 9px; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; background: transparent; border: none; transition: background .15s; }
+    .hw-hamburger:hover { background: rgba(255,255,255,.08); }
+    .hw-hamburger span { display: block; width: 20px; height: 2px; background: #9ca3af; border-radius: 2px; transition: all .25s; }
+    .hw-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); background: #fff; }
+    .hw-hamburger.open span:nth-child(2) { opacity: 0; }
+    .hw-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); background: #fff; }
+
+    /* ── DRAWER ── */
+    .hw-drawer { display: none; position: fixed; top: 60px; right: 0; width: 280px; bottom: 0; background: #7f1d1d; border-left: 1px solid rgba(255,255,255,.07); z-index: 99; flex-direction: column; padding: 12px; box-shadow: -8px 0 32px rgba(0,0,0,.3); overflow-y: auto; }
+    .hw-drawer.open { display: flex; }
+    .hw-drawer-section { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #4b5563; padding: 10px 10px 4px; }
+    .hw-drawer-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; color: #9ca3af; transition: all .15s; margin-bottom: 2px; }
+    .hw-drawer-link:hover, .hw-drawer-link.active { background: rgba(255,255,255,.06); color: #fff; }
+    .hw-drawer-divider { height: 1px; background: rgba(255,255,255,.07); margin: 8px 4px; }
+    .hw-drawer-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
+    .hw-drawer-user { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+    .hw-drawer-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--red); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; flex-shrink: 0; }
+    .hw-drawer-username { font-size: 13px; font-weight: 800; color: #fff; }
+    .hw-drawer-role { font-size: 11px; color: #6b7280; }
+    .hw-drawer-logout { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 800; color: #f87171; transition: all .15s; }
+    .hw-drawer-logout:hover { background: rgba(220,38,38,.1); }
+    .hw-overlay { display: none; position: fixed; inset: 0; top: 60px; background: rgba(0,0,0,.4); z-index: 98; }
+    .hw-overlay.open { display: block; }
+
+    /* ── WELCOME STRIP ── */
+    .welcome-strip { background: #7f1d1d; padding: 24px 32px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+    .welcome-left .welcome-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; color: #6b7280; margin-bottom: 6px; }
+    .welcome-left .welcome-name { font-size: 22px; font-weight: 900; color: #fff; letter-spacing: -0.5px; margin-bottom: 4px; }
+    .welcome-left .welcome-sub { font-size: 13px; color: #9ca3af; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .verified-badge { background: var(--green); color: #fff; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px; }
+    .welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .w-btn { padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 7px; border: none; }
+    .w-btn-red { background: var(--red); color: #fff; }
+    .w-btn-red:hover { background: var(--red-dark); }
+    .w-btn-ghost { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.15) !important; }
+    .w-btn-ghost:hover { background: rgba(255,255,255,.13); }
+
+    /* ── STATS STRIP ── */
+    .stats-strip { background: var(--white); border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; }
+    .stat-cell { flex: 1; text-align: center; padding: 14px 16px; border-right: 1px solid var(--border); }
+    .stat-cell:last-child { border-right: none; }
+    .stat-cell-num { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 3px; }
+    .stat-cell-label { font-size: 11px; font-weight: 700; color: var(--gray); }
+
+    /* ── LAYOUT ── */
+    .layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 60px - 54px - 60px); }
+
+    /* ── SIDEBAR ── */
+    .sidebar { background: #7f1d1d; border-right:none; padding: 16px 10px; position: sticky; top: 60px; height: calc(100vh - 60px); overflow-y: auto; display: flex; flex-direction: column; }
+    .sb-section { margin-bottom: 22px; }
+    .sb-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color:#dc2626; padding: 4px 10px 8px; }
+    .nav-item { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--gray); transition: all .15s; margin-bottom: 2px; }
+    .nav-item:hover { background: var(--bg); color: var(--dark); }
+    .nav-item.active { background: var(--red-light); color: var(--red); font-weight: 800; }
+    .nav-count { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px; }
+    .nav-item.active .nav-count { background: var(--red); }
+
+    /* ── MAIN CONTENT ── */
+    .content { padding: 22px 24px 60px; min-width: 0; }
+
+    /* ── CARDS ── */
+    .card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; margin-bottom: 14px; }
+    .card-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .card-title { font-size: 14px; font-weight: 900; }
+    .card-link { font-size: 12px; font-weight: 800; color: var(--red); }
+
+    /* ── QUICK ACTIONS ── */
+    .quick-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+    .qa { background: var(--white); border: 1px solid var(--border); border-radius: 13px; padding: 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; transition: all .15s; cursor: pointer; }
+    .qa:hover { border-color: var(--red); background: var(--red-light); }
+    .qa-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+    .qa-label { font-size: 12px; font-weight: 900; color: var(--dark); }
+    .qa-sub { font-size: 11px; color: var(--gray); font-weight: 700; }
+
+    /* ── EARNINGS CARD ── */
+    .earnings-card { background: var(--dark); border-radius: 16px; padding: 20px 22px; margin-bottom: 14px; position: relative; overflow: hidden; }
+    .earnings-card::before { content: ''; position: absolute; top: -30px; right: -30px; width: 140px; height: 140px; border-radius: 50%; background: rgba(220,38,38,.1); }
+    .ec-label { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 2px; color: #6b7280; margin-bottom: 6px; }
+    .ec-amount { font-size: 32px; font-weight: 900; color: #fff; letter-spacing: -1px; margin-bottom: 4px; }
+    .ec-sub { font-size: 12px; color: #9ca3af; font-weight: 700; margin-bottom: 16px; }
+    .ec-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .ec-stat { background: rgba(255,255,255,.06); border-radius: 10px; padding: 12px; }
+    .ec-stat-num { font-size: 17px; font-weight: 900; color: #fff; margin-bottom: 3px; }
+    .ec-stat-label { font-size: 10px; color: #6b7280; font-weight: 700; }
+
+    /* ── LEAD ROW ── */
+    .lead-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f9fafb; transition: background .15s; }
+    .lead-row:last-child { border-bottom: none; }
+    .lead-row:hover { background: #f9fafb; }
+    .lead-icon { font-size: 22px; flex-shrink: 0; }
+    .lead-info { flex: 1; min-width: 0; }
+    .lead-title { font-size: 13px; font-weight: 900; color: var(--dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+    .lead-meta { font-size: 11px; color: var(--gray); font-weight: 700; display: flex; gap: 8px; }
+    .lead-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .lead-budget { font-size: 13px; font-weight: 900; color: var(--dark); }
+    .badge-hot { background: var(--red-light); color: #991b1b; font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .badge-new { background: var(--blue-light); color: var(--blue); font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .badge-first { background: var(--green-light); color: var(--green); font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+    .btn-quote { padding: 6px 14px; border-radius: 8px; background: var(--red); color: #fff; border: none; font-size: 12px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: background .15s; white-space: nowrap; }
+    .btn-quote:hover { background: var(--red-dark); }
+
+    /* ── QUOTE ROW ── */
+    .quote-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f9fafb; transition: background .15s; }
+    .quote-row:last-child { border-bottom: none; }
+    .quote-row:hover { background: #f9fafb; }
+    .qr-icon { font-size: 20px; flex-shrink: 0; }
+    .qr-info { flex: 1; min-width: 0; }
+    .qr-title { font-size: 13px; font-weight: 900; color: var(--dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 2px; }
+    .qr-meta { font-size: 11px; color: var(--gray); font-weight: 700; }
+    .qr-amount { font-size: 13px; font-weight: 900; color: var(--dark); flex-shrink: 0; }
+    .qr-status { font-size: 10px; font-weight: 900; padding: 2px 8px; border-radius: 999px; flex-shrink: 0; }
+    .qs-pending  { background: var(--gold-light); color: var(--gold); }
+    .qs-accepted { background: var(--green-light); color: var(--green); }
+    .qs-viewed   { background: var(--blue-light); color: var(--blue); }
+
+    /* ── SCHEDULE ROW ── */
+    .sched-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #f9fafb; }
+    .sched-row:last-child { border-bottom: none; }
+    .sched-date { width: 44px; height: 44px; border-radius: 11px; background: var(--red-light); display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+    .sched-day { font-size: 16px; font-weight: 900; color: var(--red); line-height: 1; }
+    .sched-mon { font-size: 10px; font-weight: 800; color: var(--red); text-transform: uppercase; }
+    .sched-info { flex: 1; min-width: 0; }
+    .sched-title { font-size: 13px; font-weight: 900; color: var(--dark); margin-bottom: 2px; }
+    .sched-meta { font-size: 11px; color: var(--gray); font-weight: 700; }
+    .sched-time { font-size: 12px; font-weight: 800; color: var(--dark); flex-shrink: 0; }
+
+    /* ── PROFILE PROGRESS ── */
+    .progress-bar { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 10px 0 6px; }
+    .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--red), #f87171); transition: width .6s; }
+    .progress-item { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--gray); padding: 4px 0; }
+    .progress-item i { flex-shrink: 0; }
+    .progress-item.done { color: var(--green); }
+    .progress-item.todo { color: var(--dark3); }
+
+    /* ── REVIEW ROW ── */
+    .review-row { padding: 12px 18px; border-bottom: 1px solid #f9fafb; }
+    .review-row:last-child { border-bottom: none; }
+    .rr-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+    .rr-name { font-size: 13px; font-weight: 900; color: var(--dark); }
+    .rr-stars { color: #f59e0b; font-size: 13px; letter-spacing: 1px; }
+    .rr-text { font-size: 12px; color: var(--gray); font-weight: 700; line-height: 1.5; }
+    .rr-date { font-size: 11px; color: #9ca3af; font-weight: 700; margin-top: 4px; }
+
+    /* ── ONBOARDING CHECKLIST ── */
+    .ob-card { background: var(--dark); border-radius: 16px; padding: 18px 20px; margin-bottom: 14px; }
+    .ob-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .ob-title { font-size: 14px; font-weight: 900; color: #fff; }
+    .ob-pct { font-size: 13px; font-weight: 900; color: #f87171; }
+    .ob-progress { height: 6px; background: rgba(255,255,255,.1); border-radius: 999px; margin-bottom: 14px; overflow: hidden; }
+    .ob-fill { height: 100%; background: linear-gradient(90deg, var(--red), #f87171); border-radius: 999px; width: 60%; }
+    .ob-items { display: flex; flex-direction: column; gap: 8px; }
+    .ob-item { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; }
+    .ob-dot { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; flex-shrink: 0; }
+    .ob-dot.done { background: var(--green); color: #fff; }
+    .ob-dot.todo { background: rgba(255,255,255,.1); color: #6b7280; }
+    .ob-item.done { color: #9ca3af; }
+    .ob-item.todo { color: #e5e7eb; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .hw-hamburger { display: flex; }
+      .quick-grid { grid-template-columns: repeat(3, 1fr); }
+      .ec-grid { grid-template-columns: repeat(3, 1fr); }
+      .welcome-strip { padding: 20px; }
+    }
+    @media (max-width: 600px) {
+      .quick-grid { grid-template-columns: repeat(3, 1fr); }
+      .stat-cell-num { font-size: 18px; }
+      .ec-amount { font-size: 26px; }
+    }
+  
+    /* dark-sidebar link palette (scoped) */
+    .sidebar .nav-item { color: rgba(255,255,255,.65); }
+    .sidebar .nav-item:hover { background: rgba(255,255,255,.08); color:#fff; }
+    .sidebar .nav-item.active { background: var(--red); color:#fff; }
+    .sidebar .nav-item.active .nav-count { background:#fff; color:var(--red); }
+    .sidebar .nav-section, .sidebar .nav-label { color: #fca5a5; }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <a href="dashboard.html" class="hw-brand">
+    <div class="hw-logo">PP</div>
+    <div class="hw-brand-name"><span>Property</span> Pros</div>
+  </a>
+  <div class="hw-header-right">
+    <a href="notifications.html" class="hw-bell">
+      <i data-lucide="bell" style="width:18px;height:18px"></i>
+      <div class="hw-bell-dot" id="pro-bell-dot" style="display:none"></div>
+    </a>
+    <div class="hw-avatar-btn" id="pro-avatar" onclick="toggleHwMenu()">··</div>
+    <button class="hw-hamburger" id="hw-hamburger" onclick="toggleHwMenu()" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<!-- OVERLAY -->
+<div class="hw-overlay" id="hw-overlay" onclick="closeHwMenu()"></div>
+
+<!-- DRAWER -->
+<div class="hw-drawer" id="hw-drawer">
+  <div class="hw-drawer-section">Main</div>
+  <a href="dashboard.html" class="hw-drawer-link active"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+  <a href="leads.html" class="hw-drawer-link"><i data-lucide="zap" size="15"></i> Leads</a>
+  <a href="quotes.html" class="hw-drawer-link"><i data-lucide="send" size="15"></i> My Quotes</a>
+  <a href="messages.html" class="hw-drawer-link"><i data-lucide="message-circle" size="15"></i> Messages</a>
+  <a href="schedule.html" class="hw-drawer-link"><i data-lucide="calendar" size="15"></i> Schedule</a>
+  <div class="hw-drawer-divider"></div>
+  <div class="hw-drawer-section">Account</div>
+  <a href="billing.html" class="hw-drawer-link"><i data-lucide="credit-card" size="15"></i> Billing</a>
+  <a href="notifications.html" class="hw-drawer-link"><i data-lucide="bell-ring" size="15"></i> Notifications</a>
+  <a href="settings.html" class="hw-drawer-link"><i data-lucide="settings" size="15"></i> Settings</a>
+  <div class="hw-drawer-divider"></div>
+  <div class="hw-drawer-section">Help</div>
+  <a href="contractor-guide.html" class="hw-drawer-link"><i data-lucide="book" size="15"></i> Contractor Guide</a>
+  <a href="contact.html" class="hw-drawer-link"><i data-lucide="life-buoy" size="15"></i> Support</a>
+  <div class="hw-drawer-footer">
+    <div class="hw-drawer-user">
+      <div class="hw-drawer-avatar" id="pro-drawer-avatar">··</div>
+      <div>
+        <div class="hw-drawer-username" id="pro-drawer-name">&nbsp;</div>
+        <div class="hw-drawer-role" id="pro-drawer-role">Service Pro</div>
+      </div>
+    </div>
+    <a href="index.html" class="hw-drawer-logout"><i data-lucide="log-out" size="15"></i> Log out</a>
+  </div>
+</div>
+
+<!-- ── WELCOME STRIP ── -->
+<div class="welcome-strip">
+  <div class="welcome-left">
+    <div class="welcome-eyebrow">Welcome back</div>
+    <div class="welcome-name" id="pro-welcome-name">&nbsp;</div>
+    <div class="welcome-sub" id="pro-welcome-sub">Service Pro</div>
+  </div>
+  <div class="welcome-actions">
+    <a href="leads.html" class="w-btn w-btn-red"><i data-lucide="zap" style="width:15px;height:15px"></i> Browse leads</a>
+    <a href="quotes.html" class="w-btn w-btn-ghost"><i data-lucide="send" style="width:15px;height:15px"></i> My quotes</a>
+  </div>
+</div>
+
+<!-- ── STATS STRIP ── -->
+<div class="stats-strip">
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--red)">0</div>
+    <div class="stat-cell-label">New leads</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:#ea580c">0</div>
+    <div class="stat-cell-label">Jobs completed</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--gold)">0</div>
+    <div class="stat-cell-label">Quotes pending</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--green)">0</div>
+    <div class="stat-cell-label">Jobs this week</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num">0</div>
+    <div class="stat-cell-label">New messages</div>
+  </div>
+  <div class="stat-cell">
+    <div class="stat-cell-num" style="color:var(--gold)">New</div>
+    <div class="stat-cell-label">Your rating</div>
+  </div>
+</div>
+
+<!-- ── LAYOUT ── -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-section">
+      <div class="sb-label">Main</div>
+      <a href="dashboard.html" class="nav-item active"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+      <a href="leads.html" class="nav-item"><i data-lucide="zap" size="15"></i> Leads <span class="nav-count" style="display:none">0</span></a>
+      <a href="quotes.html" class="nav-item"><i data-lucide="send" size="15"></i> My quotes <span class="nav-count" style="display:none">0</span></a>
+      <a href="messages.html" class="nav-item"><i data-lucide="message-circle" size="15"></i> Messages <span class="nav-count" style="display:none">0</span></a>
+      <a href="schedule.html" class="nav-item"><i data-lucide="calendar" size="15"></i> Schedule</a>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Business</div>
+      <a href="billing.html" class="nav-item"><i data-lucide="credit-card" size="15"></i> Billing</a>
+      <a href="notifications.html" class="nav-item"><i data-lucide="bell-ring" size="15"></i> Notifications</a>
+      <a href="settings.html" class="nav-item"><i data-lucide="settings" size="15"></i> Settings</a>
+    </div>
+    <div class="sb-section">
+      <div class="sb-label">Help</div>
+      <a href="contractor-guide.html" class="nav-item"><i data-lucide="book" size="15"></i> Contractor guide</a>
+      <a href="contact.html" class="nav-item"><i data-lucide="life-buoy" size="15"></i> Support</a>
+    </div>
+    <div style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)">
+      <a href="index.html" data-logout class="nav-item" style="color:#f87171;font-weight:800"><i data-lucide="log-out" size="15"></i> Log out</a>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="content">
+
+    <!-- ONBOARDING CHECKLIST (dismissible) — hidden until real per-account progress is tracked -->
+    <div class="ob-card" id="ob-card" style="display:none">
+      <div class="ob-header">
+        <div class="ob-title">Complete your profile — 60%</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="ob-pct">3 of 5 done</span>
+          <button onclick="document.getElementById('ob-card').style.display='none'" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:18px;line-height:1">×</button>
+        </div>
+      </div>
+      <div class="ob-progress"><div class="ob-fill"></div></div>
+      <div class="ob-items">
+        <div class="ob-item done"><div class="ob-dot done">✓</div> Profile created and email verified</div>
+        <div class="ob-item done"><div class="ob-dot done">✓</div> Licensed & Insured badge earned</div>
+        <div class="ob-item done"><div class="ob-dot done">✓</div> Service area set — Cranston, RI + 25 mi radius</div>
+        <div class="ob-item todo"><div class="ob-dot todo">4</div> <a href="settings.html" style="color:#e5e7eb;font-weight:800">Upload 5+ portfolio photos</a> — get 3× more quote views</div>
+        <div class="ob-item todo"><div class="ob-dot todo">5</div> <a href="leads.html" style="color:#e5e7eb;font-weight:800">Send your first quote</a> — start winning jobs</div>
+      </div>
+    </div>
+
+    <!-- EARNINGS CARD -->
+    <div class="earnings-card">
+      <div class="ec-label">Completed jobs</div>
+      <div class="ec-amount" id="pro-ec-completed">0</div>
+      <div class="ec-sub">Your booked &amp; completed work on Property Pros</div>
+      <div class="ec-grid">
+        <div class="ec-stat">
+          <div class="ec-stat-num" id="pro-ec-active">0</div>
+          <div class="ec-stat-label">Active jobs</div>
+        </div>
+        <div class="ec-stat">
+          <div class="ec-stat-num" id="pro-ec-quotes">0</div>
+          <div class="ec-stat-label">Quotes sent</div>
+        </div>
+        <div class="ec-stat">
+          <div class="ec-stat-num" id="pro-ec-winrate">—</div>
+          <div class="ec-stat-label">Quote win rate</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUICK ACTIONS -->
+    <div class="quick-grid">
+      <a href="leads.html" class="qa">
+        <div class="qa-icon" style="background:#fef2f2"><i data-lucide="zap" style="width:20px;height:20px;color:var(--red)"></i></div>
+        <div class="qa-label">Browse Leads</div>
+        <div class="qa-sub" id="pro-qa-leads">View available</div>
+      </a>
+      <a href="quotes.html" class="qa">
+        <div class="qa-icon" style="background:#eff6ff"><i data-lucide="send" style="width:20px;height:20px;color:var(--blue)"></i></div>
+        <div class="qa-label">My Quotes</div>
+        <div class="qa-sub" id="pro-qa-quotes">0 pending reply</div>
+      </a>
+      <a href="schedule.html" class="qa">
+        <div class="qa-icon" style="background:var(--green-light)"><i data-lucide="calendar" style="width:20px;height:20px;color:var(--green)"></i></div>
+        <div class="qa-label">Schedule</div>
+        <div class="qa-sub" id="pro-qa-schedule">0 jobs this week</div>
+      </a>
+      <a href="saved-leads.html" class="qa">
+        <div class="qa-icon" style="background:#fff7ed"><i data-lucide="bookmark" style="width:20px;height:20px;color:#ea580c"></i></div>
+        <div class="qa-label">Saved Leads</div>
+        <div class="qa-sub" id="pro-qa-qj">Leads to quote later</div>
+      </a>
+      <a href="messages.html" class="qa">
+        <div class="qa-icon" style="background:var(--gold-light)"><i data-lucide="message-circle" style="width:20px;height:20px;color:var(--gold)"></i></div>
+        <div class="qa-label">Messages</div>
+        <div class="qa-sub" id="pro-qa-messages">0 unread</div>
+      </a>
+    </div>
+
+
+
+
+    <!-- ── PENDING REVIEWS (populated from /reviews/pending) ── -->
+    <div class="card" id="pro-reviews-card" style="margin-bottom:14px;display:none">
+      <div class="card-header">
+        <div class="card-title">⭐ Rate your client</div>
+        <span id="pro-reviews-count" style="font-size:11px;font-weight:900;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#b45309;border:1px solid #fde68a">0 pending</span>
+      </div>
+      <div style="padding:16px 18px" id="pro-reviews-body"></div>
+    </div>
+
+    <!-- HOT LEADS -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🔥 Hot leads near you</div>
+        <a href="leads.html" class="card-link">View all leads →</a>
+      </div>
+      <div id="pro-leads-list">
+        <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No matching leads right now. Widen your service area in <a href="leads.html" style="color:var(--red);text-decoration:none">Leads</a>.</div>
+      </div>
+    </div>
+
+    <!-- QUOTES NEEDING ATTENTION -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Quotes needing attention</div>
+        <a href="quotes.html" class="card-link">View all →</a>
+      </div>
+      <div id="pro-quotes-list">
+        <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No active quotes yet. Send your first quote from <a href="leads.html" style="color:var(--red);text-decoration:none">Leads</a>.</div>
+      </div>
+    </div>
+
+    <!-- UPCOMING JOBS + RECENT REVIEWS side by side -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+
+      <!-- UPCOMING JOBS -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Upcoming jobs</div>
+          <a href="schedule.html" class="card-link">Full schedule →</a>
+        </div>
+        <div id="pro-sched-list">
+          <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No upcoming jobs scheduled.</div>
+        </div>
+      </div>
+
+      <!-- RECENT REVIEWS -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recent reviews</div>
+          <a href="pro-profile.html" id="pro-view-profile" class="card-link">View profile →</a>
+        </div>
+        <div id="pro-reviews-recent">
+          <div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No reviews yet. Complete jobs to start building your reputation.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- PROFILE COMPLETION -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Boost your profile</div>
+        <a href="settings.html" class="card-link">Edit profile →</a>
+      </div>
+      <div style="padding:16px 18px">
+        <div style="font-size:13px;font-weight:700;color:var(--gray);line-height:1.6">
+          Add a bio, portfolio photos, and your full list of services in
+          <a href="settings.html" style="color:var(--red);font-weight:800;text-decoration:none">Settings</a> — complete profiles get more quote views and acceptances.
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+function toggleHwMenu() {
+  const drawer = document.getElementById('hw-drawer');
+  const burger = document.getElementById('hw-hamburger');
+  const overlay = document.getElementById('hw-overlay');
+  const isOpen = drawer.classList.contains('open');
+  drawer.classList.toggle('open', !isOpen);
+  burger.classList.toggle('open', !isOpen);
+  overlay.classList.toggle('open', !isOpen);
+  document.body.style.overflow = isOpen ? '' : 'hidden';
+}
+function closeHwMenu() {
+  document.getElementById('hw-drawer').classList.remove('open');
+  document.getElementById('hw-hamburger').classList.remove('open');
+  document.getElementById('hw-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+window.addEventListener('resize', () => { if (window.innerWidth > 1100) closeHwMenu(); });
+document.querySelectorAll('.hw-drawer-link, .hw-drawer-logout').forEach(el => {
+  el.addEventListener('click', closeHwMenu);
+});
+</script>
+<script>lucide.createIcons();</script>
+
+  <script>
+  let proStarRatings = {};
+  let proYNChoices = {};
+
+  function setProStars(reviewId, rating) {
+    proStarRatings[reviewId] = rating;
+    const stars = document.querySelectorAll('#pro-stars-' + reviewId + ' .pro-star');
+    stars.forEach((s, i) => {
+      s.style.filter = i < rating ? 'grayscale(0)' : 'grayscale(1)';
+      s.style.transform = i < rating ? 'scale(1.1)' : 'scale(1)';
+    });
+  }
+
+  function setProYN(btn, choice) {
+    proYNChoices[1] = choice;
+    document.querySelectorAll('.pro-yn-btn').forEach(b => {
+      b.style.background = 'var(--white)';
+      b.style.borderColor = 'var(--border)';
+      b.style.color = 'var(--dark)';
+    });
+    btn.style.background = choice === 'yes' ? '#f0fdf4' : '#fef2f2';
+    btn.style.borderColor = choice === 'yes' ? '#86efac' : '#fecaca';
+    btn.style.color = choice === 'yes' ? '#16a34a' : '#dc2626';
+  }
+
+  function submitProReview(reviewId) {
+    const rating = proStarRatings[reviewId];
+    if (!rating) { alert('Please select a star rating before submitting.'); return; }
+    const prompt = document.getElementById('pro-review-prompt-' + reviewId);
+    prompt.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 0">
+        <div style="width:36px;height:36px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:18px">✓</div>
+        <div>
+          <div style="font-size:13px;font-weight:900;color:#16a34a">Client review submitted!</div>
+          <div style="font-size:12px;font-weight:700;color:var(--gray)">Visible to other pros when they view this property owner's leads. Hidden from the property owner.</div>
+        </div>
+      </div>`;
+  }
+
+  function skipProReview(reviewId) {
+    const prompt = document.getElementById('pro-review-prompt-' + reviewId);
+    prompt.style.opacity = '0';
+    prompt.style.transition = 'opacity .3s';
+    setTimeout(() => prompt.remove(), 300);
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Live pro dashboard: real stats + lists, fresh empty states for new accounts ──
+    (function () {
+      var ICON = { Roofing: '🏠', 'Driveways & Paving': '🛣️', Masonry: '🧱', Painting: '🎨',
+        Landscaping: '🌿', Electrical: '⚡', Plumbing: '🚿', 'Junk Removal': '🚛', HVAC: '❄️', Cleaning: '🧹', Handyman: '🔧' };
+
+      function setText(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+      function initials(n) { return (n || '?').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase() || '··'; }
+      function setStat(label, value) {
+        document.querySelectorAll('.stat-cell').forEach(function (cell) {
+          var l = cell.querySelector('.stat-cell-label'), n = cell.querySelector('.stat-cell-num');
+          if (l && n && l.textContent.trim().toLowerCase() === label.toLowerCase()) n.textContent = value;
+        });
+      }
+      function setNav(label, value) {
+        document.querySelectorAll('.nav-item').forEach(function (a) {
+          if (a.textContent.trim().toLowerCase().indexOf(label.toLowerCase()) === 0) {
+            var c = a.querySelector('.nav-count');
+            if (c) { c.textContent = value; c.style.display = value > 0 ? '' : 'none'; }
+          }
+        });
+      }
+      function budget(p) {
+        if (p.budget_min_cents == null && p.budget_max_cents == null) return 'Open budget';
+        if (p.budget_min_cents != null && p.budget_max_cents != null)
+          return PP.ui.money(p.budget_min_cents) + '–' + PP.ui.money(p.budget_max_cents);
+        return PP.ui.money(p.budget_max_cents != null ? p.budget_max_cents : p.budget_min_cents);
+      }
+
+      function fillIdentity(user) {
+        if (!user) return;
+        var name = user.full_name || (user.email || '').split('@')[0] || 'there';
+        setText('pro-welcome-name', name);
+        setText('pro-avatar', initials(user.full_name || user.email));
+        setText('pro-drawer-avatar', initials(user.full_name || user.email));
+        setText('pro-drawer-name', name);
+      }
+
+      function leadRow(p) {
+        var n = p.quote_count || 0;
+        var badge = n === 0 ? '<span class="badge-first">Be first</span>' : '<span class="badge-new">New</span>';
+        if (p.owner_role === 'realtor') {
+          badge = '<span class="badge-new" style="background:#fef3c7;color:#92400e">🏢 Realtor</span>' + badge;
+        }
+        var dist = p.distance_mi != null ? ' · ' + p.distance_mi + ' mi' : '';
+        return '<div class="lead-row"' + (p.owner_role === 'realtor' ? ' style="border-left:3px solid #b45309;background:#fffbeb"' : '') + '><div class="lead-icon">' + (ICON[p.category] || '🔧') + '</div>' +
+          '<div class="lead-info"><div class="lead-title">' + PP.ui.escape(p.title) + '</div>' +
+          '<div class="lead-meta"><span>📍 ' + PP.ui.escape(p.address || 'Nearby') + dist + '</span><span>🕐 ' + PP.ui.timeAgo(p.created_at) + '</span><span>' + n + ' quote' + (n === 1 ? '' : 's') + ' sent</span></div></div>' +
+          '<div class="lead-right">' + badge + '<div class="lead-budget">' + budget(p) + '</div>' +
+          '<a href="leads.html"><button class="btn-quote">Quote</button></a></div></div>';
+      }
+
+      function quoteRow(q) {
+        var statusClass = q.status === 'accepted' ? 'qs-accepted' : (q.status === 'declined' ? 'qs-pending' : 'qs-viewed');
+        var statusLabel = q.status === 'accepted' ? '✓ Accepted' : (q.status === 'declined' ? 'Declined' : (q.status === 'withdrawn' ? 'Withdrawn' : 'Sent'));
+        var link = q.status === 'accepted'
+          ? '<a href="schedule.html" style="font-size:12px;font-weight:800;color:var(--green)">Schedule →</a>'
+          : '<a href="messages.html" style="font-size:12px;font-weight:800;color:var(--red)">Follow up →</a>';
+        return '<div class="quote-row"><div class="qr-icon">' + (ICON[q.project_category] || '🔧') + '</div>' +
+          '<div class="qr-info"><div class="qr-title">' + PP.ui.escape(q.project_title || 'Project') + '</div>' +
+          '<div class="qr-meta">Sent ' + PP.ui.timeAgo(q.created_at) + ' · ' + PP.ui.escape(q.project_status || '') + '</div></div>' +
+          '<div class="qr-amount">' + PP.ui.money(q.amount_cents) + '</div>' +
+          '<span class="qr-status ' + statusClass + '">' + statusLabel + '</span>' + link + '</div>';
+      }
+
+      function schedRow(b) {
+        var d = b.scheduled_at ? new Date(b.scheduled_at) : null;
+        var day = d ? d.getDate() : '—';
+        var mon = d ? d.toLocaleDateString('en-US', { month: 'short' }) : '';
+        var time = d ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : 'TBD';
+        return '<div class="sched-row"><div class="sched-date"><div class="sched-day">' + day + '</div><div class="sched-mon">' + mon + '</div></div>' +
+          '<div class="sched-info"><div class="sched-title">' + PP.ui.escape(b.title || 'Job') + '</div>' +
+          '<div class="sched-meta">📍 ' + PP.ui.escape(b.address || '—') + (b.amount_cents != null ? ' · ' + PP.ui.money(b.amount_cents) : '') + '</div></div>' +
+          '<div class="sched-time">' + time + '</div></div>';
+      }
+
+      function reviewRow(r) {
+        var stars = '★★★★★'.slice(0, r.rating) + '☆☆☆☆☆'.slice(0, 5 - r.rating);
+        return '<div class="review-row"><div class="rr-top"><div class="rr-name">Property Owner</div><div class="rr-stars">' + stars + '</div></div>' +
+          (r.comment ? '<div class="rr-text">"' + PP.ui.escape(r.comment) + '"</div>' : '') +
+          '<div class="rr-date">' + PP.ui.date(r.published_at) + '</div></div>';
+      }
+
+      // Pending client-review prompt with working star + submit.
+      function reviewPrompt(b) {
+        return '<div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px" data-booking="' + b.id + '">' +
+          '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">' +
+          '<div style="width:42px;height:42px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#fff;flex-shrink:0">⭐</div>' +
+          '<div><div style="font-size:14px;font-weight:900;color:var(--dark)">' + PP.ui.escape(b.title || 'Recent client') + '</div>' +
+          '<div style="font-size:12px;font-weight:700;color:var(--gray)">Completed ' + PP.ui.timeAgo(b.completed_at) + '</div></div></div>' +
+          '<div style="margin-bottom:10px"><div style="font-size:12px;font-weight:800;color:var(--dark);margin-bottom:6px">How was this client?</div>' +
+          '<div style="display:flex;gap:6px" class="pro-stars">' +
+          [1, 2, 3, 4, 5].map(function (i) { return '<span class="pro-star" data-v="' + i + '" style="font-size:28px;cursor:pointer;transition:transform .1s;filter:grayscale(1)">⭐</span>'; }).join('') +
+          '</div></div>' +
+          '<textarea class="pro-comment" placeholder="Easy to communicate with? Paid on time? Any issues with access or scope?" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:9px;font-size:13px;font-family:var(--font);min-height:80px;resize:vertical;margin-bottom:10px;background:var(--white);color:var(--dark)"></textarea>' +
+          '<div style="display:flex;gap:8px"><button class="pro-review-submit" style="padding:9px 20px;background:var(--red);color:#fff;border:none;border-radius:9px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font)">Submit review</button></div></div>';
+      }
+      function wireReviewPrompt(el) {
+        var rating = 0;
+        var stars = el.querySelectorAll('.pro-star');
+        stars.forEach(function (s) {
+          s.addEventListener('click', function () {
+            rating = Number(s.getAttribute('data-v'));
+            stars.forEach(function (x, i) {
+              x.style.filter = i < rating ? 'grayscale(0)' : 'grayscale(1)';
+              x.style.transform = i < rating ? 'scale(1.1)' : 'scale(1)';
+            });
+          });
+        });
+        el.querySelector('.pro-review-submit').addEventListener('click', async function () {
+          if (!rating) { PP.ui.toast('Please pick a star rating first', 'warn'); return; }
+          await PP.ui.withButton(this, async function () {
+            try {
+              await PP.api.reviews.submit(el.getAttribute('data-booking'),
+                { rating: rating, comment: el.querySelector('.pro-comment').value });
+              el.innerHTML = '<div style="display:flex;align-items:center;gap:10px;padding:8px 0">' +
+                '<div style="width:36px;height:36px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff">✓</div>' +
+                '<div><div style="font-size:13px;font-weight:900;color:#16a34a">Review submitted!</div>' +
+                '<div style="font-size:12px;font-weight:700;color:var(--gray)">It posts once the property owner reviews you — or in 7 days.</div></div></div>';
+            } catch (e) { PP.ui.toast(e.message || 'Could not submit review', 'error'); }
+          });
+        });
+      }
+
+      function fill(id, items, render, empty) {
+        var host = document.getElementById(id);
+        if (host) host.innerHTML = items.length ? items.map(render).join('') : empty;
+      }
+
+      async function load(user) {
+        fillIdentity(user || (PP.auth && PP.auth.current && PP.auth.current()));
+        var meU = user || (PP.auth && PP.auth.current && PP.auth.current());
+        var vp = document.getElementById('pro-view-profile');
+        if (vp && meU && meU.id) vp.href = 'pro-profile.html?id=' + encodeURIComponent(meU.id);
+        var r = await Promise.allSettled([
+          PP.api.leads.list({}), PP.api.quotes.mine(),
+          PP.api.bookings.list(), PP.api.pros.myProfile(), PP.api.reviews.pending(),
+          PP.api.notifications.unreadCount(),
+        ]);
+        var leads = (r[0].value && r[0].value.leads) || [];
+        var quotes = (r[1].value && r[1].value.quotes) || [];
+        var bookings = (r[2].value && r[2].value.bookings) || [];
+        var prof = r[3].value && r[3].value.profile;
+        var pending = (r[4].value && r[4].value.pending) || [];
+        var unread = r[5].value || {};
+
+        var pendingQuotes = quotes.filter(function (q) { return q.status === 'sent'; });
+        var acceptedQuotes = quotes.filter(function (q) { return q.status === 'accepted'; });
+        var activeJobs = bookings.filter(function (b) { return b.status === 'confirmed' || b.status === 'in_progress'; });
+        var doneJobs = bookings.filter(function (b) { return b.status === 'completed'; });
+        var upcoming = activeJobs.slice().sort(function (a, b) { return (a.scheduled_at || '') < (b.scheduled_at || '') ? -1 : 1; });
+
+        // Stat strip
+        setStat('New leads', leads.length);
+        setStat('Jobs completed', doneJobs.length);
+        setStat('Quotes pending', pendingQuotes.length);
+        setStat('Jobs this week', activeJobs.length);
+        setStat('New messages', unread.messages || 0);
+        if (prof) {
+          setStat('Your rating', prof.rating_count > 0 ? '⭐ ' + (Math.round(prof.avg_rating * 10) / 10) : 'New');
+          if (prof.business_name) { setText('pro-welcome-sub', prof.business_name); setText('pro-drawer-role', 'Pro · ' + prof.business_name); }
+        }
+
+        // Nav badges
+        setNav('Leads', leads.length);
+        setNav('My quotes', pendingQuotes.length);
+        setNav('Messages', unread.messages || 0);
+
+        // Earnings card → real work counters
+        setText('pro-ec-completed', doneJobs.length);
+        setText('pro-ec-active', activeJobs.length);
+        setText('pro-ec-quotes', quotes.length);
+        setText('pro-ec-winrate', quotes.length ? Math.round(acceptedQuotes.length / quotes.length * 100) + '%' : '—');
+
+        // Quick-action sublabels
+        setText('pro-qa-leads', leads.length + ' available');
+        setText('pro-qa-quotes', pendingQuotes.length + ' pending reply');
+        setText('pro-qa-schedule', activeJobs.length + ' active job' + (activeJobs.length === 1 ? '' : 's'));
+        setText('pro-qa-messages', (unread.messages || 0) + ' unread');
+
+        // Bell dot
+        var dot = document.getElementById('pro-bell-dot');
+        if (dot) dot.style.display = (unread.count || unread.messages) ? 'block' : 'none';
+
+        // Lists
+        fill('pro-leads-list', leads.slice(0, 3), leadRow,
+          '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No matching leads right now. Widen your service area in <a href="leads.html" style="color:var(--red);text-decoration:none">Leads</a>.</div>');
+        fill('pro-quotes-list', quotes.filter(function (q) {
+          // "Needing attention" = still-live quotes; drop finished/dead projects (completed jobs, etc.).
+          return q.status !== 'withdrawn' && ['completed', 'closed', 'cancelled'].indexOf(q.project_status) === -1;
+        }).slice(0, 4), quoteRow,
+          '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No active quotes yet. Send your first quote from <a href="leads.html" style="color:var(--red);text-decoration:none">Leads</a>.</div>');
+        fill('pro-sched-list', upcoming.slice(0, 4), schedRow,
+          '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No upcoming jobs scheduled.</div>');
+
+        // Recent reviews (published, about me)
+        if (user && user.id) {
+          try {
+            var rev = await PP.api.reviews.forPro(user.id);
+            fill('pro-reviews-recent', (rev.reviews || []).slice(0, 3), reviewRow,
+              '<div style="padding:28px 18px;text-align:center;color:var(--gray);font-size:12px;font-weight:700">No reviews yet. Complete jobs to start building your reputation.</div>');
+          } catch (e) {}
+        }
+
+        // Pending client reviews
+        var card = document.getElementById('pro-reviews-card');
+        var body = document.getElementById('pro-reviews-body');
+        if (card && body) {
+          if (pending.length) {
+            card.style.display = '';
+            setText('pro-reviews-count', pending.length + ' pending');
+            body.innerHTML = pending.map(reviewPrompt).join('') +
+              '<div style="font-size:12px;font-weight:700;color:#9ca3af;display:flex;align-items:center;gap:5px"><i data-lucide="lock" style="width:12px;height:12px"></i> Client reviews stay private until both sides submit — or after 7 days.</div>';
+            body.querySelectorAll('[data-booking]').forEach(wireReviewPrompt);
+            if (window.lucide) lucide.createIcons();
+          } else {
+            card.style.display = 'none';
+          }
+        }
+      }
+      document.addEventListener('pp:auth', function (e) { load(e && e.detail).catch(function () {}); });
+      if (window.PP && PP.onActivity) PP.onActivity(function () { load(PP.auth.current()).catch(function () {}); });
+    })();
+  </script>
+</body>
+</html>

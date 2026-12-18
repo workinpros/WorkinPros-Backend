@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Charities — Property Pros Admin</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--chrome:#0f172a;--ink:#0f172a;--slate:#475569;--muted:#94a3b8;--line:#e2e8f0;--bg:#f1f5f9;--green:#16a34a;--red:#dc2626;--amber:#d97706}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{height:58px;background:var(--chrome);display:flex;align-items:center;gap:20px;padding:0 22px;position:sticky;top:0;z-index:30}
+  .brand{color:#fff;font-weight:900;font-size:15px}
+  nav{display:flex;gap:4px;margin-left:10px;flex:1}
+  nav a{color:#94a3b8;font-size:13px;font-weight:700;text-decoration:none;padding:7px 12px;border-radius:8px}
+  nav a:hover,nav a.active{color:#fff;background:rgba(255,255,255,.08)}
+  nav a.logout{margin-left:auto;color:#f87171}
+  .wrap{max-width:920px;margin:0 auto;padding:26px 22px}
+  h1{font-size:22px;margin-bottom:4px}.sub{color:var(--slate);font-size:13px;margin-bottom:18px}
+  .addbar{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .addbar input{padding:9px 12px;border:1px solid var(--line);border-radius:9px;font-size:13px}
+  .addbar input.name{flex:1;min-width:180px}
+  .addbar button{padding:9px 16px;border:none;border-radius:9px;background:#6366f1;color:#fff;font-weight:800;font-size:13px;cursor:pointer}
+  .ch{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;display:flex;justify-content:space-between;gap:12px;align-items:center}
+  .ch-name{font-size:15px;font-weight:800}.ch-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px}
+  .b-pending{background:#fffbeb;color:var(--amber)}.b-approved{background:#f0fdf4;color:var(--green)}.b-rejected{background:#fef2f2;color:var(--red)}
+  .acts button{padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer;margin-left:6px}
+  .acts .ok{color:var(--green);border-color:#bbf7d0}.acts .no{color:var(--red);border-color:#fecaca}
+  .empty{padding:40px;text-align:center;color:var(--muted);font-weight:700}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">PP Admin</div>
+    <nav>
+      <a href="admin-dashboard.html">Overview</a><a href="admin-users.html">Users</a>
+      <a href="admin-reports.html">Reports</a><a href="admin-charities.html" class="active">Charities</a>
+      <a href="admin-subscriptions.html">Subscriptions</a><a href="#" class="logout" data-logout>Log out</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <h1>Charity approvals</h1>
+    <div class="sub">Approve or reject nonprofits nominated for the Plus donation program.</div>
+    <div class="addbar">
+      <input class="name" id="c-name" placeholder="Charity name" />
+      <input id="c-ein" placeholder="EIN (optional)" />
+      <input id="c-web" placeholder="Website (optional)" />
+      <button onclick="addCharity()">Add nominee</button>
+    </div>
+    <div id="list"><div class="empty">Loading…</div></div>
+  </div>
+
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script>
+    function card(c) {
+      var acts = c.status === 'pending'
+        ? '<div class="acts"><button class="ok" onclick="setStatus(\'' + c.id + '\',\'approve\')">Approve</button>' +
+          '<button class="no" onclick="setStatus(\'' + c.id + '\',\'reject\')">Reject</button></div>'
+        : '<span class="badge b-' + c.status + '">' + c.status + '</span>';
+      return '<div class="ch"><div><div class="ch-name">' + PP.ui.escape(c.name) + '</div>' +
+        '<div class="ch-meta">' + (c.ein ? 'EIN ' + PP.ui.escape(c.ein) + ' · ' : '') +
+        (c.website ? PP.ui.escape(c.website) + ' · ' : '') + PP.ui.timeAgo(c.created_at) + '</div></div>' + acts + '</div>';
+    }
+    async function load() {
+      try {
+        var res = await PP.api.admin.charities();
+        var list = document.getElementById('list');
+        list.innerHTML = res.charities.length ? res.charities.map(card).join('') : '<div class="empty">No charities nominated yet.</div>';
+      } catch (e) { PP.ui.toast(e.message || 'Could not load', 'error'); }
+    }
+    window.addCharity = async function () {
+      var name = document.getElementById('c-name').value.trim();
+      if (!name) { PP.ui.toast('Enter a charity name', 'error'); return; }
+      try {
+        await PP.api.admin.createCharity({ name: name, ein: document.getElementById('c-ein').value.trim(), website: document.getElementById('c-web').value.trim() });
+        document.getElementById('c-name').value = ''; document.getElementById('c-ein').value = ''; document.getElementById('c-web').value = '';
+        load();
+      } catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+    };
+    window.setStatus = async function (id, action) {
+      try { await (action === 'approve' ? PP.api.admin.approveCharity(id) : PP.api.admin.rejectCharity(id)); PP.ui.toast('Updated'); load(); }
+      catch (e) { PP.ui.toast(e.message || 'Failed', 'error'); }
+    };
+    document.addEventListener('pp:auth', load);
+  </script>
+</body>
+</html>

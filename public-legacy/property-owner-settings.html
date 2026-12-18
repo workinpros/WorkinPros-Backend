@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+<meta name="description" content="Manage your Property Pros account settings, notifications, and preferences." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account Settings — Property Pros</title>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red: #dc2626;
+      --red-dark: #b91c1c;
+      --red-light: #fef2f2;
+      --dark: #111827;
+      --dark2: #1f2937;
+      --dark3: #374151;
+      --gray: #6b7280;
+      --border: #e5e7eb;
+      --bg: #f3f4f6;
+      --white: #ffffff;
+      --green: #16a34a;
+      --green-light: #f0fdf4;
+      --amber: #d97706;
+      --amber-light: #fffbeb;
+      --blue: #2563eb;
+      --blue-light: #eff6ff;
+      --font: 'Manrope', sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--dark);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a { text-decoration: none; color: inherit; }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--dark);
+      padding: 0 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; position: sticky; top: 0; z-index: 50;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 36px; height: 36px; border-radius: 10px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; color: #fff; }
+    .brand-name { font-size: 17px; font-weight: 900; color: #fff; letter-spacing: -0.5px; }
+    .brand-name span { color: #f87171; }
+
+    .header-right { display: flex; align-items: center; gap: 14px; }
+    .header-link { font-size: 13px; font-weight: 700; color: #9ca3af; transition: color .15s; }
+    .header-link:hover { color: #fff; }
+
+    .user-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,.08); border-radius: 999px;
+      padding: 5px 12px 5px 5px; cursor: pointer;
+    }
+
+    .user-avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--red); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 11px;
+    }
+
+    .user-name { font-size: 13px; font-weight: 700; color: #fff; }
+
+    /* ── PAGE LAYOUT ── */
+    .page-wrap {
+      max-width: 1060px; margin: 28px auto;
+      padding: 0 40px 60px;
+      display: grid; grid-template-columns: 240px 1fr;
+      gap: 28px; align-items: start;
+    }
+
+    /* ── LEFT NAV ── */
+    .settings-nav {
+      background: #14532d; border: none;
+      border-radius: 16px;
+      position: sticky; top: 88px;
+      max-height: calc(100vh - 90px);
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+
+    .nav-profile {
+      padding: 20px 18px; border-bottom: 1px solid rgba(255,255,255,.1);
+      display: flex; align-items: center; gap: 12px;
+    }
+
+    .nav-avatar {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: linear-gradient(135deg, #7c3aed, #4c1d95);
+      color: #fff; display: flex; align-items: center;
+      justify-content: center; font-weight: 900; font-size: 16px; flex-shrink: 0;
+      position: relative;
+    }
+
+    .nav-verified-dot {
+      position: absolute; bottom: -2px; right: -2px;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: var(--green); border: 2px solid var(--white);
+      font-size: 8px; color: #fff; display: flex; align-items: center; justify-content: center;
+    }
+
+    .nav-name { font-size: 14px; font-weight: 900; color: #fff; }
+    .nav-role { font-size: 11px; color: rgba(255,255,255,.6); margin-top: 2px; font-weight: 700; }
+
+    .nav-section-label {
+      font-size: 9px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 1.5px; color: #86efac; opacity: .8;
+      padding: 14px 18px 6px;
+    }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 18px; font-size: 13px; font-weight: 700;
+      color: rgba(255,255,255,.65); cursor: pointer; transition: all .15s;
+      border-left: 3px solid transparent;
+    }
+
+    .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
+    .nav-item.active { background: #16a34a; color: #fff; border-left-color: #16a34a; }
+
+    .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+    .nav-badge-dot {
+      margin-left: auto; width: 8px; height: 8px;
+      border-radius: 50%; background: var(--red);
+    }
+
+    .nav-divider { height: 1px; background: var(--border); margin: 6px 0; }
+
+    .nav-danger {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 18px; font-size: 13px; font-weight: 700;
+      color: var(--red); cursor: pointer; transition: all .15s;
+    }
+
+    .nav-danger:hover { background: var(--red-light); }
+
+    /* ── MAIN CONTENT ── */
+    .settings-main { min-width: 0; }
+
+    .page-header { margin-bottom: 24px; }
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 4px; }
+
+    /* ── CARDS ── */
+    .settings-card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 16px; margin-bottom: 24px; overflow: hidden;
+    }
+
+    .card-header {
+      padding: 24px 24px 0;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+
+    .card-title { font-size: 15px; font-weight: 900; margin-bottom: 3px; }
+    .card-sub { font-size: 13px; color: var(--gray); }
+
+    .card-body { padding: 24px 24px; }
+
+    .card-footer {
+      padding: 20px 24px;
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 10px;
+      background: var(--bg);
+    }
+
+    /* ── FORM ── */
+    .form-group { margin-bottom: 22px; }
+
+    .form-label {
+      display: block; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: .8px;
+      color: var(--dark3); margin-bottom: 9px;
+    }
+
+    .form-label .optional { font-weight: 600; color: var(--gray); font-size: 10px; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+
+    .form-input {
+      width: 100%; padding: 11px 14px; border: 1px solid var(--border);
+      border-radius: 10px; font-size: 14px; font-family: var(--font);
+      color: var(--dark); background: var(--white); transition: all .15s;
+    }
+
+    .form-input:focus {
+      outline: none; border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(220,38,38,.08);
+    }
+
+    .form-input:disabled { background: var(--bg); color: var(--gray); cursor: not-allowed; }
+
+    textarea.form-input { resize: vertical; min-height: 90px; line-height: 1.6; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+    .input-hint { font-size: 12px; color: var(--gray); margin-top: 5px; font-weight: 600; }
+
+    /* ── AVATAR UPLOAD ── */
+    .avatar-section {
+      display: flex; align-items: center; gap: 20px; margin-bottom: 24px;
+      padding-bottom: 24px; border-bottom: 1px solid var(--border);
+    }
+
+    .avatar-big {
+      width: 80px; height: 80px; border-radius: 20px;
+      background: linear-gradient(135deg, #7c3aed, #4c1d95);
+      color: #fff; display: flex; align-items: center;
+      justify-content: center; font-weight: 900; font-size: 28px; flex-shrink: 0;
+      position: relative;
+    }
+
+    .avatar-verified {
+      position: absolute; bottom: -3px; right: -3px;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--green); border: 3px solid var(--white);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; color: #fff;
+    }
+
+    .avatar-actions { }
+    .avatar-name { font-size: 17px; font-weight: 900; margin-bottom: 4px; }
+    .avatar-meta { font-size: 13px; color: var(--gray); margin-bottom: 12px; }
+    .avatar-btns { display: flex; gap: 8px; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      padding: 10px 18px; border-radius: 10px; font-size: 13px;
+      font-weight: 800; cursor: pointer; font-family: var(--font);
+      transition: all .15s; display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--border); background: var(--white); color: var(--dark);
+    }
+
+    .btn:hover { background: var(--bg); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 8px; }
+    .btn-danger { color: var(--red); border-color: #fecaca; }
+    .btn-danger:hover { background: var(--red-light); }
+
+    /* ── TOGGLES ── */
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .toggle-label { font-size: 14px; font-weight: 700; }
+    .toggle-sub { font-size: 12px; color: var(--gray); margin-top: 2px; line-height: 1.5; }
+
+    .toggle {
+      width: 42px; height: 24px; border-radius: 999px;
+      background: var(--red); position: relative;
+      cursor: pointer; flex-shrink: 0; border: none;
+      transition: background .2s; outline: none;
+    }
+
+    .toggle::after {
+      content: ''; width: 18px; height: 18px; background: #fff;
+      border-radius: 50%; position: absolute; top: 3px; right: 3px;
+      transition: right .2s;
+    }
+
+    .toggle.off { background: var(--border); }
+    .toggle.off::after { right: 21px; }
+
+    /* ── SECTION TABS (visible content switching) ── */
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* ── BADGE / STATUS ── */
+    .badge {
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; display: inline-block;
+    }
+
+    .badge-green { background: var(--green-light); color: #166534; }
+    .badge-amber { background: var(--amber-light); color: #92400e; }
+    .badge-gray { background: var(--bg); color: var(--dark3); }
+    .badge-red { background: var(--red-light); color: #991b1b; }
+
+    /* ── CONNECTED ACCOUNTS ── */
+    .connected-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+
+    .connected-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .connected-left { display: flex; align-items: center; gap: 12px; }
+    .connected-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; border: 1px solid var(--border);
+    }
+
+    .connected-name { font-size: 14px; font-weight: 800; }
+    .connected-meta { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    /* ── ADDRESS BOOK ── */
+    .address-card {
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; display: flex; justify-content: space-between;
+      align-items: flex-start; gap: 12px; margin-bottom: 10px;
+      transition: border-color .15s;
+    }
+
+    .address-card:hover { border-color: #d1d5db; }
+    .address-card.default { border-color: var(--dark); }
+
+    .address-type { font-size: 13px; font-weight: 900; margin-bottom: 4px; display: flex; gap: 8px; align-items: center; }
+    .address-line { font-size: 13px; color: var(--gray); line-height: 1.6; }
+
+    /* ── PRIVACY GRID ── */
+    .privacy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .privacy-card {
+      border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      transition: all .15s; cursor: pointer;
+    }
+
+    .privacy-card:hover { border-color: var(--dark); }
+    .privacy-card.selected { border-color: var(--red); background: var(--red-light); }
+
+    .privacy-card-icon { font-size: 24px; margin-bottom: 8px; }
+    .privacy-card-title { font-size: 13px; font-weight: 900; margin-bottom: 4px; }
+    .privacy-card.selected .privacy-card-title { color: var(--red); }
+    .privacy-card-desc { font-size: 12px; color: var(--gray); line-height: 1.5; }
+
+    /* ── DATA EXPORT ── */
+    .data-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 0; border-bottom: 1px solid var(--border);
+    }
+
+    .data-item:last-child { border-bottom: none; }
+    .data-label { font-size: 14px; font-weight: 700; }
+    .data-sub { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    /* ── DANGER ZONE ── */
+    .danger-zone {
+      border: 1px solid #fecaca; border-radius: 14px;
+      padding: 20px 24px; background: #fff5f5; margin-top: 8px;
+    }
+
+    .danger-title { font-size: 14px; font-weight: 900; color: #991b1b; margin-bottom: 6px; }
+    .danger-sub { font-size: 13px; color: #b91c1c; margin-bottom: 14px; line-height: 1.6; }
+
+    /* ── SAVE BAR ── */
+    .save-bar {
+      position: sticky; bottom: 0;
+      background: rgba(255,255,255,.95);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; border-radius: 0 0 16px 16px;
+    }
+
+    .save-status { font-size: 13px; color: var(--gray); font-weight: 700; }
+    .save-status.saved { color: var(--green); }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.5); z-index: 100;
+      align-items: center; justify-content: center;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--white); border-radius: 20px;
+      padding: 28px; width: 100%; max-width: 440px;
+      margin: 16px; box-shadow: 0 25px 60px rgba(0,0,0,.2);
+    }
+
+    .modal-title { font-size: 18px; font-weight: 900; margin-bottom: 20px; }
+
+    .modal-footer {
+      display: flex; justify-content: flex-end; gap: 10px;
+      margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);
+    }
+
+    /* ── VERIFICATION BANNER ── */
+    .verify-banner {
+      background: var(--amber-light); border: 1px solid #fde68a;
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; gap: 12px; align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .verify-banner-icon { font-size: 20px; flex-shrink: 0; }
+    .verify-banner-text { font-size: 13px; font-weight: 700; color: #92400e; }
+    .verify-banner-text a { color: var(--amber); cursor: pointer; }
+
+    @media (max-width: 860px) {
+      .page-wrap { grid-template-columns: 1fr; padding: 0 20px 40px; }
+      .settings-nav { position: static; display: flex; flex-wrap: wrap; gap: 4px; padding: 12px; border-radius: 12px; }
+      .nav-profile { display: none; }
+      .nav-section-label { display: none; }
+      .nav-item { padding: 8px 12px; border-left: none; border-radius: 8px; font-size: 12px; }
+      .nav-item.active { background: var(--red); color: #fff; }
+      .nav-divider { display: none; }
+      .nav-danger { padding: 8px 12px; border-radius: 8px; font-size: 12px; }
+      .form-row { grid-template-columns: 1fr; }
+      .privacy-grid { grid-template-columns: 1fr; }
+      header { padding: 0 20px; }
+    }
+
+
+    
+  .hw-rail{} @media(max-width:640px){.hw-rail{display:none!important}}
+</style>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header style="background:#14532d;height:60px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;border-bottom:1px solid rgba(255,255,255,.1)">
+    <a href="property-owner-dashboard.html" style="display:flex;align-items:center;gap:10px;text-decoration:none">
+      <div style="width:32px;height:32px;border-radius:9px;background:#16a34a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff">PP</div>
+      <div style="font-size:17px;font-weight:900;color:#fff"><span style="color:#86efac">Property</span> Pros</div>
+    </a>
+    <div style="display:flex;align-items:center;gap:6px">
+      <a href="property-owner-notifications.html" style="position:relative;width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#9ca3af">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>
+        <div style="position:absolute;top:6px;right:6px;width:8px;height:8px;background:#dc2626;border-radius:50%;border:2px solid #14532d"></div>
+      </a>
+      <div onclick="toggleHwMenu()" style="width:34px;height:34px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;cursor:pointer;border:2px solid rgba(255,255,255,.15)">MS</div>
+      <button id="hw-hamburger" onclick="toggleHwMenu()" style="width:38px;height:38px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:pointer;background:transparent;border:none">
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+        <span style="display:block;width:20px;height:2px;background:#9ca3af;border-radius:2px"></span>
+      </button>
+    </div>
+  </header>
+
+  <div id="hw-overlay" onclick="closeHwMenu()" style="display:none;position:fixed;inset:0;top:60px;background:rgba(0,0,0,.4);z-index:98"></div>
+
+  <div id="hw-drawer" style="display:none;position:fixed;top:60px;right:0;width:280px;bottom:0;background:#14532d;border-left:1px solid rgba(255,255,255,.08);z-index:99;flex-direction:column;padding:12px;box-shadow:-8px 0 32px rgba(0,0,0,.3);overflow-y:auto">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Main</div>
+      <a href="property-owner-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Dashboard</a>
+      <a href="property-owner-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:16px;height:16px"></i> My Projects</a>
+      <a href="property-owner-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Messages</a>
+      <a href="saved-pros.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bookmark" style="width:16px;height:16px"></i> Saved Pros</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Account</div>
+      <a href="property-owner-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:16px;height:16px"></i> Notifications</a>
+      <a href="property-owner-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:16px;height:16px"></i> Billing</a>
+      <a href="property-owner-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#16a34a;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:16px;height:16px"></i> Settings</a>
+        <div class="hw-drawer-footer" style="margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)">
+        <div class="hw-drawer-user" style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:6px">
+          <div class="hw-drawer-avatar" style="width:36px;height:36px;border-radius:50%;background:#16a34a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;flex-shrink:0">··</div>
+          <div>
+            <div class="hw-drawer-username" style="font-size:13px;font-weight:800;color:#fff">&nbsp;</div>
+            <div class="hw-drawer-role" style="font-size:11px;color:#86efac;font-weight:700">Property Owner</div>
+          </div>
+        </div>
+        <a href="login.html" class="hw-drawer-logout" data-logout style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:800;color:#f87171;text-decoration:none"><i data-lucide="log-out" style="width:16px;height:16px"></i> Log out</a>
+      </div>
+</div>
+
+  <!-- PAGE -->
+  <div style="flex:1;background:var(--bg)">
+  <div class="hw-layout" style="display:flex;align-items:flex-start">
+    <aside class="hw-rail" style="width:220px;flex-shrink:0;background:#14532d;padding:18px 12px;position:sticky;top:60px;height:calc(100vh - 60px);overflow-y:auto;display:flex;flex-direction:column">
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Main</div>
+      <a href="property-owner-dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Dashboard</a>
+      <a href="property-owner-projects.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="briefcase" style="width:16px;height:16px"></i> My Projects</a>
+      <a href="property-owner-messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Messages</a>
+      <a href="saved-pros.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bookmark" style="width:16px;height:16px"></i> Saved Pros</a>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;color:#86efac;padding:14px 8px 6px">Account</div>
+      <a href="property-owner-notifications.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="bell" style="width:16px;height:16px"></i> Notifications</a>
+      <a href="property-owner-billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:700;color:rgba(255,255,255,.65);text-decoration:none;margin-bottom:2px" onmouseover="this.style.background='rgba(255,255,255,.08)';this.style.color='#fff'" onmouseout="this.style.background='transparent';this.style.color='rgba(255,255,255,.65)'"><i data-lucide="credit-card" style="width:16px;height:16px"></i> Billing</a>
+      <a href="property-owner-settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:9px;font-size:13px;font-weight:800;color:#fff;background:#16a34a;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:16px;height:16px"></i> Settings</a>
+    </aside>
+    <div style="flex:1;min-width:0"><div class="page-wrap">
+
+    <!-- LEFT NAV -->
+    <div class="settings-nav">
+      <div class="nav-section-label">Account</div>
+      <div class="nav-item active" onclick="switchTab('profile', this)">
+        <span class="nav-icon"><i data-lucide="user" style="width:16px;height:16px"></i></span> Profile
+      </div>
+      <div class="nav-item" onclick="switchTab('addresses', this)">
+        <span class="nav-icon">📍</span> Addresses
+      </div>
+      <div class="nav-item" onclick="switchTab('notifications', this)">
+        <span class="nav-icon"><i data-lucide="bell" style="width:16px;height:16px"></i></span> Notifications
+        <div class="nav-badge-dot"></div>
+      </div>
+
+      <div class="nav-section-label">Payments</div>
+      <div class="nav-item" onclick="switchTab('payments', this)">
+        <span class="nav-icon">💳</span> Linked payments
+      </div>
+
+      <div class="nav-section-label">Privacy & Security</div>
+      <div class="nav-item" onclick="switchTab('privacy', this)">
+        <span class="nav-icon">🔒</span> Privacy
+      </div>
+      <div class="nav-item" onclick="switchTab('security', this)">
+        <span class="nav-icon"><i data-lucide="shield" style="width:18px;height:18px;color:var(--green)"></i></span> Security
+      </div>
+      <div class="nav-item" onclick="switchTab('connected', this)">
+        <span class="nav-icon">🔗</span> Connected accounts
+      </div>
+
+      <div class="nav-section-label">Data</div>
+      <div class="nav-item" onclick="switchTab('data', this)">
+        <span class="nav-icon">📦</span> My data
+      </div>
+
+      <div class="nav-divider"></div>
+      <div class="nav-danger" onclick="openModal('deleteModal')">
+        <span class="nav-icon">🗑️</span> Delete account
+      </div>
+      <div style="height:8px"></div>
+    </div>
+
+    <!-- MAIN SETTINGS -->
+    <div class="settings-main">
+      <div class="page-header">
+        <div class="page-title" id="page-title">Profile</div>
+        <div class="page-sub" id="page-sub">Manage how you appear to pros and keep your info up to date.</div>
+      </div>
+
+      <!-- ═══ PROFILE TAB ═══ -->
+      <div class="tab-section active" id="tab-profile">
+
+        <div class="settings-card">
+          <div class="card-body">
+            <div class="avatar-section">
+              <div class="avatar-big" id="ho-avatar">
+                ··
+                <div class="avatar-verified" id="ho-avatar-verified" style="display:none">✓</div>
+              </div>
+              <div class="avatar-actions">
+                <div class="avatar-name" id="ho-avatar-name">&nbsp;</div>
+                <div class="avatar-meta" id="ho-avatar-meta">&nbsp;</div>
+                <div class="avatar-btns">
+                  <button class="btn btn-sm" onclick="document.getElementById('ho-avatar-file').click()">Change photo</button>
+                  <input type="file" id="ho-avatar-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="ppUploadAvatar(this)">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">First name</label>
+                <input class="form-input" type="text" id="ho-first" placeholder="First name" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Last name</label>
+                <input class="form-input" type="text" id="ho-last" placeholder="Last name" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Display name <span class="optional">(shown to pros)</span></label>
+              <input class="form-input" type="text" id="ho-display" placeholder="e.g. Maria S." />
+              <div class="input-hint">Pros see this name on your project postings and messages. Your full name stays private.</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">About you <span class="optional">(optional)</span></label>
+              <textarea class="form-input" id="ho-bio" placeholder="Tell pros a bit about your property and what you're looking for. This helps them give you better quotes..."></textarea>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Email address</label>
+                <input class="form-input" type="email" id="ho-email" readonly title="Your login email can't be changed here" style="background:var(--bg);cursor:not-allowed" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Phone number <span class="optional">(optional)</span></label>
+                <input class="form-input" type="tel" id="ho-phone" placeholder="(401) 555-0000" />
+                <div class="input-hint">Only shared with pros after they quote your project.</div>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">City</label>
+                <input class="form-input" type="text" id="ho-city" placeholder="City" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">State</label>
+                <select class="form-input" id="ho-state">
+                  <option value="">Select…</option>
+                  <option>Rhode Island</option>
+                  <option>Massachusetts</option>
+                  <option>Connecticut</option>
+                  <option>Maine</option>
+                  <option>New Hampshire</option>
+                  <option>Vermont</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Preferred contact method</label>
+              <select class="form-input" id="ho-contact">
+                <option value="in_app">In-app message (recommended)</option>
+                <option value="email">Email</option>
+                <option value="phone">Phone call</option>
+                <option value="text">Text message</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn" onclick="ppDiscardProfile()">Cancel</button>
+            <button class="btn btn-red" onclick="saveChanges()">Save changes</button>
+          </div>
+        </div>
+
+        <!-- ID VERIFICATION -->
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Identity verification</div>
+              <div class="card-sub">Verified property owners get faster responses and more quotes from top-rated pros.</div>
+            </div>
+            <span class="badge" id="ho-verify-badge"><i data-lucide="shield" style="width:10px;height:10px"></i> —</span>
+          </div>
+          <div class="card-body">
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px">
+              <div id="ho-verify-email" style="border-radius:12px;padding:14px;text-align:center">
+                <div style="font-size:22px;margin-bottom:6px" class="vt-icon">—</div>
+                <div style="font-size:12px;font-weight:800" class="vt-label">Email</div>
+              </div>
+              <div id="ho-verify-phone" style="border-radius:12px;padding:14px;text-align:center">
+                <div style="font-size:22px;margin-bottom:6px" class="vt-icon">—</div>
+                <div style="font-size:12px;font-weight:800" class="vt-label">Phone</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ ADDRESSES TAB ═══ -->
+      <div class="tab-section" id="tab-addresses">
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Saved addresses</div>
+              <div class="card-sub">Add property addresses so pros know where to send quotes.</div>
+            </div>
+            <button class="btn btn-sm btn-red" onclick="switchTab('addresses', document.querySelector('.nav-item[onclick*=addresses]'));document.getElementById('ho-addr-street').focus()">Edit address</button>
+          </div>
+          <div class="card-body">
+
+            <div id="ho-addr-list">
+              <div class="address-card default">
+                <div>
+                  <div class="address-type"><i data-lucide="home" style="width:14px;height:14px"></i> Primary residence <span class="badge badge-green">Default</span></div>
+                  <div class="address-line" id="ho-addr-primary">No address on file yet.</div>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:14px;padding:16px;background:var(--blue-light);border:1px solid #bfdbfe;border-radius:12px;font-size:13px;font-weight:700;color:var(--blue)">
+              💡 This is the address on your account. Update it in the “Default project address” card below — it pre-fills your project posts.
+            </div>
+          </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📍 Default project address</div>
+              <div class="card-sub">Pre-fills when you post a project — you can change it per post.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Street address</label>
+                <input class="form-input" type="text" id="ho-addr-street" data-pp-address placeholder="Street address" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Unit / Apt <span class="optional">(optional)</span></label>
+                <input class="form-input" type="text" id="ho-addr-unit" placeholder="Unit, Apt..." />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">City</label>
+                <input class="form-input" type="text" id="ho-addr-city" placeholder="City" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">ZIP code</label>
+                <input class="form-input" type="text" id="ho-addr-zip" placeholder="ZIP code" />
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--bg);border-radius:10px;margin-top:4px">
+              <div style="font-size:18px">🔒</div>
+              <div style="font-size:12px;font-weight:700;color:var(--gray);line-height:1.6">Your full address is only shared with a pro <strong>after you accept their price</strong>. Pros browsing posts only see your city and neighbourhood.</div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn btn-sm" style="background:#16a34a;color:#fff;border-color:#16a34a" onclick="ppSaveAddress(this)">Save address</button>
+          </div>
+        </div>
+
+        </div>
+
+      </div>
+
+      <!-- ═══ NOTIFICATIONS TAB ═══ -->
+      <div class="tab-section" id="tab-notifications">
+
+        <div class="verify-banner">
+          <div class="verify-banner-icon">📧</div>
+          <div class="verify-banner-text">
+            Tip: add our sending address to your contacts so notifications never land in spam.
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Project & quote notifications</div>
+              <div class="card-sub">Get notified when pros respond to your projects.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">New quote received</div>
+                <div class="toggle-sub">When a pro sends a quote on one of your projects</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Pro viewed my project</div>
+                <div class="toggle-sub">When a verified pro opens and views your project listing</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Quote expiring soon</div>
+                <div class="toggle-sub">Reminder when a pro's quote is about to expire</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Project closed reminder</div>
+                <div class="toggle-sub">Reminder if your project hasn't been awarded after 7 days</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">📅 Booking notifications</div>
+              <div class="card-sub">Stay in the loop once you accept a pro's quote.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Job booked confirmation</div>
+                <div class="toggle-sub">When you accept a pro's quote and the booking is confirmed</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Messages & activity</div>
+              <div class="card-sub">Stay on top of conversations with pros.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">New message from a pro</div>
+                <div class="toggle-sub">When a pro replies to your message or sends a new one</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Job scheduled reminder</div>
+                <div class="toggle-sub">Day-before reminder of an upcoming job you've booked</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Review reminder</div>
+                <div class="toggle-sub">Prompt to rate a pro after a job is marked complete</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Platform & marketing</div>
+              <div class="card-sub">Tips, seasonal reminders, and Property Pros updates.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Seasonal home care tips</div>
+                <div class="toggle-sub">Timely reminders for gutter cleaning, winterizing, spring prep, etc.</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">New pros in my area</div>
+                <div class="toggle-sub">When a top-rated pro joins Property Pros near your location</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Product updates & news</div>
+                <div class="toggle-sub">New features and improvements to Property Pros</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Delivery channels</div>
+              <div class="card-sub">Choose how you want to receive notifications.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">In-app notifications</div>
+                <div class="toggle-sub">Alerts inside the Property Pros app</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Email notifications</div>
+                <div class="toggle-sub" id="ho-email-channel-sub">Sent to your account email</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Desktop notifications</div>
+                <div class="toggle-sub">Browser desktop alerts for new messages</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ PRIVACY TAB ═══ -->
+      <div class="tab-section" id="tab-privacy">
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Customer review visibility</div>
+              <div class="card-sub">Control whether pros can see your customer review on your project posts.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="privacy-grid">
+              <div class="privacy-card selected" onclick="selectPrivacy(this)">
+                <div class="privacy-card-icon">🔓</div>
+                <div class="privacy-card-title">Visible to all pros</div>
+                <div class="privacy-card-desc">Pros can see your customer review on your project posts — helps them feel confident responding quickly.</div>
+              </div>
+              <div class="privacy-card" onclick="selectPrivacy(this)">
+                <div class="privacy-card-icon">🔒</div>
+                <div class="privacy-card-title">Private — hidden from pros</div>
+                <div class="privacy-card-desc">Your customer review is hidden. Pros can still quote your projects but may be less likely to respond without verification.</div>
+              </div>
+            </div>
+            <div style="margin-top:14px;font-size:13px;color:var(--gray);font-weight:700;line-height:1.6">
+              💡 Property Owners with a visible customer review receive up to 40% more quotes — pros respond faster when they can verify reliability.
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Contact info visibility</div>
+              <div class="card-sub">Control when pros can see your phone number and email.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Show phone number to pros</div>
+                <div class="toggle-sub">Only shared after a pro submits a quote — never before</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Allow pros to message me directly</div>
+                <div class="toggle-sub">Pros you haven't contacted can send you an intro message</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Show my neighborhood (not full address)</div>
+                <div class="toggle-sub">Pros see "Cranston, RI" on your profile — not your street address</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Rating & review settings</div>
+              <div class="card-sub">Manage how ratings and reviews work for your account.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Allow pros to rate me</div>
+                <div class="toggle-sub">Pros can leave a rating on your account after completing a job</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Make my ratings public</div>
+                <div class="toggle-sub">Your customer rating score is visible on your profile page</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Anonymous ratings</div>
+                <div class="toggle-sub">Ratings from pros won't show their name until both sides have rated</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ SECURITY TAB ═══ -->
+      <div class="tab-section" id="tab-security">
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Change password</div>
+              <div class="card-sub">Use a strong, unique password to protect your account.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Current password</label>
+              <input class="form-input" type="password" placeholder="••••••••" id="cur-pw" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">New password</label>
+                <input class="form-input" type="password" placeholder="At least 8 characters" id="new-pw" oninput="checkPwStrength()" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Confirm new password</label>
+                <input class="form-input" type="password" placeholder="••••••••" id="conf-pw" />
+              </div>
+            </div>
+            <div id="pw-strength" style="display:none;margin-top:8px">
+              <div style="display:flex;gap:4px;margin-bottom:4px">
+                <div style="flex:1;height:4px;border-radius:999px;background:var(--border)" id="pw-bar-1"></div>
+                <div style="flex:1;height:4px;border-radius:999px;background:var(--border)" id="pw-bar-2"></div>
+                <div style="flex:1;height:4px;border-radius:999px;background:var(--border)" id="pw-bar-3"></div>
+                <div style="flex:1;height:4px;border-radius:999px;background:var(--border)" id="pw-bar-4"></div>
+              </div>
+              <div id="pw-label" style="font-size:12px;font-weight:700;color:var(--gray)">Enter a password</div>
+            </div>
+          </div>
+          <div class="card-footer">
+            <button class="btn" onclick="document.getElementById('cur-pw').value='';document.getElementById('new-pw').value='';document.getElementById('conf-pw').value='';checkPwStrength()">Cancel</button>
+            <button class="btn btn-red" id="ho-update-pw" onclick="ppChangePassword()">Update password</button>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Two-factor authentication</div>
+              <div class="card-sub">Add a second layer of security: we email you a 6-digit code at each login.</div>
+            </div>
+            <span class="badge badge-amber" id="twofa-badge">Not enabled</span>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Two-step verification by email</div>
+                <div class="toggle-sub" id="twofa-sub">Receive a one-time code by email each time you log in</div>
+              </div>
+              <button class="toggle off" id="twofa-toggle" onclick="ppTwofaToggle()"></button>
+            </div>
+            <div id="twofa-confirm" style="display:none;margin-top:12px;padding:14px;border:1px solid #e5e7eb;border-radius:10px;background:#fafafa">
+              <div style="font-size:13px;font-weight:800;margin-bottom:8px">Click to receive a 6-digit code by email, then enter it below.</div>
+              <button class="btn btn-sm" id="twofa-send-btn" type="button" onclick="ppTwofaSendCode(this)" style="margin-bottom:12px">Email me a code</button>
+              <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <input class="form-input" id="twofa-code" inputmode="numeric" maxlength="6" placeholder="123456" style="width:130px;letter-spacing:3px;font-weight:800" />
+                <button class="btn btn-sm btn-red" onclick="ppTwofaConfirm()">Verify &amp; turn on</button>
+                <button class="btn btn-sm" onclick="ppTwofaCancel()">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Active sessions</div>
+              <div class="card-sub">Devices currently logged in to your account.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="ho-sessions" style="display:flex;flex-direction:column;gap:12px">
+              <div style="font-size:13px;color:var(--gray);font-weight:700;padding:8px 0">Loading sessions…</div>
+            </div>
+            <div style="margin-top:14px;text-align:right">
+              <button class="btn btn-sm btn-danger" id="ho-revoke-others" onclick="ppRevokeOtherSessions(this)" style="display:none">Sign out all other devices</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="danger-zone">
+          <div class="danger-title">Danger zone</div>
+          <div class="danger-sub">Deleting your account is permanent. All your projects, messages, and saved pros will be removed and cannot be recovered.</div>
+          <button class="btn btn-sm btn-danger" onclick="openModal('deleteModal')">Delete my account</button>
+        </div>
+
+      </div>
+
+      <!-- ═══ CONNECTED ACCOUNTS TAB ═══ -->
+      <div class="tab-section" id="tab-connected">
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Connected accounts</div>
+              <div class="card-sub">Sign in faster and share info between services.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="connected-row">
+              <div class="connected-left">
+                <div class="connected-icon">🌐</div>
+                <div>
+                  <div class="connected-name">Google</div>
+                  <div class="connected-meta" id="ho-google-meta">—</div>
+                </div>
+              </div>
+              <a id="ho-google-action" href="/api/auth/google" class="btn btn-sm">Connect</a>
+            </div>
+            <div class="connected-row">
+              <div class="connected-left">
+                <div class="connected-icon">🔑</div>
+                <div>
+                  <div class="connected-name">Email &amp; password</div>
+                  <div class="connected-meta" id="ho-password-meta">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ LINKED PAYMENTS TAB ═══ -->
+      <div class="tab-section" id="tab-payments">
+
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Linked payments</div>
+              <div class="card-sub">Link the payment apps you use. In Messages, the Send button lets you pay your pro directly — you'll only see the methods your pro accepts.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div style="border:1px solid var(--border, #e5e7eb);border-radius:12px;padding:16px;margin-bottom:14px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:4px">
+                <div>
+                  <div class="connected-name">Credit / debit card</div>
+                  <div class="connected-meta" id="pl-cards-meta">Save a card to send payments in one tap from Messages.</div>
+                </div>
+                <button class="btn btn-sm btn-red" onclick="ppAddSendCard(this)">+ Add card</button>
+              </div>
+              <div id="pl-cards-host"></div>
+              <div style="font-size:12px;color:var(--gray);font-weight:600;margin-top:8px">Processed by Stripe — your card number is never stored on Property Pros. Card payments go straight to your pro's debit card.</div>
+            </div>
+
+            <div class="connected-row">
+              <div class="connected-left">
+                <div>
+                  <div class="connected-name">Apple Pay</div>
+                  <div class="connected-meta" id="pl-apple_pay-meta">Not linked</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+                <input class="form-input" id="pl-apple_pay-input" placeholder="Phone or email" style="max-width:210px;padding:8px 12px;font-size:13px" />
+                <button class="btn btn-sm btn-red" onclick="ppSaveLink('apple_pay', this)">Link</button>
+                <button class="btn btn-sm" id="pl-apple_pay-unlink" style="display:none" onclick="ppUnlinkPay('apple_pay', this)">Unlink</button>
+              </div>
+            </div>
+            <div class="connected-row">
+              <div class="connected-left">
+                <div>
+                  <div class="connected-name">Venmo</div>
+                  <div class="connected-meta" id="pl-venmo-meta">Not linked</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+                <input class="form-input" id="pl-venmo-input" placeholder="@username" style="max-width:210px;padding:8px 12px;font-size:13px" />
+                <button class="btn btn-sm btn-red" onclick="ppSaveLink('venmo', this)">Link</button>
+                <button class="btn btn-sm" id="pl-venmo-unlink" style="display:none" onclick="ppUnlinkPay('venmo', this)">Unlink</button>
+              </div>
+            </div>
+            <div class="connected-row">
+              <div class="connected-left">
+                <div>
+                  <div class="connected-name">Zelle</div>
+                  <div class="connected-meta" id="pl-zelle-meta">Not linked</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+                <input class="form-input" id="pl-zelle-input" placeholder="Phone or email enrolled with Zelle" style="max-width:210px;padding:8px 12px;font-size:13px" />
+                <button class="btn btn-sm btn-red" onclick="ppSaveLink('zelle', this)">Link</button>
+                <button class="btn btn-sm" id="pl-zelle-unlink" style="display:none" onclick="ppUnlinkPay('zelle', this)">Unlink</button>
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--gray);font-weight:600;margin-top:12px;line-height:1.6">
+              🔒 Your handles are only shown to pros you already have a conversation with. Payments in these apps happen app-to-app — Property Pros never holds this money.
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ═══ DATA TAB ═══ -->
+      <div class="tab-section" id="tab-data">
+        
+        <div class="settings-card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Cookies & tracking</div>
+              <div class="card-sub">Control how we use data to personalize your experience.</div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Essential cookies</div>
+                <div class="toggle-sub">Required for the platform to work — cannot be disabled</div>
+              </div>
+              <button class="toggle" disabled style="opacity:.5;cursor:not-allowed"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Analytics & performance</div>
+                <div class="toggle-sub">Helps us understand how people use Property Pros to make it better</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Personalization</div>
+                <div class="toggle-sub">Used to recommend relevant pros and services based on your history</div>
+              </div>
+              <button class="toggle" onclick="this.classList.toggle('off')"></button>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">Marketing & advertising</div>
+                <div class="toggle-sub">Used for targeted ads outside of Property Pros (we don't run ads in-app)</div>
+              </div>
+              <button class="toggle off" onclick="this.classList.toggle('off')"></button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+<!-- PLUS TAB PANEL -->
+
+
+    </div>
+  </div></div>
+  </div>
+
+
+  <!-- DELETE ACCOUNT MODAL -->
+  <div class="modal-overlay" id="deleteModal">
+    <div class="modal">
+      <div class="modal-title">Delete your account?</div>
+      <div style="background:var(--red-light);border:1px solid #fecaca;border-radius:12px;padding:16px;margin-bottom:20px">
+        <div style="font-size:14px;font-weight:800;color:#991b1b;margin-bottom:6px">⚠️ This cannot be undone</div>
+        <div style="font-size:13px;color:#b91c1c;line-height:1.7">All your projects, messages, saved pros, and account history will be permanently deleted. Active quote requests will be cancelled.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type DELETE to confirm</label>
+        <input class="form-input" type="text" placeholder="DELETE" id="delete-confirm" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('deleteModal')">Keep my account</button>
+        <button class="btn" style="background:#991b1b;color:#fff;border-color:#991b1b" id="ho-delete-btn">Yes, delete everything</button>
+      </div>
+    </div>
+  </div>
+
+      <div class="form-group">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;text-transform:none;letter-spacing:0">
+          <input type="checkbox" style="width:16px;height:16px" />
+          Set as default address
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('addAddressModal')">Cancel</button>
+        <button class="btn btn-red" onclick="closeModal('addAddressModal')">Save address</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tabMeta = {
+      profile:       { title: 'Profile',             sub: 'Manage how you appear to pros and keep your info up to date.' },
+      addresses:     { title: 'Saved addresses',      sub: 'Manage property addresses used in your project postings.' },
+      notifications: { title: 'Notifications',        sub: 'Choose what you hear about and how you want to be reached.' },
+      payments:      { title: 'Linked payments',      sub: 'Link Apple Pay, Venmo, and Zelle to pay your pro straight from chat.' },
+      privacy:       { title: 'Privacy settings',     sub: 'Control what pros can see and how your data is used.' },
+      security:      { title: 'Security',             sub: 'Manage your password, 2FA, and active sessions.' },
+      connected:     { title: 'Connected accounts',   sub: 'Link third-party accounts for faster sign-in.' },
+      data:          { title: 'Your data',            sub: 'Download your data or manage cookies and tracking.' },
+    };
+
+    function switchTab(tab, el) {
+      document.querySelectorAll('.tab-section').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      el.classList.add('active');
+      const meta = tabMeta[tab];
+      if (meta) {
+        document.getElementById('page-title').textContent = meta.title;
+        document.getElementById('page-sub').textContent = meta.sub;
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    document.querySelectorAll('.modal-overlay').forEach(o => {
+      o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+    });
+
+    function selectPrivacy(el) {
+      document.querySelectorAll('.privacy-card').forEach(c => c.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+
+    function saveChanges() {
+      const btn = event.target;
+      const orig = btn.textContent;
+      btn.textContent = '✓ Saved!';
+      btn.style.background = 'var(--green)';
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.style.background = '';
+      }, 2000);
+    }
+
+    function checkPwStrength() {
+      const pw = document.getElementById('new-pw').value;
+      const wrap = document.getElementById('pw-strength');
+      wrap.style.display = pw ? 'block' : 'none';
+      let score = 0;
+      if (pw.length >= 8) score++;
+      if (/[A-Z]/.test(pw)) score++;
+      if (/[0-9]/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+      const colors = ['', 'var(--red)', 'var(--amber)', 'var(--amber)', 'var(--green)'];
+      const labels = ['', 'Weak', 'Fair', 'Good', 'Strong'];
+      const labelColors = ['', 'var(--red)', 'var(--amber)', 'var(--amber)', 'var(--green)'];
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById('pw-bar-' + i).style.background = i <= score ? colors[score] : 'var(--border)';
+      }
+      const lbl = document.getElementById('pw-label');
+      lbl.textContent = labels[score] || 'Enter a password';
+      lbl.style.color = labelColors[score] || 'var(--gray)';
+    }
+
+    // Close user dropdown when clicking outside
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.user-pill')) {
+        document.querySelectorAll('.user-dropdown').forEach(d => d.style.display = 'none');
+      }
+    });
+  
+    lucide.createIcons();
+  </script>
+  <script>
+  function toggleHwMenu() {
+    const drawer = document.getElementById('hw-drawer');
+    const overlay = document.getElementById('hw-overlay');
+    const isOpen = drawer.style.display === 'flex';
+    drawer.style.display = isOpen ? 'none' : 'flex';
+    overlay.style.display = isOpen ? 'none' : 'block';
+    document.body.style.overflow = isOpen ? '' : 'hidden';
+  }
+  function closeHwMenu() {
+    document.getElementById('hw-drawer').style.display = 'none';
+    document.getElementById('hw-overlay').style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  </script>
+  </div><!-- /page outer -->
+  <script>
+  function showSavedToast(btn, msg) {
+    const orig = btn.textContent;
+    btn.textContent = '✓ ' + msg;
+    btn.style.background = '#16a34a';
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.background = '';
+    }, 2500);
+  }
+  </script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/address.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script src="/assets/app/pay.js"></script>
+  <script src="/assets/app/paylinks.js"></script>
+  <script>
+    // ── Real settings wiring: profile → DB (auth/me), everything else → the
+    //    notification_preferences matrix under a namespaced _settings key. ──
+    (function () {
+      var PREFS = {}, SETTINGS = {}, loadedUser = null;
+      function $(id) { return document.getElementById(id); }
+      function initials(n) { n = (n || '').trim(); if (!n) return '··'; var p = n.split(/\s+/); return (p.length > 1 ? (p[0][0] + p[1][0]) : p[0].slice(0, 2)).toUpperCase(); }
+      function slug(s) { return (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+      function toast(m, t) { if (window.PP && PP.ui && PP.ui.toast) PP.ui.toast(m, t); }
+
+      function managedToggles() {
+        return Array.prototype.slice.call(document.querySelectorAll(
+          '#tab-notifications .toggle, #tab-privacy .toggle, #tab-security .toggle:not(#twofa-toggle), #tab-data .toggle'));
+      }
+      function toggleKey(t) {
+        var row = t.closest('.toggle-row'); var lbl = row && row.querySelector('.toggle-label');
+        return 't_' + slug(lbl ? lbl.textContent : 'x');
+      }
+      function parseName(full) {
+        full = (full || '').trim(); if (!full) return { first: '', last: '' };
+        var p = full.split(/\s+/); return { first: p.slice(0, -1).join(' ') || p[0], last: p.length > 1 ? p[p.length - 1] : '' };
+      }
+
+      function setVerifyTile(el, ok, okLabel, noLabel) {
+        if (!el) return;
+        el.style.background = ok ? 'var(--green-light)' : 'var(--bg)';
+        el.style.border = ok ? '1px solid #bbf7d0' : '1px solid var(--border)';
+        var i = el.querySelector('.vt-icon'), l = el.querySelector('.vt-label');
+        if (i) i.textContent = ok ? '✅' : '—';
+        if (l) { l.textContent = ok ? okLabel : noLabel; l.style.color = ok ? 'var(--green)' : 'var(--gray)'; }
+      }
+
+      window.ppDiscardProfile = function () {
+        if (loadedUser) { fillProfile(loadedUser); PP.ui.toast('Changes discarded'); }
+      };
+
+      function fillProfile(u) {
+        var nm = parseName(u.full_name);
+        if ($('ho-first')) $('ho-first').value = SETTINGS.first != null ? SETTINGS.first : nm.first;
+        if ($('ho-last')) $('ho-last').value = SETTINGS.last != null ? SETTINGS.last : nm.last;
+        if ($('ho-display')) $('ho-display').value = SETTINGS.display || '';
+        if ($('ho-bio')) $('ho-bio').value = SETTINGS.bio || '';
+        if ($('ho-email')) $('ho-email').value = u.email || '';
+        if ($('ho-phone')) $('ho-phone').value = u.phone || '';
+        // Parse the saved account address so street/city/state/ZIP prefill even when the
+        // structured settings fields were never saved (e.g. right after signup).
+        var pa = (PP.address && PP.address.parseUS) ? PP.address.parseUS(u.address) : {};
+        if ($('ho-city')) $('ho-city').value = SETTINGS.city || pa.city || '';
+        if ($('ho-state')) $('ho-state').value = SETTINGS.state || pa.state || '';
+        if ($('ho-contact')) $('ho-contact').value = SETTINGS.contact || 'in_app';
+        var name = u.full_name || (u.email || '').split('@')[0] || 'Account';
+        if ($('ho-avatar')) {
+          if (u.avatar_key) {
+            $('ho-avatar').childNodes[0].nodeValue = '';
+            $('ho-avatar').style.backgroundImage = 'url(' + PP.api.fileUrl(u.avatar_key) + ')';
+            $('ho-avatar').style.backgroundSize = 'cover';
+            $('ho-avatar').style.backgroundPosition = 'center';
+          } else {
+            $('ho-avatar').childNodes[0].nodeValue = initials(name);
+          }
+        }
+        applyTwofaState(!!u.twofa_enabled);
+        if ($('ho-avatar-name')) $('ho-avatar-name').textContent = name;
+        var since = u.created_at ? new Date(u.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
+        var loc = SETTINGS.city || u.address || '';
+        if ($('ho-avatar-meta')) $('ho-avatar-meta').textContent = (since ? 'Member since ' + since : 'Member') + (loc ? ' · ' + loc : '');
+        var v = !!u.email_verified;
+        if ($('ho-avatar-verified')) $('ho-avatar-verified').style.display = v ? '' : 'none';
+        var badge = $('ho-verify-badge');
+        if (badge) { badge.className = 'badge ' + (v ? 'badge-green' : 'badge-amber'); badge.innerHTML = '<i data-lucide="shield" style="width:10px;height:10px"></i> ' + (v ? 'Email verified' : 'Unverified'); }
+        setVerifyTile($('ho-verify-email'), v, 'Email verified', 'Email not verified — click to resend');
+        // Unverified email tile becomes a real action: click to resend the verification link.
+        var evt = $('ho-verify-email');
+        if (evt) {
+          evt.style.cursor = v ? 'default' : 'pointer';
+          evt.onclick = v ? null : async function () {
+            try {
+              await PP.api.auth.resendVerification();
+              PP.ui.toast('✓ Verification email sent — check your inbox');
+            } catch (e) { PP.ui.toast(e.message || 'Could not send', 'error'); }
+          };
+        }
+        var echanSub = $('ho-email-channel-sub');
+        if (echanSub && u.email) echanSub.textContent = 'Sent to ' + u.email;
+        setVerifyTile($('ho-verify-phone'), !!u.phone, 'Phone on file', 'No phone added');
+        // Addresses tab
+        if ($('ho-addr-primary')) $('ho-addr-primary').innerHTML = u.address ? escapeHtml(u.address) : 'No address on file yet.';
+        if ($('ho-addr-street') && !$('ho-addr-street').value) $('ho-addr-street').value = SETTINGS.addr_street || pa.street || u.address || '';
+        if ($('ho-addr-unit')) $('ho-addr-unit').value = SETTINGS.addr_unit || '';
+        if ($('ho-addr-city')) $('ho-addr-city').value = SETTINGS.addr_city || SETTINGS.city || pa.city || '';
+        if ($('ho-addr-zip')) $('ho-addr-zip').value = SETTINGS.addr_zip || pa.zip || '';
+        if (window.lucide) lucide.createIcons();
+      }
+      function escapeHtml(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+      function applyToggles() {
+        managedToggles().forEach(function (t) {
+          var k = toggleKey(t);
+          if (SETTINGS.toggles && typeof SETTINGS.toggles[k] === 'boolean') t.classList.toggle('off', !SETTINGS.toggles[k]);
+        });
+      }
+      function applyPrivacyCards() {
+        var cards = document.querySelectorAll('#tab-privacy .privacy-card');
+        if (!cards.length || (SETTINGS.reviewVisibility !== 'public' && SETTINGS.reviewVisibility !== 'private')) return;
+        cards.forEach(function (c, i) { c.classList.toggle('selected', SETTINGS.reviewVisibility === 'private' ? i === 1 : i === 0); });
+      }
+
+      function collectSettings() {
+        var g = function (id) { return $(id) ? $(id).value : ''; };
+        SETTINGS.first = g('ho-first').trim(); SETTINGS.last = g('ho-last').trim();
+        SETTINGS.display = g('ho-display').trim(); SETTINGS.bio = g('ho-bio').trim();
+        SETTINGS.city = g('ho-city').trim(); SETTINGS.state = g('ho-state'); SETTINGS.contact = g('ho-contact');
+        SETTINGS.addr_street = g('ho-addr-street').trim(); SETTINGS.addr_unit = g('ho-addr-unit').trim();
+        SETTINGS.addr_city = g('ho-addr-city').trim(); SETTINGS.addr_zip = g('ho-addr-zip').trim();
+        SETTINGS.toggles = SETTINGS.toggles || {};
+        managedToggles().forEach(function (t) { SETTINGS.toggles[toggleKey(t)] = !t.classList.contains('off'); });
+        var sel = document.querySelector('#tab-privacy .privacy-card.selected');
+        if (sel) { var cards = Array.prototype.slice.call(document.querySelectorAll('#tab-privacy .privacy-card')); SETTINGS.reviewVisibility = cards.indexOf(sel) === 1 ? 'private' : 'public'; }
+        PREFS._settings = SETTINGS;
+      }
+      async function savePrefsOnly() { collectSettings(); try { await PP.api.notifications.savePreferences(PREFS); } catch (e) {} }
+
+      window.saveChanges = async function () {
+        var btn = document.querySelector('#tab-profile .card-footer .btn-red');
+        collectSettings();
+        var full = (SETTINGS.first + ' ' + SETTINGS.last).trim();
+        var addr = [SETTINGS.city, SETTINGS.state].filter(Boolean).join(', ');
+        try {
+          if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+          await PP.api.auth.updateMe({ full_name: full, phone: ($('ho-phone') ? $('ho-phone').value.trim() : ''), address: addr });
+          await PP.api.notifications.savePreferences(PREFS);
+          if (btn) { btn.textContent = '✓ Saved!'; btn.style.background = 'var(--green)'; }
+          toast('Profile saved');
+          var r = await PP.api.auth.me().catch(function () { return null; });
+          if (r && r.user) { loadedUser = r.user; fillProfile(loadedUser); }
+        } catch (e) { if (btn) btn.textContent = 'Save changes'; toast(e.message || 'Could not save', 'error'); }
+        finally { if (btn) { btn.disabled = false; setTimeout(function () { btn.textContent = 'Save changes'; btn.style.background = ''; }, 2000); } }
+      };
+
+      window.ppSaveAddress = async function (btn) {
+        collectSettings();
+        var parts = [SETTINGS.addr_street, SETTINGS.addr_unit, [SETTINGS.addr_city, SETTINGS.addr_zip].filter(Boolean).join(' ')].filter(Boolean);
+        var addr = parts.join(', ');
+        var orig = btn.textContent;
+        try {
+          btn.disabled = true; btn.textContent = 'Saving…';
+          await PP.api.auth.updateMe({ address: addr });
+          await PP.api.notifications.savePreferences(PREFS);
+          btn.textContent = '✓ Saved';
+          var r = await PP.api.auth.me().catch(function () { return null; });
+          if (r && r.user) { loadedUser = r.user; fillProfile(loadedUser); }
+        } catch (e) { toast(e.message || 'Could not save address', 'error'); btn.textContent = orig; }
+        finally { btn.disabled = false; setTimeout(function () { btn.textContent = 'Save address'; }, 2000); }
+      };
+
+      // ---- Profile photo ----
+      window.ppUploadAvatar = async function (input) {
+        var file = input.files && input.files[0]; if (!file) return; input.value = '';
+        try {
+          var up = await PP.api.upload(file, 'profile');
+          await PP.api.auth.updateMe({ avatar_key: up.key });
+          var av = $('ho-avatar');
+          if (av) {
+            av.childNodes[0].nodeValue = '';
+            av.style.backgroundImage = 'url(' + PP.api.fileUrl(up.key) + ')';
+            av.style.backgroundSize = 'cover'; av.style.backgroundPosition = 'center';
+          }
+          // Update the header/drawer avatar immediately too.
+          if (PP.applyAvatar) PP.applyAvatar(up.key);
+          toast('✓ Photo updated');
+        } catch (e) { toast(e.message || 'Could not upload photo', 'error'); }
+      };
+
+      // ---- Two-factor authentication (email codes) ----
+      function applyTwofaState(on) {
+        var t = $('twofa-toggle'); if (!t) return;
+        t.classList.toggle('off', !on);
+        var badge = $('twofa-badge');
+        if (badge) { badge.className = 'badge ' + (on ? 'badge-green' : 'badge-amber'); badge.textContent = on ? 'Enabled' : 'Not enabled'; }
+        if (on && $('twofa-sub')) $('twofa-sub').textContent = 'On — a code is emailed to you at each sign-in';
+      }
+      function ppTwofaSendCooldown(btn, seconds) {
+        var left = seconds || 10;
+        var orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = left > 0 ? ('Resend in ' + left + 's') : orig;
+        var iv = setInterval(function () {
+          left--;
+          if (left <= 0) { clearInterval(iv); btn.disabled = false; btn.textContent = orig; }
+          else btn.textContent = 'Resend in ' + left + 's';
+        }, 1000);
+      }
+      window.ppTwofaSendCode = async function (btn) {
+        if (btn && btn.disabled) return;
+        if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+        try {
+          var r = await PP.api.auth.twofaSendEnable();
+          if (btn) ppTwofaSendCooldown(btn, (r && r.retry_after) || 10);
+          toast('Code sent to ' + ((r && r.sent_to) || 'your email'));
+          $('twofa-code').focus();
+        } catch (e) {
+          if (e.status === 429 && e.data && e.data.retry_after && btn) {
+            ppTwofaSendCooldown(btn, e.data.retry_after);
+            toast('Please wait before requesting another code', 'warn');
+          } else {
+            if (btn) { btn.disabled = false; btn.textContent = 'Email me a code'; }
+            toast(e.message || 'Could not send the code', 'error');
+          }
+        }
+      };
+      window.ppTwofaToggle = async function () {
+        var t = $('twofa-toggle');
+        if (t.classList.contains('off')) {
+          $('twofa-confirm').style.display = '';
+          $('twofa-code').value = '';
+          var sb = $('twofa-send-btn');
+          if (sb) { sb.disabled = false; sb.textContent = 'Email me a code'; }
+        } else {
+          var pw = prompt('Enter your password to turn off two-factor authentication:');
+          if (!pw) return;
+          try { await PP.api.auth.twofaDisable(pw); applyTwofaState(false); $('twofa-sub').textContent = 'Receive a one-time code by email each time you log in'; toast('Two-factor authentication turned off'); }
+          catch (e) { toast(e.message || 'Could not turn off 2FA', 'error'); }
+        }
+      };
+      window.ppTwofaConfirm = async function () {
+        var code = ($('twofa-code').value || '').trim();
+        if (code.length !== 6) { toast('Enter the 6-digit code from your email', 'warn'); return; }
+        try { await PP.api.auth.twofaConfirm(code); $('twofa-confirm').style.display = 'none'; applyTwofaState(true); toast('✓ Two-factor authentication is on'); }
+        catch (e) { toast(e.message || 'Incorrect code', 'error'); }
+      };
+      window.ppTwofaCancel = function () {
+        $('twofa-confirm').style.display = 'none';
+        $('twofa-code').value = '';
+        var sb = $('twofa-send-btn');
+        if (sb) { sb.disabled = false; sb.textContent = 'Email me a code'; }
+      };
+
+      window.selectPrivacy = function (el) {
+        document.querySelectorAll('#tab-privacy .privacy-card').forEach(function (c) { c.classList.remove('selected'); });
+        el.classList.add('selected'); savePrefsOnly(); toast('Saved');
+      };
+
+      window.ppChangePassword = async function () {
+        var cur = $('cur-pw'), nw = $('new-pw'), cf = $('conf-pw'), btn = $('ho-update-pw');
+        var c = cur ? cur.value : '', n = nw ? nw.value : '', k = cf ? cf.value : '';
+        if (n.length < 8) return toast('New password must be at least 8 characters', 'error');
+        if (n !== k) return toast('New passwords do not match', 'error');
+        var orig = btn.textContent;
+        try { btn.disabled = true; btn.textContent = 'Updating…'; await PP.api.auth.changePassword(c, n); toast('Password updated'); cur.value = ''; nw.value = ''; cf.value = ''; if (window.checkPwStrength) checkPwStrength(); }
+        catch (e) { toast(e.message || 'Could not update password', 'error'); }
+        finally { btn.disabled = false; btn.textContent = orig; }
+      };
+
+      // Auto-persist toggles (inline handler flips .off first, then we save).
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest && e.target.closest('.toggle');
+        if (!t || !t.closest('#tab-notifications, #tab-privacy, #tab-security, #tab-data')) return;
+        setTimeout(savePrefsOnly, 0);
+      });
+      ['ho-state', 'ho-contact'].forEach(function (id) { var el = $(id); if (el) el.addEventListener('change', savePrefsOnly); });
+
+      function deviceLabel(ua) {
+        ua = ua || '';
+        var os = /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /iPhone|iPad|iOS/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : '';
+        var br = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+        var icon = /iPhone|iPad|Android|Mobile/.test(ua) ? '📱' : '💻';
+        return { icon: icon, label: br + (os ? ' on ' + os : '') };
+      }
+      async function loadSessions() {
+        var host = $('ho-sessions'); if (!host) return;
+        try {
+          var res = await PP.api.auth.sessions();
+          var list = res.sessions || [];
+          if (!list.length) { host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:700;padding:8px 0">No active sessions.</div>'; return; }
+          host.innerHTML = list.map(function (s) {
+            var d = deviceLabel(s.user_agent);
+            var when = s.current ? '● This device' : ('Signed in ' + (s.created_at ? new Date(s.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''));
+            var meta = when + (s.ip ? ' · ' + escapeHtml(s.ip) : '');
+            return '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:' + (s.current ? 'var(--green-light);border:1px solid #bbf7d0' : 'var(--bg);border:1px solid var(--border)') + ';border-radius:12px">' +
+              '<div style="display:flex;gap:12px;align-items:center"><div style="font-size:22px">' + d.icon + '</div>' +
+              '<div><div style="font-size:13px;font-weight:800">' + escapeHtml(d.label) + '</div>' +
+              '<div style="font-size:12px;font-weight:700;color:' + (s.current ? 'var(--green)' : 'var(--gray)') + '">' + meta + '</div></div></div>' +
+              (s.current ? '<span class="badge badge-green">Current</span>' : '') + '</div>';
+          }).join('');
+          var others = list.filter(function (s) { return !s.current; }).length;
+          var btn = $('ho-revoke-others'); if (btn) btn.style.display = others > 0 ? '' : 'none';
+        } catch (e) { host.innerHTML = '<div style="font-size:13px;color:var(--gray);font-weight:700;padding:8px 0">Could not load sessions.</div>'; }
+      }
+      window.ppRevokeOtherSessions = async function (btn) {
+        if (!confirm('Sign out all other devices? They will need to log in again.')) return;
+        var orig = btn.textContent;
+        try { btn.disabled = true; btn.textContent = 'Signing out…'; await PP.api.auth.revokeOtherSessions(); toast('Signed out other devices'); await loadSessions(); }
+        catch (e) { toast(e.message || 'Could not sign out other devices', 'error'); }
+        finally { btn.disabled = false; btn.textContent = orig; }
+      };
+      function fillConnected(u) {
+        var provider = u.auth_provider || 'password';
+        var gMeta = $('ho-google-meta'), gAct = $('ho-google-action'), pMeta = $('ho-password-meta');
+        if (provider === 'google') {
+          if (gMeta) gMeta.textContent = (u.email || '') + ' · Connected';
+          if (gAct) { gAct.textContent = 'Connected'; gAct.style.pointerEvents = 'none'; gAct.style.opacity = '.6'; gAct.removeAttribute('href'); }
+        } else {
+          if (gMeta) gMeta.textContent = 'Not connected';
+          if (gAct) { gAct.textContent = 'Connect'; gAct.setAttribute('href', '/api/auth/google'); gAct.style.pointerEvents = ''; gAct.style.opacity = ''; }
+        }
+        if (pMeta) pMeta.textContent = (u.email_verified ? 'Email verified · ' : '') + (u.email || '');
+      }
+
+      async function init() {
+        try {
+          var r = await Promise.allSettled([PP.api.auth.me(), PP.api.notifications.getPreferences()]);
+          loadedUser = (r[0].value && r[0].value.user) || (PP.auth.current && PP.auth.current()) || {};
+          PREFS = (r[1].value && (r[1].value.preferences || r[1].value)) || {};
+          SETTINGS = PREFS._settings || {};
+          fillProfile(loadedUser); applyToggles(); applyPrivacyCards(); fillConnected(loadedUser);
+          loadSessions();
+        } catch (e) {}
+      }
+      document.addEventListener('pp:auth', init);
+      if (window.PP && PP.auth && PP.auth.current && PP.auth.current()) init();
+
+      document.getElementById('ho-delete-btn').onclick = async function () {
+        var confirm = (document.getElementById('delete-confirm').value || '').trim();
+        if (confirm !== 'DELETE') { PP.ui.toast('Type DELETE to confirm', 'error'); return; }
+        try {
+          await PP.api.auth.deleteAccount('DELETE');
+          PP.ui.toast('Account deleted');
+          location.href = 'index.html';
+        } catch (e) { PP.ui.toast(e.message || 'Could not delete account', 'error'); }
+      };
+    })();
+  </script>
+</body>
+</html>

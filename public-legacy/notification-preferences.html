@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notification Preferences — Property Pros</title>
+  <meta name="description" content="Manage your Property Pros notification preferences — choose what you hear about and how you want to be reached." />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red: #dc2626; --red-dark: #b91c1c; --red-light: #fef2f2;
+      --dark: #111827; --dark2: #1f2937; --dark3: #374151;
+      --gray: #6b7280; --border: #e5e7eb; --bg: #f3f4f6; --white: #fff;
+      --green: #16a34a; --green-light: #f0fdf4;
+      --gold: #b45309; --gold-light: #fef3c7;
+      --font: 'Manrope', sans-serif;
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--dark); display: flex; min-height: 100vh; }
+    a { text-decoration: none; color: inherit; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 240px; flex-shrink: 0; background: var(--dark);
+      display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    }
+    .sb-brand { padding: 20px 16px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,.07); }
+    .sb-logo { width: 32px; height: 32px; border-radius: 9px; background: var(--red); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; color: #fff; flex-shrink: 0; }
+    .sb-title { font-size: 15px; font-weight: 900; color: #fff; }
+    .sb-title span { color: #f87171; }
+    .sb-nav { padding: 10px 8px; flex: 1; }
+    .sb-label { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: #4b5563; font-weight: 800; padding: 10px 8px 4px; }
+    .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #9ca3af; cursor: pointer; transition: all .15s; margin-bottom: 2px; }
+    .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+    .nav-item.active { background: var(--red); color: #fff; }
+    .nav-badge { margin-left: auto; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 999px; }
+    .nav-item.active .nav-badge { background: rgba(255,255,255,.25); }
+    .sb-footer { padding: 14px 16px; border-top: 1px solid rgba(255,255,255,.07); display: flex; align-items: center; gap: 10px; }
+    .sb-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--red); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fff; flex-shrink: 0; }
+    .sb-name { font-size: 13px; font-weight: 800; color: #fff; }
+    .sb-role { font-size: 11px; color: #6b7280; font-weight: 700; }
+
+    /* ── SIDEBAR VARIANTS ── */
+    .sidebar-pro { display: flex; }
+    .sidebar-hw { display: none; }
+    .sidebar-realtor-wrap { display: none; }
+
+    /* ── MAIN ── */
+    .main { flex: 1; min-width: 0; padding: 32px 36px 80px; }
+
+    /* ── TOPBAR ── */
+    .topbar { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; gap: 16px; flex-wrap: wrap; }
+    .page-title { font-size: 22px; font-weight: 900; letter-spacing: -0.5px; margin-bottom: 4px; }
+    .page-sub { font-size: 14px; color: var(--gray); font-weight: 700; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .btn { padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; }
+    .btn-outline { border-color: var(--border); background: var(--white); color: var(--dark); }
+    .btn-outline:hover { background: var(--bg); }
+    .btn-red { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-red:hover { background: var(--red-dark); }
+
+    /* ── USER TYPE SWITCHER (demo only) ── */
+    .user-switcher { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 14px 18px; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .us-label { font-size: 12px; font-weight: 800; color: var(--gray); text-transform: uppercase; letter-spacing: 1px; }
+    .us-opts { display: flex; gap: 6px; }
+    .us-opt { padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); font-size: 12px; font-weight: 800; cursor: pointer; transition: all .15s; font-family: var(--font); background: var(--white); color: var(--gray); }
+    .us-opt.active { background: var(--dark); color: #fff; border-color: var(--dark); }
+
+    /* ── CHANNEL BANNER ── */
+    .channel-bar { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 18px 22px; margin-bottom: 22px; }
+    .channel-bar-title { font-size: 13px; font-weight: 900; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .channels { display: flex; gap: 10px; flex-wrap: wrap; }
+    .channel-chip { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); cursor: pointer; transition: all .15s; user-select: none; }
+    .channel-chip.on { background: var(--dark); border-color: var(--dark); }
+    .channel-chip-icon { font-size: 16px; }
+    .channel-chip-label { font-size: 12px; font-weight: 800; color: var(--gray); }
+    .channel-chip.on .channel-chip-label { color: #fff; }
+    .channel-chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex-shrink: 0; }
+    .channel-chip.on .channel-chip-dot { background: var(--green); }
+
+    /* ── SECTION CARD ── */
+    .notif-section { background: var(--white); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 16px; overflow: hidden; }
+    .ns-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .ns-header-left { display: flex; align-items: center; gap: 12px; }
+    .ns-icon { width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .ns-title { font-size: 14px; font-weight: 900; margin-bottom: 2px; }
+    .ns-sub { font-size: 12px; color: var(--gray); font-weight: 700; }
+    .ns-toggle-all { font-size: 12px; font-weight: 800; color: var(--gray); cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .ns-toggle-all:hover { color: var(--dark); }
+
+    /* ── TOGGLE ROW ── */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; border-bottom: 1px solid #f9fafb; gap: 16px; }
+    .toggle-row:last-child { border-bottom: none; }
+    .tr-left { flex: 1; min-width: 0; }
+    .tr-label { font-size: 13px; font-weight: 800; color: var(--dark); margin-bottom: 2px; }
+    .tr-sub { font-size: 12px; color: var(--gray); font-weight: 700; line-height: 1.5; }
+    .tr-channels { display: flex; gap: 5px; margin-top: 5px; }
+    .tr-chip { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+    .tr-chip.email { background: #eff6ff; color: #2563eb; }
+    .tr-chip.push { background: #f0fdf4; color: #16a34a; }
+    .tr-chip.sms { background: #fef3c7; color: #b45309; }
+    .tr-chip.app { background: var(--bg); color: var(--gray); border: 1px solid var(--border); }
+
+    /* ── TOGGLE SWITCH ── */
+    .tr-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .toggle { width: 44px; height: 24px; border-radius: 999px; background: #d1d5db; border: none; cursor: pointer; position: relative; transition: background .2s; flex-shrink: 0; }
+    .toggle::after { content: ''; position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .toggle.on { background: var(--green); }
+    .toggle.on::after { left: 23px; }
+
+    /* ── FREQUENCY SELECTOR ── */
+    .freq-select { padding: 5px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 11px; font-weight: 800; font-family: var(--font); color: var(--dark); background: var(--white); cursor: pointer; }
+    .freq-select:focus { outline: none; border-color: var(--red); }
+
+    /* ── QUIET HOURS ── */
+    .quiet-hours-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; margin-bottom: 16px; }
+    .qh-title { font-size: 14px; font-weight: 900; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .qh-sub { font-size: 12px; color: var(--gray); font-weight: 700; margin-bottom: 16px; }
+    .qh-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .qh-label { font-size: 13px; font-weight: 800; color: var(--dark2); }
+    .qh-time { padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; font-size: 13px; font-family: var(--font); font-weight: 700; color: var(--dark); background: var(--white); }
+    .qh-time:focus { outline: none; border-color: var(--red); }
+    .qh-to { font-size: 12px; color: var(--gray); font-weight: 700; }
+    .qh-days { display: flex; gap: 5px; margin-top: 12px; }
+    .qh-day { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--white); font-size: 11px; font-weight: 800; cursor: pointer; font-family: var(--font); transition: all .15s; display: flex; align-items: center; justify-content: center; color: var(--gray); }
+    .qh-day.on { background: var(--dark); color: #fff; border-color: var(--dark); }
+
+    /* ── SAVE BAR ── */
+    .save-bar { position: fixed; bottom: 0; left: 240px; right: 0; background: var(--white); border-top: 1px solid var(--border); padding: 14px 36px; display: flex; align-items: center; justify-content: space-between; z-index: 40; }
+    .save-bar-msg { font-size: 13px; font-weight: 700; color: var(--gray); display: flex; align-items: center; gap: 7px; }
+    .save-bar-btns { display: flex; gap: 10px; }
+
+    /* ── TOAST ── */
+    .toast { position: fixed; bottom: 80px; right: 28px; background: var(--dark); color: #fff; padding: 13px 20px; border-radius: 12px; font-size: 13px; font-weight: 800; z-index: 100; display: flex; align-items: center; gap: 8px; transform: translateY(20px); opacity: 0; transition: all .25s; pointer-events: none; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast i { color: var(--green); }
+
+    /* ── UNSUBSCRIBE NOTE ── */
+    .unsub-note { background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; font-size: 13px; font-weight: 700; color: #7f1d1d; display: flex; align-items: flex-start; gap: 10px; }
+    .unsub-note i { flex-shrink: 0; margin-top: 1px; }
+
+    /* ── PANEL VISIBILITY ── */
+    .pro-panel { display: block; }
+    .hw-panel { display: none; }
+    .realtor-panel { display: none; }
+
+    @media (max-width: 900px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; }
+      .sb-nav { display: flex; flex-wrap: wrap; padding: 8px; flex: none; width: 100%; }
+      .sb-label { display: none; }
+      .nav-item { flex: none; }
+      .sb-footer { display: none; }
+      .main { padding: 20px 18px 100px; }
+      .save-bar { left: 0; }
+    }
+    @media (max-width: 600px) {
+      .channels { flex-direction: column; }
+      .qh-row { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── PRO SIDEBAR ── -->
+<aside id="sidebar-pro" style="width:240px;flex-shrink:0;background:#fff;border-right:1px solid #e5e7eb;border-top:3px solid #dc2626;padding:20px 14px;height:100vh;overflow-y:auto;display:flex;flex-direction:column;position:sticky;top:0">
+    <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;padding:12px 8px;margin-bottom:16px;border-bottom:1px solid #e5e7eb;text-decoration:none">
+    <div style="width:34px;height:34px;border-radius:9px;background:#dc2626;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;color:#fff;flex-shrink:0">PP</div>
+    <div style="font-size:16px;font-weight:900;color:#111827"><span style="color:#dc2626">Property</span> Pros</div>
+  </a>
+  <div style="margin-bottom:20px">
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Main</div>
+    <a href="dashboard.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="layout-dashboard" style="width:16px;height:16px;flex-shrink:0"></i> Dashboard</a>
+    <a href="leads.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="zap" style="width:16px;height:16px;flex-shrink:0"></i> Leads <span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">4</span></a>
+    <a href="quick-jobs-pro.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="bolt" style="width:16px;height:16px;flex-shrink:0"></i> Quick Jobs <span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">2</span></a>
+    <a href="quotes.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="send" style="width:16px;height:16px;flex-shrink:0"></i> My Quotes <span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">7</span></a>
+    <a href="messages.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="message-circle" style="width:16px;height:16px;flex-shrink:0"></i> Messages <span style="margin-left:auto;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px">3</span></a>
+    <a href="schedule.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="calendar" style="width:16px;height:16px;flex-shrink:0"></i> Schedule</a>
+    <a href="leads.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="search" style="width:16px;height:16px;flex-shrink:0"></i> Browse projects</a>
+  </div>
+  <div style="margin-bottom:20px">
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Business</div>
+    <a href="billing.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="credit-card" style="width:16px;height:16px;flex-shrink:0"></i> Billing</a>
+    <a href="settings.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="settings" style="width:16px;height:16px;flex-shrink:0"></i> Settings</a>
+    <a href="notification-preferences.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:800;background:#fef2f2;color:#dc2626;text-decoration:none;margin-bottom:2px"><i data-lucide="bell-ring" style="width:16px;height:16px;flex-shrink:0"></i> Notification prefs</a>
+  </div>
+  <div>
+    <div style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#dc2626;padding:4px 8px 8px">Help</div>
+    <a href="contractor-guide.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="book" style="width:16px;height:16px;flex-shrink:0"></i> Contractor guide</a>
+    <a href="contact.html" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700;color:#6b7280;text-decoration:none;margin-bottom:2px"><i data-lucide="life-buoy" style="width:16px;height:16px;flex-shrink:0"></i> Support</a>
+  </div>
+  <div style="margin-top:auto;padding-top:12px;border-top:1px solid #e5e7eb">
+    <div style="display:flex;align-items:center;gap:10px;padding:8px">
+      <div style="width:32px;height:32px;border-radius:50%;background:#dc2626;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;color:#fff">KH</div>
+      <div><div style="font-size:12px;font-weight:800;color:#111827">Kevin Hernandez</div><div style="font-size:11px;color:#6b7280">Pro account</div></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ── PROPERTY OWNER SIDEBAR ── -->
+<div class="sidebar" id="sidebar-hw" style="display:none; background:#14532d">
+  <div class="sb-brand">
+    <div class="sb-logo" style="background:#16a34a">PP</div>
+    <div class="sb-title"><span style="color:#86efac">Property</span> Pros</div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-label">Main</div>
+    <a href="property-owner-dashboard.html" class="nav-item"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="property-owner-projects.html" class="nav-item"><i data-lucide="briefcase" size="15"></i> My Projects</a>
+    <a href="post-project.html" class="nav-item"><i data-lucide="plus" size="15"></i> Post a project</a>
+    <a href="property-owner-messages.html" class="nav-item"><i data-lucide="message-circle" size="15"></i> Messages</a>
+    <a href="saved-pros.html" class="nav-item"><i data-lucide="bookmark" size="15"></i> Saved Pros</a>
+    <a href="property-owner-notifications.html" class="nav-item"><i data-lucide="bell" size="15"></i> Notifications</a>
+    <div class="sb-label">Account</div>
+    <a href="property-owner-settings.html" class="nav-item"><i data-lucide="settings" size="15"></i> Settings</a>
+    <a href="notification-preferences.html" class="nav-item active" style="background:#16a34a"><i data-lucide="bell-ring" size="15"></i> Notification prefs</a>
+    <a href="contact.html" class="nav-item"><i data-lucide="life-buoy" size="15"></i> Support</a>
+  </nav>
+  <div class="sb-footer">
+    <div class="sb-avatar" style="background:#16a34a">MS</div>
+    <div>
+      <div class="sb-name">Account</div>
+      <div class="sb-role">Property Owner</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── REALTOR SIDEBAR ── -->
+<div class="sidebar" id="sidebar-realtor" style="display:none; background:#1c1007">
+  <div class="sb-brand">
+    <div class="sb-logo" style="background:#b45309">PP</div>
+    <div class="sb-title"><span style="color:#fcd34d">Property</span> Pros</div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-label">Main</div>
+    <a href="realtor-dashboard.html" class="nav-item"><i data-lucide="layout-dashboard" size="15"></i> Dashboard</a>
+    <a href="realtor-clients.html" class="nav-item"><i data-lucide="users" size="15"></i> My Clients</a>
+    <a href="realtor-post-project.html" class="nav-item"><i data-lucide="file-plus" size="15"></i> Post a project</a>
+    <a href="realtor-messages.html" class="nav-item"><i data-lucide="message-circle" size="15"></i> Messages</a>
+    <a href="realtor-referrals.html" class="nav-item"><i data-lucide="share-2" size="15"></i> Referrals</a>
+    <a href="realtor-notifications.html" class="nav-item"><i data-lucide="bell" size="15"></i> Notifications</a>
+    <div class="sb-label">Account</div>
+    <a href="realtor-settings.html" class="nav-item"><i data-lucide="settings" size="15"></i> Settings</a>
+    <a href="notification-preferences.html" class="nav-item active" style="background:#b45309"><i data-lucide="bell-ring" size="15"></i> Notification prefs</a>
+    <a href="contact.html" class="nav-item"><i data-lucide="life-buoy" size="15"></i> Support</a>
+  </nav>
+  <div class="sb-footer">
+    <div class="sb-avatar" style="background:#b45309">JM</div>
+    <div>
+      <div class="sb-name">Jamie McKenna</div>
+      <div class="sb-role">Realtor account</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MAIN ── -->
+<main class="main">
+
+  <div class="topbar">
+    <div>
+      <div class="page-title">Notification Preferences</div>
+      <div class="page-sub">Choose what you hear about and exactly how you want to be reached.</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-outline" onclick="muteAll()"><i data-lucide="bell-off" size="14"></i> Mute all</button>
+      <button class="btn btn-red" onclick="savePrefs()"><i data-lucide="check" size="14"></i> Save preferences</button>
+    </div>
+  </div>
+
+  <!-- DEMO USER TYPE SWITCHER -->
+  <div class="user-switcher" data-demo-switcher style="display:none">
+    <span class="us-label">Viewing as:</span>
+    <div class="us-opts">
+      <button class="us-opt active" onclick="switchUser('pro', this)">Service Pro</button>
+      <button class="us-opt" onclick="switchUser('hw', this)">Property Owner</button>
+      <button class="us-opt" onclick="switchUser('realtor', this)">Realtor</button>
+    </div>
+    <span style="font-size:11px;color:var(--gray);font-weight:700;margin-left:4px">— demo switcher, not shown in production</span>
+  </div>
+
+  <!-- ════════════════════════════════════ -->
+  <!-- PRO PANELS                          -->
+  <!-- ════════════════════════════════════ -->
+  <div id="pro-content">
+
+    <!-- DELIVERY CHANNELS -->
+    <div class="channel-bar">
+      <div class="channel-bar-title"><i data-lucide="send" size="16" style="color:var(--gray)"></i> Delivery channels — toggle to enable or disable globally</div>
+      <div class="channels">
+        <div class="channel-chip on" onclick="this.classList.toggle('on')">
+          <span class="channel-chip-icon">🔔</span>
+          <span class="channel-chip-label">In-app</span>
+          <span class="channel-chip-dot"></span>
+        </div>
+        <div class="channel-chip on" onclick="this.classList.toggle('on')">
+          <span class="channel-chip-icon">📧</span>
+          <span class="channel-chip-label">Email</span>
+          <span class="channel-chip-dot"></span>
+        </div>
+        <div class="channel-chip on" onclick="this.classList.toggle('on')">
+          <span class="channel-chip-icon">🖥️</span>
+          <span class="channel-chip-label">Desktop</span>
+          <span class="channel-chip-dot"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADS & PROJECTS -->
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#fef2f2"><i data-lucide="zap" size="18" style="color:var(--red)"></i></div>
+          <div>
+            <div class="ns-title">Leads & Projects</div>
+            <div class="ns-sub">Alerts for new work opportunities in your area</div>
+          </div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">New matched lead</div>
+          <div class="tr-sub">A property owner posts a project that matches your trade and service area</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span><span class="tr-chip push">Desktop</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Hot lead alert</div>
+          <div class="tr-sub">A high-budget project in your area with very few quotes sent — act fast</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip push">Desktop</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Saved lead update</div>
+          <div class="tr-sub">A project you bookmarked receives new details, photos, or budget changes</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Weekly lead digest</div>
+          <div class="tr-sub">A summary of all new leads in your area from the past 7 days</div>
+          <div class="tr-channels"><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUOTES & MESSAGES -->
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#f0fdf4"><i data-lucide="send" size="18" style="color:var(--green)"></i></div>
+          <div>
+            <div class="ns-title">Quotes & Messages</div>
+            <div class="ns-sub">Activity on your quotes and property owner conversations</div>
+          </div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Quote accepted 🎉</div>
+          <div class="tr-sub">A property owner accepts your quote — time to schedule the job</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span><span class="tr-chip push">Desktop</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Quote declined</div>
+          <div class="tr-sub">A property owner declines your quote or awards the project to another pro</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">New message from property owner</div>
+          <div class="tr-sub">A property owner replies to your quote or starts a new conversation</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span><span class="tr-chip push">Desktop</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Quote expiring soon</div>
+          <div class="tr-sub">Your quote on a project is about to expire with no response</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCHEDULE & JOBS -->
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#eff6ff"><i data-lucide="calendar" size="18" style="color:#2563eb"></i></div>
+          <div>
+            <div class="ns-title">Schedule & Jobs</div>
+            <div class="ns-sub">Reminders for upcoming work on your calendar</div>
+          </div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Job reminder — day before</div>
+          <div class="tr-sub">Reminder the evening before a scheduled job</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip push">Desktop</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Job reminder — 2 hours before</div>
+          <div class="tr-sub">Same-day reminder so you're never late to a job</div>
+          <div class="tr-channels"><span class="tr-chip push">Desktop</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Review request</div>
+          <div class="tr-sub">Prompt to ask your customer for a review 24 hours after job completion</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RATINGS & REVIEWS -->
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#fef3c7"><i data-lucide="star" size="18" style="color:var(--gold)"></i></div>
+          <div>
+            <div class="ns-title">Ratings & Reviews</div>
+            <div class="ns-sub">Notifications about your profile reputation</div>
+          </div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">New review posted</div>
+          <div class="tr-sub">A property owner leaves a review on your profile after a job</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Rating milestone</div>
+          <div class="tr-sub">When you hit a review milestone (10, 25, 50 reviews) or earn Top Rated status</div>
+          <div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" onclick="this.classList.toggle('on')"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACCOUNT & BILLING -->
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:var(--bg)"><i data-lucide="credit-card" size="18" style="color:var(--gray)"></i></div>
+          <div>
+            <div class="ns-title">Account & Billing</div>
+            <div class="ns-sub">Subscription, payment, and account activity</div>
+          </div>
+        </div>
+        <span style="font-size:11px;font-weight:700;color:var(--gray);padding:4px 8px;background:var(--bg);border-radius:6px">Required — cannot disable</span>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Payment receipt</div>
+          <div class="tr-sub">Email confirmation when your monthly subscription renews</div>
+          <div class="tr-channels"><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" style="opacity:.5;cursor:not-allowed" disabled></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Payment failed</div>
+          <div class="tr-sub">Alert if your payment method declines so you can update it quickly</div>
+          <div class="tr-channels"><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" style="opacity:.5;cursor:not-allowed" disabled></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Trial ending reminder</div>
+          <div class="tr-sub">3-day and 1-day reminder before your free trial converts to paid</div>
+          <div class="tr-channels"><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" style="opacity:.5;cursor:not-allowed" disabled></button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="tr-left">
+          <div class="tr-label">Platform security alerts</div>
+          <div class="tr-sub">New login from an unrecognized device or password changes</div>
+          <div class="tr-channels"><span class="tr-chip email">Email</span></div>
+        </div>
+        <div class="tr-controls">
+          <button class="toggle on" style="opacity:.5;cursor:not-allowed" disabled></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUIET HOURS -->
+
+    <div class="unsub-note">
+      <i data-lucide="info" size="16"></i>
+      Transactional notifications (receipts, security alerts, account notices) cannot be turned off. To stop all marketing emails, <a href="#" onclick="ppUnsubscribeEmail(event)" style="color:var(--red);font-weight:900">click here to unsubscribe</a> — note this will also disable optional notification emails above.
+    </div>
+
+  </div><!-- /pro-content -->
+
+
+  <!-- ════════════════════════════════════ -->
+  <!-- PROPERTY OWNER PANELS                    -->
+  <!-- ════════════════════════════════════ -->
+  <div id="hw-content" style="display:none">
+
+    <div class="channel-bar">
+      <div class="channel-bar-title"><i data-lucide="send" size="16" style="color:var(--gray)"></i> Delivery channels</div>
+      <div class="channels">
+        <div class="channel-chip on" onclick="this.classList.toggle('on')"><span class="channel-chip-icon">🔔</span><span class="channel-chip-label">In-app</span><span class="channel-chip-dot"></span></div>
+        <div class="channel-chip on" onclick="this.classList.toggle('on')"><span class="channel-chip-icon">📧</span><span class="channel-chip-label">Email</span><span class="channel-chip-dot"></span></div>
+        <div class="channel-chip on" onclick="this.classList.toggle('on')"><span class="channel-chip-icon">📱</span><span class="channel-chip-label">Push</span><span class="channel-chip-dot"></span></div>
+              </div>
+    </div>
+
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#f0fdf4"><i data-lucide="inbox" size="18" style="color:var(--green)"></i></div>
+          <div><div class="ns-title">Quotes & Project Activity</div><div class="ns-sub">Updates when pros respond to your projects</div></div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">New quote received</div><div class="tr-sub">A verified pro sends a quote on one of your posted projects</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span><span class="tr-chip push">Desktop</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Pro viewed my project</div><div class="tr-sub">When a verified pro opens your project listing</div><div class="tr-channels"><span class="tr-chip app">In-app</span></div></div>
+        <div class="tr-controls"><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Quote expiring soon</div><div class="tr-sub">A pro's quote on your project is about to expire</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">No quotes yet — reminder</div><div class="tr-sub">Your project hasn't received a quote after 24 hours — tips to improve it</div><div class="tr-channels"><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+    </div>
+
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#eff6ff"><i data-lucide="message-circle" size="18" style="color:#2563eb"></i></div>
+          <div><div class="ns-title">Messages</div><div class="ns-sub">Conversations with contractors on your projects</div></div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">New message from a pro</div><div class="tr-sub">When a contractor replies to your message or asks a question</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span><span class="tr-chip push">Desktop</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Job scheduled confirmation</div><div class="tr-sub">When a contractor confirms a date and time for your job</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Job reminder — day before</div><div class="tr-sub">Reminder the evening before a contractor is scheduled to arrive</div><div class="tr-channels"><span class="tr-chip push">Desktop</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Leave a review reminder</div><div class="tr-sub">Prompt to rate your contractor 24 hours after job completion</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+    </div>
+
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#fef3c7"><i data-lucide="sparkles" size="18" style="color:var(--gold)"></i></div>
+          <div><div class="ns-title">Tips & Platform</div><div class="ns-sub">Seasonal reminders and Property Pros updates</div></div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Seasonal home care tips</div><div class="tr-sub">Timely reminders for gutter cleaning, winterizing, spring prep, etc.</div><div class="tr-channels"><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">New pros in my area</div><div class="tr-sub">When a top-rated pro joins Property Pros near your address</div><div class="tr-channels"><span class="tr-chip app">In-app</span></div></div>
+        <div class="tr-controls"><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Product updates & news</div><div class="tr-sub">New features and improvements to Property Pros</div><div class="tr-channels"><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+    </div>
+
+
+    <div class="unsub-note">
+      <i data-lucide="info" size="16"></i>
+      Transactional notifications cannot be disabled. To unsubscribe from all optional emails, <a href="#" onclick="ppUnsubscribeEmail(event)" style="color:var(--red);font-weight:900">click here</a>.
+    </div>
+
+  </div><!-- /hw-content -->
+
+
+  <!-- ════════════════════════════════════ -->
+  <!-- REALTOR PANELS                      -->
+  <!-- ════════════════════════════════════ -->
+  <div id="realtor-content" style="display:none">
+
+    <div class="channel-bar">
+      <div class="channel-bar-title"><i data-lucide="send" size="16" style="color:var(--gray)"></i> Delivery channels</div>
+      <div class="channels">
+        <div class="channel-chip on" onclick="this.classList.toggle('on')"><span class="channel-chip-icon">🔔</span><span class="channel-chip-label">In-app</span><span class="channel-chip-dot"></span></div>
+        <div class="channel-chip on" onclick="this.classList.toggle('on')"><span class="channel-chip-icon">📧</span><span class="channel-chip-label">Email</span><span class="channel-chip-dot"></span></div>
+        <div class="channel-chip on" onclick="this.classList.toggle('on')"><span class="channel-chip-icon">📱</span><span class="channel-chip-label">Push</span><span class="channel-chip-dot"></span></div>
+              </div>
+    </div>
+
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#fef3c7"><i data-lucide="users" size="18" style="color:var(--gold)"></i></div>
+          <div><div class="ns-title">Client Project Activity</div><div class="ns-sub">Updates on projects you've posted for clients</div></div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">New quote on a client project</div><div class="tr-sub">A pro sends a quote on a project you posted for a buyer or seller</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span><span class="tr-chip push">Desktop</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Inspection deadline approaching</div><div class="tr-sub">Reminder 72 hrs and 24 hrs before an inspection repair deadline</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Project completed</div><div class="tr-sub">When a contractor marks a client project as complete</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">No quotes after 4 hours</div><div class="tr-sub">Alert if a client project hasn't received any quotes — may need editing</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+    </div>
+
+    <div class="notif-section">
+      <div class="ns-header">
+        <div class="ns-header-left">
+          <div class="ns-icon" style="background:#fef2f2"><i data-lucide="share-2" size="18" style="color:var(--red)"></i></div>
+          <div><div class="ns-title">Referrals & Account</div><div class="ns-sub">Referral credits and subscription activity</div></div>
+        </div>
+        <span class="ns-toggle-all" onclick="toggleSection(this)"><i data-lucide="toggle-right" size="16"></i> All on</span>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Referral converted</div><div class="tr-sub">Someone you referred signs up and subscribes — you earn a credit</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+      <div class="toggle-row">
+        <div class="tr-left"><div class="tr-label">Credit balance update</div><div class="tr-sub">When referral credits are applied to your account</div><div class="tr-channels"><span class="tr-chip app">In-app</span><span class="tr-chip email">Email</span></div></div>
+        <div class="tr-controls"><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+      </div>
+    </div>
+
+
+    <div class="unsub-note">
+      <i data-lucide="info" size="16"></i>
+      Inspection deadline alerts and transactional emails cannot be disabled — they're essential for keeping your deals on track.
+      To unsubscribe from all optional marketing emails, <a href="#" onclick="ppUnsubscribeEmail(event)" style="color:var(--red);font-weight:900">click here</a>.
+    </div>
+
+  </div><!-- /realtor-content -->
+
+</main>
+
+<!-- ── SAVE BAR ── -->
+<div class="save-bar">
+  <div class="save-bar-msg" id="save-msg"><i data-lucide="circle" size="12" style="color:var(--border)"></i> No unsaved changes</div>
+  <div class="save-bar-btns">
+    <button class="btn btn-outline" onclick="resetPrefs()">Reset to defaults</button>
+    <button class="btn btn-red" onclick="savePrefs()"><i data-lucide="check" size="14"></i> Save preferences</button>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"><i data-lucide="check-circle" size="16"></i> <span id="toast-msg">Preferences saved</span></div>
+
+<script>
+// ── USER SWITCHING ──
+function switchUser(type, el) {
+  document.querySelectorAll('.us-opt').forEach(o => o.classList.remove('active'));
+  el.classList.add('active');
+
+  // Sidebars
+  document.getElementById('sidebar-pro').style.display = type === 'pro' ? 'flex' : 'none';
+  document.getElementById('sidebar-hw').style.display = type === 'hw' ? 'flex' : 'none';
+  document.getElementById('sidebar-realtor').style.display = type === 'realtor' ? 'flex' : 'none';
+
+  // Content panels
+  document.getElementById('pro-content').style.display = type === 'pro' ? 'block' : 'none';
+  document.getElementById('hw-content').style.display = type === 'hw' ? 'block' : 'none';
+  document.getElementById('realtor-content').style.display = type === 'realtor' ? 'block' : 'none';
+
+  // Save bar left offset
+  const sb = document.querySelector('.save-bar');
+  sb.style.left = type === 'pro' ? '240px' : '240px';
+
+  markDirty();
+  lucide.createIcons();
+}
+
+// ── SECTION TOGGLE ALL ──
+function toggleSection(el) {
+  const section = el.closest('.notif-section');
+  const toggles = section.querySelectorAll('.toggle:not([disabled])');
+  const anyOff = [...toggles].some(t => !t.classList.contains('on'));
+  toggles.forEach(t => { if (anyOff) t.classList.add('on'); else t.classList.remove('on'); });
+  el.innerHTML = anyOff
+    ? '<i data-lucide="toggle-right" size="16"></i> All on'
+    : '<i data-lucide="toggle-left" size="16"></i> All off';
+  lucide.createIcons();
+  markDirty();
+}
+
+// ── QH DAY TOGGLES ──
+document.querySelectorAll('.qh-day').forEach(d => {
+  d.addEventListener('click', () => { d.classList.toggle('on'); markDirty(); });
+});
+
+// ── TOGGLE CHANGE TRACKING ──
+document.querySelectorAll('.toggle:not([disabled])').forEach(t => {
+  t.addEventListener('click', markDirty);
+});
+
+let dirty = false;
+function markDirty() {
+  dirty = true;
+  const msg = document.getElementById('save-msg');
+  msg.innerHTML = '<i data-lucide="circle" size="12" style="color:#f59e0b"></i> You have unsaved changes';
+  lucide.createIcons();
+}
+
+// ── SAVE ──
+function savePrefs() {
+  dirty = false;
+  document.getElementById('save-msg').innerHTML = '<i data-lucide="circle" size="12" style="color:var(--border)"></i> No unsaved changes';
+  showToast('Notification preferences saved ✓');
+  lucide.createIcons();
+}
+
+// ── RESET ──
+function resetPrefs() {
+  if(!confirm('Reset all notification preferences to defaults?')) return;
+  document.querySelectorAll('.toggle:not([disabled])').forEach(t => t.classList.add('on'));
+  showToast('Reset to default preferences');
+}
+
+// ── MUTE ALL ──
+function muteAll() {
+  if(!confirm('Turn off all optional notifications? Required notifications (billing, security) stay on.')) return;
+  document.querySelectorAll('.toggle:not([disabled])').forEach(t => t.classList.remove('on'));
+  markDirty();
+  showToast('All optional notifications muted');
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── WARN ON LEAVE WITH UNSAVED ──
+window.addEventListener('beforeunload', e => {
+  if (dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+</script>
+<script>lucide.createIcons();</script>
+  <!-- Property Pros auth + API wiring -->
+  <script src="/assets/app/api.js"></script>
+  <script src="/assets/app/ui.js"></script>
+  <script src="/assets/app/auth.js"></script>
+  <script src="/assets/app/guard.js"></script>
+  <script src="/assets/app/poll.js"></script>
+  <script>
+    // ── Notification preferences: persist channels + per-event toggles that the backend
+    //    actually reads (notify.ts gates email per _settings.toggles t_* slugs and the
+    //    per-type matrix; poll.js gates desktop popups on t_desktop_notifications). ──
+    (function () {
+      var EVENT_TYPES = ['quote_received', 'quote_accepted', 'quote_declined', 'quick_job_bid',
+        'quick_job_awarded', 'booking_confirmed', 'booking_rescheduled', 'booking_completed',
+        'booking_cancelled', 'review_request', 'message_received', 'realtor_lead', 'deadline_reminder'];
+      var PREFS = {};
+
+      function slugify(label) { return 't_' + String(label || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
+      function chip(label) {
+        var found = null;
+        document.querySelectorAll('.channel-chip').forEach(function (c) {
+          if (c.offsetParent === null) return; // only the visible panel's chips
+          var l = c.querySelector('.channel-chip-label');
+          if (l && l.textContent.trim().toLowerCase() === label.toLowerCase()) found = c;
+        });
+        return found;
+      }
+      function chipOn(label) { var c = chip(label); return c ? c.classList.contains('on') : false; }
+      function setChip(label, on) { var c = chip(label); if (c) c.classList.toggle('on', !!on); }
+      function visibleRows() {
+        return [].filter.call(document.querySelectorAll('.toggle-row'), function (r) { return r.offsetParent !== null; });
+      }
+
+      // Show the panel for the signed-in role (the page used to default everyone to Pro).
+      function selectPanel(role) {
+        var map = { pro: 'pro', homeowner: 'hw', realtor: 'realtor', admin: 'pro' };
+        var type = map[role] || 'pro';
+        var opt = document.querySelector('.us-opt[onclick*="\'' + type + '\'"]');
+        if (window.switchUser && opt) { try { switchUser(type, opt); } catch (e) {} }
+        var sw = document.querySelector('.demo-switcher, [data-demo-switcher]');
+        if (sw) sw.style.display = 'none';
+      }
+
+      async function load() {
+        var user = PP.auth && PP.auth.current && PP.auth.current();
+        if (user) selectPanel(user.role);
+        try {
+          var res = await PP.api.notifications.getPreferences();
+          PREFS = res.preferences || {};
+          var t = (PREFS._settings && PREFS._settings.toggles) || {};
+          if (PREFS._channels) {
+            setChip('Email', PREFS._channels.email);
+            setChip('In-app', PREFS._channels.in_app !== false);
+          }
+          setChip('Desktop', t.t_desktop_notifications !== false);
+          setChip('Push', t.t_desktop_notifications !== false);
+          visibleRows().forEach(function (row) {
+            var label = (row.querySelector('.tr-label') || {}).textContent;
+            var tgl = row.querySelector('.toggle');
+            if (!tgl || !label) return;
+            var k = slugify(label);
+            if (typeof t[k] === 'boolean') tgl.classList.toggle('on', t[k]);
+            else if (PREFS._rows && PREFS._rows[label.trim()] !== undefined) tgl.classList.toggle('on', !!PREFS._rows[label.trim()]);
+          });
+        } catch (e) { /* defaults */ }
+      }
+
+      window.savePrefs = async function () {
+        var emailOn = chipOn('Email'), inAppOn = chipOn('In-app');
+        var desktopOn = chip('Desktop') ? chipOn('Desktop') : (chip('Push') ? chipOn('Push') : true);
+        var matrix = PREFS && typeof PREFS === 'object' ? PREFS : {};
+        matrix._channels = { in_app: inAppOn, email: emailOn };
+        matrix._rows = {};
+        matrix._settings = matrix._settings || {};
+        matrix._settings.toggles = matrix._settings.toggles || {};
+        matrix._settings.toggles.t_email_notifications = emailOn;
+        matrix._settings.toggles.t_desktop_notifications = desktopOn;
+        // Global channel choices apply to every event type (real email fan-out).
+        EVENT_TYPES.forEach(function (t) { matrix[t] = { in_app: inAppOn, email: emailOn }; });
+        // Per-row toggles persist under the same t_* slugs the backend reads.
+        visibleRows().forEach(function (row) {
+          var label = (row.querySelector('.tr-label') || {}).textContent;
+          var t = row.querySelector('.toggle');
+          if (!t || !label) return;
+          matrix._rows[label.trim()] = t.classList.contains('on');
+          matrix._settings.toggles[slugify(label)] = t.classList.contains('on');
+        });
+        try { await PP.api.notifications.savePreferences(matrix); PP.ui.toast('✓ Preferences saved'); }
+        catch (e) { PP.ui.toast(e.message || 'Could not save', 'error'); }
+      };
+
+      // Unsubscribe links: turn the Email channel off and save, right there.
+      window.ppUnsubscribeEmail = function (e) {
+        if (e) e.preventDefault();
+        setChip('Email', false);
+        savePrefs();
+      };
+
+      // "Mute all" / "Reset to defaults" persist immediately instead of only flipping UI.
+      var _origMuteAll = window.muteAll, _origResetPrefs = window.resetPrefs;
+      window.muteAll = function () { if (_origMuteAll) _origMuteAll(); savePrefs(); };
+      window.resetPrefs = function () { if (_origResetPrefs) _origResetPrefs(); savePrefs(); };
+
+      document.addEventListener('pp:auth', load);
+    })();
+  </script>
+</body>
+</html>
