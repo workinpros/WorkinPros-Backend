@@ -559,3 +559,36 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM media WHERE key LIKE '%s%%'" % p195)
         except Exception:
             pass
+
+    # ── #256: hourly jobs claim before they send (Dec 18 2026) ─────────
+    # Read-only, against live notifications: no reminder covered by #256
+    # may reach the same person twice within 10 minutes (the signature of
+    # two overlapping cron runs — legitimate repeats such as a re-armed
+    # deadline reminder are hours or days apart). Only notifications
+    # created after SINCE_256 count, so duplicates sent by the old code
+    # before the fix shipped never fail this guard.
+    # SINCE_256: set to the #256 production deploy time when deploying.
+    SINCE_256 = "2026-12-19T00:00:00.000Z"
+    keys256 = {
+        "deadline_reminder": "json_extract(payload,'$.transaction_id') || '|' || json_extract(payload,'$.label') || '|' || json_extract(payload,'$.reminder_label')",
+        "no_quotes_reminder": "json_extract(payload,'$.project_id')",
+        "job_reminder": "json_extract(payload,'$.booking_id') || '|' || json_extract(payload,'$.reason')",
+        "review_received": "json_extract(payload,'$.booking_id')",
+        "junk_it_expired": "json_extract(payload,'$.junk_it_id')",
+    }
+    try:
+        dups256 = {}
+        for ntype, kexpr in keys256.items():
+            rows = db.sql(
+                "SELECT COUNT(*) AS n FROM notifications a JOIN notifications b "
+                "ON b.user_id = a.user_id AND b.type = a.type AND b.id > a.id "
+                "AND (%s) = (%s) "
+                "AND abs(julianday(b.created_at) - julianday(a.created_at)) < (10.0 / 1440) "
+                "WHERE a.type = '%s' AND a.created_at >= '%s' AND b.created_at >= '%s'"
+                % (kexpr.replace("payload", "a.payload"), kexpr.replace("payload", "b.payload"),
+                   ntype, SINCE_256, SINCE_256))
+            dups256[ntype] = int((rows or [{}])[0].get("n") or 0)
+        check("#256 guard: no hourly reminder sent twice within 10 minutes (since the fix)",
+              sum(dups256.values()) == 0, str(dups256))
+    except Exception as e:
+        check("#256 guard: hourly reminder duplicates", False, str(e)[:200])
