@@ -8021,8 +8021,14 @@ export async function listDuePendingCommissions(
 
 /** Representatives due the monthly automatic payout: active, payouts enabled,
  *  and at least `minCents` in AVAILABLE commissions (30-day hold released). */
+/** #256: representatives paid per auto-payout run, longest-waiting first.
+ *  The monthly payout runs on two hourly passes (US day 1, hours 0 and 1);
+ *  a paid representative drops out of the second pass, so up to twice
+ *  this many are paid each month. */
+export const AUTO_PAYOUT_LIMIT = 200
+
 export async function listRepresentativesDueAutoPayout(
-  db: D1Database, minCents: number,
+  db: D1Database, minCents: number, limit = AUTO_PAYOUT_LIMIT,
 ): Promise<{ user_id: string; available_cents: number }[]> {
   const { results } = await db.prepare(
     `SELECT r.user_id AS user_id, SUM(c.amount_cents) AS available_cents
@@ -8031,8 +8037,10 @@ export async function listRepresentativesDueAutoPayout(
        ON c.representative_id = r.user_id AND c.status = 'available'
      WHERE r.status = 'active' AND COALESCE(r.payouts_enabled, 1) = 1
      GROUP BY r.user_id
-     HAVING SUM(c.amount_cents) >= ?`,
-  ).bind(minCents).all<any>()
+     HAVING SUM(c.amount_cents) >= ?
+     ORDER BY MIN(COALESCE(c.available_at, c.created_at)) ASC, r.user_id ASC
+     LIMIT ?`,
+  ).bind(minCents, limit).all<any>()
   return results ?? []
 }
 

@@ -40,7 +40,9 @@ function openDb() {
       id TEXT PRIMARY KEY,
       representative_id TEXT NOT NULL,
       amount_cents INTEGER NOT NULL,
-      status TEXT NOT NULL DEFAULT 'pending'
+      status TEXT NOT NULL DEFAULT 'pending',
+      available_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
     );
   `)
   return sqlite

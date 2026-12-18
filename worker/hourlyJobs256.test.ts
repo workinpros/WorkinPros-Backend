@@ -15,6 +15,7 @@ import {
   DEADLINE_SCAN_LIMIT, listDeadlinesForReminder, zonedDateKeyOffset, releaseDueReviews, REVIEW_RELEASE_LIMIT,
   expireDueJunkItRequests, JUNK_IT_EXPIRE_LIMIT,
   listDuePendingCommissions, DUE_COMMISSIONS_LIMIT,
+  listRepresentativesDueAutoPayout,
 } from './db/queries'
 
 function d1(sqlite: DatabaseSync) {
@@ -186,4 +187,21 @@ test('#256 due commissions: the hourly read is bounded, oldest hold first; overl
   assert.equal(a + b, DUE_COMMISSIONS_LIMIT, 'together the two runs release the first batch once')
   assert.equal(await releaseDueCommissions(w.env), 7)
   assert.equal(w.get("SELECT COUNT(*) n FROM representative_commissions WHERE status = 'available'").n, n)
+})
+
+test('#256 auto-payout: the representative read is bounded, longest-waiting first', async () => {
+  const w = world()
+  w.user('sp1', 'pro')
+  const reps = 5
+  for (let i = 0; i < reps; i++) {
+    const id = 'rep' + i
+    w.user(id, 'representative')
+    w.run("INSERT INTO representatives (user_id, referral_code, status) VALUES (?, ?, 'active')", id, 'R' + i)
+    // rep4 has waited longest, rep0 the least.
+    w.run(`INSERT INTO representative_commissions (id, representative_id, service_provider_id, stripe_invoice_id, amount_cents, platform_amount_cents, status, available_at)
+           VALUES (?, ?, 'sp1', ?, 2000, 900, 'available', ?)`, 'ac' + i, id, 'in_ac' + i, iso(-(i + 1) * DAY))
+  }
+  const page = await listRepresentativesDueAutoPayout(w.env.DB, 1500, 3)
+  assert.deepEqual(page.map((r) => r.user_id), ['rep4', 'rep3', 'rep2'])
+  assert.equal((await listRepresentativesDueAutoPayout(w.env.DB, 1500)).length, reps, 'default limit covers today’s counts')
 })
