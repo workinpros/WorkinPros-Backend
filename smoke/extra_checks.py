@@ -568,7 +568,7 @@ def run(check, api, http, db, fx, ORIGIN):
     # created after SINCE_256 count, so duplicates sent by the old code
     # before the fix shipped never fail this guard.
     # SINCE_256: set to the #256 production deploy time when deploying.
-    SINCE_256 = "2026-12-19T00:00:00.000Z"
+    SINCE_256 = "2026-12-18T22:45:00.000Z"
     keys256 = {
         "deadline_reminder": "json_extract(payload,'$.transaction_id') || '|' || json_extract(payload,'$.label') || '|' || json_extract(payload,'$.reminder_label')",
         "no_quotes_reminder": "json_extract(payload,'$.project_id')",
