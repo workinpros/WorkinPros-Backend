@@ -62,6 +62,7 @@ import {
   appShellFallback, articlesAliasLocation, isApiPath, withAppShellNoindex,
 } from './services/publicRoutes'
 import { rateLimit } from './middleware/rateLimit'
+import { backfillRealtorAreasGeo } from './services/realtorAreasGeo'
 
 const api = new Hono<{ Bindings: Env; Variables: Vars }>()
 // Soft global cap on auth APIs (defense in depth; per-route limits still apply).
@@ -558,6 +559,13 @@ export default {
             console.error('[scheduled] junk-it expire notify failed', row.id, err)
           }
         }
+      })
+      // #101: retry realtor service-area geocodes that failed at save
+      // time — without this, one failed lookup hid the realtor from
+      // local search forever.
+      await job('realtor-areas-geo-backfill', async () => {
+        const r = await backfillRealtorAreasGeo(env.DB, env)
+        if (r.scanned) log.info('cron.realtor_areas_geo_backfill', r)
       })
     })())
   },

@@ -441,6 +441,27 @@ def run(check, api, http, db, fx, ORIGIN):
         except Exception:
             pass
 
+    # ── #101: the realtor profile save response carries the visible
+    # signal for a failed service-area lookup: areas_geo_missing must
+    # be present (a list) on every save, naming any served area that
+    # has no geocoded point yet. The hourly backfill's healing is
+    # covered by worker tests; here we pin the signal + that the
+    # fixture realtor's own area resolves (missing list empty when
+    # the lookup works).
+    try:
+        rt_sess = _mint(db, fx, fx.realtor, "item101-realtor")
+        s, _, b, _ = api("PATCH", "/me/realtor-profile", sess=rt_sess,
+                         body={"areas_served": ["Providence, RI"]})
+        prof101 = b.get("profile", {}) if s == 200 else {}
+        check("#101 guard: save response carries areas_geo_missing signal",
+              s == 200 and isinstance(prof101.get("areas_geo_missing"), list),
+              "got %d keys=%s" % (s, sorted(prof101.keys())[:8]))
+        check("#101 guard: resolvable area is not reported missing",
+              s == 200 and prof101.get("areas_geo_missing") == [],
+              "missing=%s" % (prof101.get("areas_geo_missing"),))
+    except Exception as e:
+        check("#101 guard: areas_geo_missing signal", False, str(e)[:200])
+
     # ── #258: the Junk It detect route — whose unit tests the old
     # hand-listed runner silently skipped for its whole life — stays
     # mounted and validated: anonymous -> 401, a signed-in call with

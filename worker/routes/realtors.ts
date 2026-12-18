@@ -9,7 +9,8 @@ import { requireActiveSubscription } from '../middleware/requireSubscription'
 import { createNotification } from '../services/notify'
 import { isQaFixtureListing } from '../services/qaFixtures'
 import { resolveArea, validAreas } from '../services/areas'
-import { distanceMiles, geocode } from '../services/geocode'
+import { distanceMiles } from '../services/geocode'
+import { fillMissingAreaGeo, missingGeoAreas, parseAreasGeo } from '../services/realtorAreasGeo'
 import { deleteObject } from '../services/storage'
 import { recordProfileView } from '../db/insights'
 import { isBlockedEitherDirection } from '../services/blocks'
@@ -203,12 +204,16 @@ realtorsRouter.patch('/me/realtor-profile', sessionGuard, requireRole('realtor')
       if (!canon.some((x) => x.toLowerCase() === canonOne.toLowerCase())) canon.push(canonOne)
     }
     b.areas_served = canon
-    const geo: { name: string; lat: number; lng: number }[] = []
-    for (const name of canon) {
-      const pt = await geocode(c.env, `${name}, USA`).catch(() => null)
-      if (pt) geo.push({ name, lat: pt.lat, lng: pt.lng })
+    // #101: a failed lookup used to drop the area from areas_geo
+    // silently — the realtor vanished from local search with no
+    // error and no retry. The save still succeeds, but the failure
+    // is logged, the response below names the unmapped areas
+    // (areas_geo_missing), and the hourly backfill keeps retrying.
+    const filled = await fillMissingAreaGeo(c.env, canon, [])
+    if (filled.stillMissing.length) {
+      console.warn('[realtor-profile] area geocode failed; backfill will retry', c.get('userId'), filled.stillMissing)
     }
-    b.areas_geo = geo
+    b.areas_geo = filled.geo
   } else {
     // p370: areas_geo is server-computed above or not at all — a client
     // must never be able to store its own "city" point for the directory.
@@ -226,7 +231,7 @@ realtorsRouter.patch('/me/realtor-profile', sessionGuard, requireRole('realtor')
   await updateRealtorProfile(c.env.DB, c.get('userId'), b)
   const prof = await getRealtorProfile(c.env.DB, c.get('userId'))
   const dealsClosed = dealsClosedTotal(prof, await countClosedDealsForRealtor(c.env.DB, c.get('userId')))
-  return c.json({ profile: prof ? { ...shapeRealtor(prof), deals_closed: dealsClosed } : null })
+  return c.json({ profile: prof ? { ...shapeRealtor(prof), deals_closed: dealsClosed, areas_geo_missing: missingGeoAreas(validAreas(jsonArr(prof.areas_served)), parseAreasGeo(jsonArr(prof.areas_geo))) } : null })
 })
 
 // PUT /api/me/realtor-profile/visibility — live/hidden toggle.
