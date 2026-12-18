@@ -129,3 +129,57 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
         except Exception:
             pass
+
+    # ── Guard: audit #48 (admin search ids, shipped Dec 18 2026) ────
+    # Admin search project results must carry owner_id and client
+    # results realtor_id, or the site's rows cannot open the owner /
+    # Realtor (site batch 3 renders the open button only when the id
+    # is present). Synthetic rows only: a throwaway owner-admin
+    # (is_owner bypasses the permission keys), one project owned by
+    # the fixture homeowner and one client owned by the fixture
+    # realtor, all named with the run id so the search term matches
+    # nothing real. Own rows are deleted and verified below —
+    # smoke.py's cleanup does not cover clients or this admin.
+    try:
+        admin_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/item48-admin"))
+        proj_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/item48-project"))
+        client_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/item48-client"))
+        marker = "Zzq48" + fx.run
+        salt = secrets.token_hex(16)
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status) "
+               "VALUES ('%s','admin','smoke-admin-%s@example.invalid','%s','%s','Smoke Admin','active')"
+               % (admin_id, fx.run, hashlib.sha256(secrets.token_bytes(16)).hexdigest(), salt))
+        db.sql("INSERT INTO admin_permissions (user_id, title, permissions, is_owner) "
+               "VALUES ('%s','Owner','[]',1)" % admin_id)
+        db.sql("INSERT INTO projects (id, owner_id, title, description, category, lat, lng, photo_keys, status) "
+               "VALUES ('%s','%s','%s roof','zzq','Roofing',64.8378,-147.7164,'[]','open')"
+               % (proj_id, fx.home, marker))
+        db.sql("INSERT INTO clients (id, realtor_id, name, email) "
+               "VALUES ('%s','%s','%s Client','smoke-client-%s@example.invalid')"
+               % (client_id, fx.realtor, marker, fx.run))
+        admin_sess = _mint(db, fx, admin_id, "item48-admin")
+        s, _, b, _ = api("GET", "/admin/search?q=" + urllib.parse.quote(marker), sess=admin_sess)
+        proj = next((p for p in (b or {}).get("projects") or [] if p.get("id") == proj_id), {})
+        client = next((c for c in (b or {}).get("clients") or [] if c.get("id") == client_id), {})
+        check("#48 guard: admin search project carries owner_id",
+              s == 200 and proj.get("owner_id") == fx.home,
+              "got %d owner_id=%s" % (s, proj.get("owner_id")))
+        check("#48 guard: admin search client carries realtor_id",
+              s == 200 and client.get("realtor_id") == fx.realtor,
+              "got %d realtor_id=%s" % (s, client.get("realtor_id")))
+        db.sql("DELETE FROM clients WHERE id='%s'" % client_id)
+        db.sql("DELETE FROM projects WHERE id='%s'" % proj_id)
+        db.sql("DELETE FROM sessions WHERE user_id='%s'" % admin_id)
+        db.sql("DELETE FROM admin_permissions WHERE user_id='%s'" % admin_id)
+        db.sql("DELETE FROM users WHERE id='%s'" % admin_id)
+        left = db.sql("SELECT (SELECT COUNT(*) FROM clients WHERE id='%s') AS clients,"
+                      "(SELECT COUNT(*) FROM projects WHERE id='%s') AS projects,"
+                      "(SELECT COUNT(*) FROM users WHERE id='%s') AS users,"
+                      "(SELECT COUNT(*) FROM sessions WHERE user_id='%s') AS sessions"
+                      % (client_id, proj_id, admin_id, admin_id))
+        n = left[0] if left else {}
+        check("#48 guard: cleanup verified (client + project + admin gone)",
+              bool(n) and all(int(n.get(k) or 0) == 0 for k in ("clients", "projects", "users", "sessions")),
+              "left=%s" % n)
+    except Exception as e:
+        check("#48 guard: admin search carries owner_id / realtor_id", False, str(e)[:200])
