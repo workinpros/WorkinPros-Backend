@@ -18,12 +18,16 @@ import urllib.parse
 
 
 def run(check, api, http, db, fx, ORIGIN):
-    # Audit #85 (Dec 17): two-word business-name search. Searching the
-    # pro directory for the full two-word name "Hernandez Roofing"
-    # must return that business — a one-word search worked, the
-    # two-word full name did not.
-    s, _, b, _ = api("GET", "/directory/pros?q=" + urllib.parse.quote("Hernandez Roofing") + "&limit=100")
-    names = [str(r.get("business_name") or "") for r in (b.get("pros") or b.get("results") or [])]
-    hit = any("hernandez" in n.lower() and "roofing" in n.lower() for n in names)
-    check("#85 two-word business-name search finds Hernandez Roofing",
-          s == 200 and hit, "got %d, %d results" % (s, len(names)))
+    # Audit #85: the site looks up the full typed text as a name beside a
+    # trade search. Read-only: search a real listed Pro's full business name.
+    s, _, b, _ = api("GET", "/directory/pros?limit=100")
+    pros = (b or {}).get("pros") or []
+    named = [p for p in pros if len(str(p.get("business_name") or "").split()) >= 2]
+    if s != 200 or not named:
+        check("#85 full business-name lookup", False, "no listed Pro with a two-word name to test (got %d)" % s)
+        return
+    name = str(named[0]["business_name"]).strip()
+    s2, _, b2, _ = api("GET", "/directory/pros?q=" + urllib.parse.quote(name) + "&limit=20")
+    ids = [p.get("id") for p in (b2 or {}).get("pros") or []]
+    check("#85 full business-name lookup finds %r" % name,
+          s2 == 200 and named[0]["id"] in ids, "got %d, %d results" % (s2, len(ids)))
