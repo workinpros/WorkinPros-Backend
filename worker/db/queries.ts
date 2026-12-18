@@ -659,16 +659,19 @@ export async function consumeEmailToken(
   return row ? { user_id: row.user_id } : null
 }
 
-// ── Google multi-role selection tickets ───────────────────────────────────────
-// Issued only after Google has already verified the email. The raw ticket stays
-// in an HttpOnly cookie; D1 stores the hash. accounts_json maps allowed role →
-// user id. The browser never supplies the email or the user id.
+// ── Social multi-role selection tickets (Google + Apple web) ─────────────────
+// Issued only after the provider has already verified the email. The raw
+// ticket stays in an HttpOnly cookie; D1 stores the hash. accounts_json maps
+// allowed role → user id. The browser never supplies the email or the user
+// id. The provider column pins a ticket to the provider that issued it.
 
 export async function insertOauthRoleTicket(
   db: D1Database,
   row: {
     tokenHash: string
+    provider: 'google' | 'apple'
     googleSub: string | null
+    appleSub: string | null
     emailHash: string
     accountsJson: string
     nextPath: string | null
@@ -677,10 +680,11 @@ export async function insertOauthRoleTicket(
 ): Promise<void> {
   await db.prepare(
     `INSERT INTO oauth_role_tickets
-      (id, token_hash, provider, google_sub, email_hash, accounts_json, next_path, expires_at)
-     VALUES (?, ?, 'google', ?, ?, ?, ?, ?)`,
+      (id, token_hash, provider, google_sub, apple_sub, email_hash, accounts_json, next_path, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(
-    uuid(), row.tokenHash, row.googleSub, row.emailHash, row.accountsJson, row.nextPath, row.expiresAt,
+    uuid(), row.tokenHash, row.provider, row.googleSub, row.appleSub,
+    row.emailHash, row.accountsJson, row.nextPath, row.expiresAt,
   ).run()
 }
 
@@ -688,7 +692,9 @@ export interface OauthRoleTicketRow {
   accounts_json: string
   next_path: string | null
   email_hash: string
+  provider: string
   google_sub: string | null
+  apple_sub: string | null
   expires_at: string
   used_at: string | null
 }
@@ -697,7 +703,7 @@ export async function getOauthRoleTicketByHash(
   db: D1Database, tokenHash: string,
 ): Promise<OauthRoleTicketRow | null> {
   return db.prepare(
-    `SELECT accounts_json, next_path, email_hash, google_sub, expires_at, used_at
+    `SELECT accounts_json, next_path, email_hash, provider, google_sub, apple_sub, expires_at, used_at
      FROM oauth_role_tickets WHERE token_hash = ?`,
   ).bind(tokenHash).first<OauthRoleTicketRow>()
 }
@@ -705,11 +711,11 @@ export async function getOauthRoleTicketByHash(
 /** Atomic single-use consume. A second call, or an expired row, returns null. */
 export async function consumeOauthRoleTicket(
   db: D1Database, tokenHash: string,
-): Promise<Pick<OauthRoleTicketRow, 'accounts_json' | 'next_path' | 'email_hash' | 'google_sub'> | null> {
+): Promise<Pick<OauthRoleTicketRow, 'accounts_json' | 'next_path' | 'email_hash' | 'provider' | 'google_sub' | 'apple_sub'> | null> {
   return db.prepare(
     `UPDATE oauth_role_tickets SET used_at = ?
      WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
-     RETURNING accounts_json, next_path, email_hash, google_sub`,
+     RETURNING accounts_json, next_path, email_hash, provider, google_sub, apple_sub`,
   ).bind(nowIso(), tokenHash, nowIso()).first()
 }
 

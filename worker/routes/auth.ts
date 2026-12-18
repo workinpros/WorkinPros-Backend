@@ -22,7 +22,8 @@ import { generateReferralCode, isAffiliateSelfReferral, isPublicRegisterRole } f
 import { ensureAffiliatePortal } from '../services/affiliatePortal'
 import { signupRoleForAffiliateReferral } from '../services/affiliateSignupRole'
 import {
-  ROLE_TICKET_COOKIE, buildGoogleRoleHandoff, peekGoogleRoleTicket, planGoogleCallback,
+  ROLE_TICKET_COOKIE, accountsFromSiblings, buildAppleRoleHandoff, buildGoogleRoleHandoff,
+  peekGoogleRoleTicket, planGoogleCallback,
   presentedRoleTicket, takeGoogleRoleTicket, ticketFailureMessage, userIdForTicketRole,
 } from '../services/googleRoleTicket'
 import { readRepCookie } from './representative'
@@ -35,7 +36,7 @@ import {
 } from '../auth/apple'
 import { resolveAppleAccount } from '../auth/appleAccount'
 import { acceptedLegalVersion, LEGAL_VERSION_PREVIOUS } from '../auth/legalVersion'
-import { pickAccountFromSiblings } from '../auth/pickLoginAccount'
+import { accountCanLogin, pickAccountFromSiblings } from '../auth/pickLoginAccount'
 import {
   getUserByEmail, getUserById, createUser, countUsers, updateUserProfile, markEmailVerified,
   getTempLoginExpiry, purgeExpiredTempLogins, BLOCKED_DEMO_LOGIN_EMAILS,
@@ -52,6 +53,7 @@ import {
   getProProfile, logSecurityEvent, upsertAdminPermissions,
   attributeSignupToRepresentative, getRepresentativeByCode, getRepresentativeByUserId,
   insertRepresentative, uniqueRepresentativeCode,
+  getUserByAppleSub, setAppleSub,
 } from '../db/queries'
 import { geocode } from '../services/geocode'
 import { mergeCategoryLists } from '../services/leadCategories'
@@ -2099,13 +2101,19 @@ authRouter.post('/google/choose-role', rateLimit({ max: 12, windowMs: 60_000, ke
     clearRoleTicketCookie(c)
     return c.json({ error: ticketFailureMessage(peeked.state) }, 401)
   }
+  // A ticket only spends at the provider that issued it (audit #1: Apple web
+  // tickets share this table now — an Apple ticket is not a Google ticket).
+  if (peeked.provider !== 'google') {
+    clearRoleTicketCookie(c)
+    return c.json({ error: ticketFailureMessage('missing') }, 401)
+  }
   const requestedId = userIdForTicketRole(peeked.accounts, body?.role)
   if (!requestedId) {
     return c.json({ error: 'That role is not available for this Google sign-in.' }, 403)
   }
 
   const consumed = await takeGoogleRoleTicket(c.env.DB, presented)
-  if (!consumed) {
+  if (!consumed || consumed.provider !== 'google') {
     clearRoleTicketCookie(c)
     return c.json({ error: ticketFailureMessage('used') }, 401)
   }
@@ -2131,6 +2139,91 @@ authRouter.post('/google/choose-role', rateLimit({ max: 12, windowMs: 60_000, ke
 
   // 2FA parity: Google verified the email, but the selected account still requires
   // the emailed code before a session exists.
+  if (user.twofa_enabled) {
+    const ticket = generateToken()
+    await createTwofaCode(c.env.DB, {
+      user_id: user.id, code_hash: await pendingCodeHash(), token_hash: await hashToken(ticket),
+      purpose: 'login', expires_at: expiryIso(TWOFA_TTL_DAYS),
+    })
+    return c.json({
+      twofa_required: true,
+      twofa_token: ticket,
+      email_hint: maskEmail(user.email),
+      next: unpaidNewProBillingPath(user) || consumed.nextPath,
+    })
+  }
+
+  const session = generateToken()
+  await createSession(c.env.DB, user.id, await hashToken(session), expiryIso(), sessionMeta(c))
+  setSessionCookie(c, session, user.role)
+  return c.json(withMobileSession(c, {
+    user: toPublicUser(user),
+    next: unpaidNewProBillingPath(user) || consumed.nextPath,
+  }, session))
+})
+
+// POST /auth/apple/choose-role { role, ticket? }
+// Audit #1: completes a multi-role Apple WEB login using the same role
+// ticket the Google flow above uses (one shared ticket path — the Apple web
+// callback issues a provider='apple' ticket, and this endpoint is the only
+// place that can spend it). Does not talk to Apple again. Admin and any
+// role outside the ticket fail.
+authRouter.post('/apple/choose-role', rateLimit({ max: 12, windowMs: 60_000, key: 'apple-choose-role' }), async (c) => {
+  const body = await c.req.json().catch(() => ({})) as any
+  const presented = presentedRoleTicket(readNamedCookie(c, ROLE_TICKET_COOKIE), body?.ticket)
+  if (presented === 'mismatch' || !presented) {
+    return c.json({
+      error: ticketFailureMessage(presented === 'mismatch' ? 'mismatch' : 'missing', 'apple'),
+    }, 401)
+  }
+
+  const peeked = await peekGoogleRoleTicket(c.env.DB, presented)
+  if (peeked.state !== 'ok') {
+    clearRoleTicketCookie(c)
+    return c.json({ error: ticketFailureMessage(peeked.state, 'apple') }, 401)
+  }
+  if (peeked.provider !== 'apple') {
+    clearRoleTicketCookie(c)
+    return c.json({ error: ticketFailureMessage('missing', 'apple') }, 401)
+  }
+  const requestedId = userIdForTicketRole(peeked.accounts, body?.role)
+  if (!requestedId) {
+    return c.json({ error: 'That role is not available for this Apple sign-in.' }, 403)
+  }
+
+  const consumed = await takeGoogleRoleTicket(c.env.DB, presented)
+  if (!consumed || consumed.provider !== 'apple') {
+    clearRoleTicketCookie(c)
+    return c.json({ error: ticketFailureMessage('used', 'apple') }, 401)
+  }
+  const userId = userIdForTicketRole(consumed.accounts, body?.role)
+  if (!userId || userId !== requestedId) {
+    clearRoleTicketCookie(c)
+    return c.json({ error: 'That role is not available for this Apple sign-in.' }, 403)
+  }
+
+  const user = await getUserById(c.env.DB, userId)
+  if (!user || user.role !== body?.role || await hashToken(user.email.toLowerCase()) !== consumed.emailHash) {
+    clearRoleTicketCookie(c)
+    return c.json({ error: 'That account is no longer available. Continue with Apple again.' }, 403)
+  }
+  const loginBlock = await assertAccountMayLogin(c.env, user)
+  if (loginBlock) {
+    clearRoleTicketCookie(c)
+    return c.json({ error: loginBlock }, 403)
+  }
+
+  clearRoleTicketCookie(c)
+  // Record the Apple linkage the verified callback proved, same as the
+  // direct Apple login path does in resolveAppleAccount.
+  if (consumed.appleSub && !user.apple_sub) {
+    const taken = await getUserByAppleSub(c.env.DB, consumed.appleSub)
+    if (!taken) await setAppleSub(c.env.DB, user.id, consumed.appleSub)
+  }
+  if (user.auth_provider !== 'apple') await setAuthProvider(c.env.DB, user.id, 'apple')
+
+  // 2FA parity: Apple verified the email, but the selected account still
+  // requires the emailed code before a session exists.
   if (user.twofa_enabled) {
     const ticket = generateToken()
     await createTwofaCode(c.env.DB, {
@@ -2323,6 +2416,27 @@ async function finishAppleWebCallback(c: any): Promise<Response> {
       return c.redirect(`/signup?pending_payment=1&role=${resolved.role}`)
     }
     if (resolved.type === 'choose') {
+      // Audit #1: same role-ticket handoff the Google web callback uses.
+      // Apple already verified this email, so choosing a role must not start
+      // Apple again — the ticket (HttpOnly cookie, hash in D1) carries the
+      // allowed role → account map and POST /auth/apple/choose-role finishes
+      // the sign-in. Before this, the callback only named the roles in the
+      // URL and the login page had no working way to spend the choice.
+      const siblings = (await listUsersByEmail(c.env.DB, profile.email || ''))
+        .filter((u) => u.role !== 'admin' && accountCanLogin(u))
+      const accounts = accountsFromSiblings(siblings)
+      const usable = resolved.roles.filter((r) => accounts[r])
+      if (profile.email && usable.length > 1) {
+        const handoff = await buildAppleRoleHandoff(c.env.DB, {
+          email: profile.email,
+          appleSub: profile.sub ?? null,
+          accounts: Object.fromEntries(usable.map((r) => [r, accounts[r]])),
+          nextPath: state.next,
+          secure: cookieSecure(c),
+        })
+        c.header('Set-Cookie', handoff.cookie, { append: true })
+        return c.redirect(handoff.location)
+      }
       const roles = resolved.roles.join(',')
       return c.redirect(
         '/login?choose_role=1&roles=' + encodeURIComponent(roles) +
