@@ -130,17 +130,19 @@ class Fixtures:
     def __init__(self, run_id):
         self.run = run_id
         def uid(label): return str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + run_id + "/" + label))
-        self.home, self.pro, self.realtor, self.victim = uid("homeowner"), uid("pro"), uid("realtor"), uid("victim")
+        self.home, self.pro, self.realtor, self.victim, self.twofa = uid("homeowner"), uid("pro"), uid("realtor"), uid("victim"), uid("twofa")
         self.notif = uid("notification")
         self.sub_pro, self.sub_realtor = uid("sub-pro"), uid("sub-realtor")
         self.projects = {c: uid("project-" + c) for c in CATEGORIES}
         self.convo = uid("conversation")
         self.email = "smoke-" + run_id + "@example.invalid"
         self.victim_email = "smoke-victim-" + run_id + "@example.invalid"
+        self.twofa_email = "smoke-twofa-" + run_id + "@example.invalid"
+        self.password = "SmokePass!" + run_id[:6] + "9"
         self.legal_bad = "smoke-legal-bad-" + run_id + "@example.invalid"
         self.legal_new = "smoke-legal-new-" + run_id + "@example.invalid"
     @property
-    def user_ids(self): return [self.home, self.pro, self.realtor, self.victim]
+    def user_ids(self): return [self.home, self.pro, self.realtor, self.victim, self.twofa]
 
 def iso(dt): return dt.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -152,12 +154,19 @@ def mint(db, fx, user_id, label):
         q(iso(datetime.now(timezone.utc) + timedelta(hours=2))), q(UA_APP)))
     return raw
 
+def pbkdf2_hex(password, salt_hex):
+    # Matches worker/auth/password.ts: PBKDF2-HMAC-SHA256, 100k rounds, 32-byte key.
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 100000, dklen=32).hex()
+
 def setup(db, fx):
     now = iso(datetime.now(timezone.utc)); dead = "smoke-disabled-" + fx.run
+    salt = secrets.token_hex(16); real_hash = pbkdf2_hex(fx.password, salt)
     for uid_, role, name, email in [(fx.home, "homeowner", "Smoke Homeowner", fx.email), (fx.pro, "pro", "Smoke Pro", fx.email),
                                     (fx.realtor, "realtor", "Smoke Realtor", fx.email), (fx.victim, "homeowner", "Smoke Victim", fx.victim_email)]:
         db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
-               "VALUES (%s,%s,%s,%s,%s,%s,'active',%s)" % (q(uid_), q(role), q(email), q(dead), q(dead), q(name), q(now)))
+               "VALUES (%s,%s,%s,%s,%s,%s,'active',%s)" % (q(uid_), q(role), q(email), q(real_hash), q(salt), q(name), q(now)))
+    db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at, twofa_enabled) "
+           "VALUES (%s,'homeowner',%s,%s,%s,'Smoke Twofa','active',%s,1)" % (q(fx.twofa), q(fx.twofa_email), q(real_hash), q(salt), q(now)))
     db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, visibility) VALUES (%s,%s,%s,'hidden')"
            % (q(fx.pro), q("Smoke Co"), q(json.dumps(CATEGORIES))))
     # Dec 16+: a pro with no service-area center sees no leads at all.
@@ -183,6 +192,8 @@ def cleanup(db, fx):
         "DELETE FROM pending_signups WHERE email IN " + legal,
         "DELETE FROM signup_codes WHERE email IN " + legal,
         "DELETE FROM users WHERE email IN " + legal,
+        "DELETE FROM twofa_codes WHERE user_id IN " + users,
+        "DELETE FROM blocked_users WHERE blocker_id IN " + users + " OR blocked_id IN " + users,
         "DELETE FROM messages WHERE conversation_id = " + q(fx.convo),
         "DELETE FROM conversations WHERE id = " + q(fx.convo),
         "DELETE FROM quotes WHERE project_id IN " + projs + " OR pro_id IN " + users,
@@ -195,7 +206,7 @@ def cleanup(db, fx):
         "DELETE FROM sessions WHERE user_id IN " + users,
         "DELETE FROM pro_profiles WHERE user_id IN " + users,
         "DELETE FROM realtor_profiles WHERE user_id IN " + users,
-        "DELETE FROM users WHERE id IN " + users + " OR email IN " + in_list([fx.email, fx.victim_email]),
+        "DELETE FROM users WHERE id IN " + users + " OR email IN " + in_list([fx.email, fx.victim_email, fx.twofa_email]),
     ]
     errors = []
     for s in stmts:
@@ -214,8 +225,10 @@ def cleanup(db, fx):
         "(SELECT COUNT(*) FROM conversations WHERE id = {c}) AS conversations,"
         "(SELECT COUNT(*) FROM pending_signups WHERE email IN {l}) AS pending_signups,"
         "(SELECT COUNT(*) FROM signup_codes WHERE email IN {l}) AS signup_codes,"
+        "(SELECT COUNT(*) FROM twofa_codes WHERE user_id IN {u}) AS twofa_codes,"
+        "(SELECT COUNT(*) FROM blocked_users WHERE blocker_id IN {u} OR blocked_id IN {u}) AS blocked_users,"
         "(SELECT COUNT(*) FROM users WHERE email IN {l}) AS legal_users"
-        .format(u=users, p=projs, e=in_list([fx.email, fx.victim_email]), l=legal, c=q(fx.convo)))
+        .format(u=users, p=projs, e=in_list([fx.email, fx.victim_email, fx.twofa_email]), l=legal, c=q(fx.convo)))
     counts = rows[0] if rows else {}
     clean = bool(counts) and all(int(v) == 0 for v in counts.values()) and not errors
     check("cleanup verified: zero synthetic rows/sessions left", clean,
@@ -364,6 +377,79 @@ def test_deletion(db, fx):
     s, _, _, _ = api("GET", "/notifications", sess=sess)
     check("deleted account's session refused", s in (401, 403), "got %d" % s)
 
+def _session_token(b):
+    if not isinstance(b, dict): return None
+    for k in ("token", "session_token", "access_token"):
+        if b.get(k): return b[k]
+    sess = b.get("session")
+    if isinstance(sess, dict) and sess.get("token"): return sess["token"]
+    return None
+
+def test_signin(db, fx):
+    s, _, b, _ = api("POST", "/auth/login", body={"email": fx.email, "password": "WrongPass!" + fx.run[:6]})
+    check("sign-in with wrong password -> 401", s == 401, "got %d" % s)
+    s, _, b, _ = api("POST", "/auth/login", body={"email": fx.email, "password": fx.password})
+    tok = _session_token(b)
+    check("sign-in with correct password -> session", s == 200 and bool(tok), "got %d" % s)
+    if tok:
+        s, _, _, _ = api("GET", "/notifications", sess=tok)
+        check("login session works (GET /notifications 200)", s == 200, "got %d" % s)
+
+def test_twofa(db, fx):
+    s, _, b, _ = api("POST", "/auth/login", body={"email": fx.twofa_email, "password": fx.password})
+    ticket = b.get("twofa_token")
+    check("2FA account login stops at the code step (no session yet)",
+          s == 200 and b.get("twofa_required") is True and bool(ticket) and not _session_token(b),
+          "got %d twofa_required=%s" % (s, b.get("twofa_required")))
+    if not ticket: return
+    s, _, b, _ = api("POST", "/auth/2fa/send-login", body={"twofa_token": ticket})
+    # The code email goes to an @example.invalid address, so transport may
+    # 503 — what matters is that a code row now exists for this ticket.
+    rows = db.sql("SELECT COUNT(*) AS n FROM twofa_codes WHERE user_id=" + q(fx.twofa) + " AND purpose='login'")
+    check("2FA send-login creates a code row", (s in (200, 503)) and bool(rows) and int(rows[0].get("n") or 0) >= 1,
+          "send got %d rows=%s" % (s, rows[0].get("n") if rows else None))
+    # The harness sets the stored code hash to a code it chose (hashes are
+    # plain SHA-256, same rule as sessions), then verifies for real.
+    db.sql("UPDATE twofa_codes SET code_hash=%s WHERE user_id=%s AND purpose='login'"
+           % (q(hashlib.sha256(b"424242").hexdigest()), q(fx.twofa)))
+    s, _, b, _ = api("POST", "/auth/2fa/verify", body={"twofa_token": ticket, "code": "000000"})
+    check("2FA wrong code -> rejected", s in (400, 401), "got %d" % s)
+    s, _, b, _ = api("POST", "/auth/2fa/verify", body={"twofa_token": ticket, "code": "424242"})
+    tok = _session_token(b)
+    check("2FA right code -> session", s == 200 and bool(tok), "got %d" % s)
+    if tok:
+        s, _, _, _ = api("GET", "/notifications", sess=tok)
+        check("2FA session works (GET /notifications 200)", s == 200, "got %d" % s)
+
+def test_billing(db, fx):
+    sess = mint(db, fx, fx.pro, "billing")
+    s, _, b, _ = api("GET", "/billing/summary", sess=sess)
+    blob = json.dumps(b).lower()
+    check("GET /billing/summary -> 200 with the active subscription",
+          s == 200 and ("active" in blob), "got %d %s" % (s, json.dumps(b)[:160]))
+    s, _, b, _ = api("GET", "/billing/payment-methods", sess=sess)
+    check("GET /billing/payment-methods -> 200", s == 200, "got %d" % s)
+    s, _, b, _ = api("GET", "/payments/cards", sess=sess)
+    check("GET /payments/cards -> 200", s == 200, "got %d" % s)
+
+def test_blocking(db, fx):
+    pro_sess = mint(db, fx, fx.pro, "blocking-pro")
+    home_sess = mint(db, fx, fx.home, "blocking-home")
+    s, _, b, _ = api("POST", "/blocks", sess=pro_sess, body={"user_id": fx.home})
+    check("block a user -> 200 blocked=true", s == 200 and b.get("blocked") is True, "got %d" % s)
+    s, _, b, _ = api("POST", "/blocks", sess=pro_sess, body={"user_id": fx.home})
+    check("blocking twice is a no-op -> 200", s == 200 and b.get("blocked") is True, "got %d" % s)
+    s, _, b, _ = api("GET", "/blocks", sess=pro_sess)
+    check("block list shows the blocked user", s == 200 and fx.home in [x.get("user_id") for x in b.get("blocks", [])], "got %d" % s)
+    s, _, b, _ = api("POST", "/conversations/" + fx.convo + "/messages", sess=home_sess,
+                     body={"body": "Zzq blocked message", "client_id": "smoke-blocked-" + fx.run})
+    check("blocked user cannot send a message -> 403", s == 403, "got %d" % s)
+    s, _, b, _ = api("DELETE", "/blocks/" + fx.home, sess=pro_sess)
+    check("unblock -> 200 blocked=false", s == 200 and b.get("blocked") is False, "got %d" % s)
+    s, _, b, _ = api("POST", "/conversations/" + fx.convo + "/messages", sess=home_sess,
+                     body={"body": "Zzq unblocked message", "client_id": "smoke-unblocked-" + fx.run})
+    check("after unblock, messages work again", s in (200, 201), "got %d" % s)
+
 def test_legal(db, fx, live_version):
     check("current Terms version read from the live site", bool(live_version), "version=%s" % live_version)
     if not live_version: return
@@ -432,6 +518,10 @@ def main():
         test_quotes(db, fx)
         test_messages(db, fx)
         test_deletion(db, fx)
+        test_signin(db, fx)
+        test_twofa(db, fx)
+        test_billing(db, fx)
+        test_blocking(db, fx)
         test_legal(db, fx, live_version)
         # Per-deploy checks for whatever this deploy changed live in
         # smoke/extra_checks.py (edited on the deploy's branch).

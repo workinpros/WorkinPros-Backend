@@ -65,14 +65,47 @@ gate stays out), the stable Client Progress link, template deals ·
 quote floor/cap ($1 / $100,000) · message double-send dedupe ·
 account deletion with a confirm-only body · signup Terms handling
 (invented version rejected and writes nothing; live version held at
-payment, no account created) · cleanup verified to zero rows.
+payment, no account created) · sign-in (wrong password refused, real
+password gets a working session) · email-code 2FA end to end (login
+stops at the code step, wrong code refused, right code signs in) ·
+billing summary + payment-method reads for a subscribed Pro ·
+blocking (block, no-op re-block, blocked sender refused, unblock
+restores messages) · cleanup verified to zero rows.
 
-## Per-deploy checks
+## Per-deploy checks stay forever
 
 Whatever a deploy changes gets its own check in `extra_checks.py`,
-edited on the same branch as the change. The first entry is audit
-#85 (two-word business-name search). Keep them read-only against real
-data or synthetic-only through the fixtures.
+edited on the same branch as the change — and the check **stays in
+the file permanently** (Gabriel, Dec 18 2026), so every later run
+re-confirms that past fixes are still live. The first guards are
+audit #266 (chat-header long names) and audit #85 (two-word
+business-name search). Keep them read-only against real data or
+synthetic-only through the fixtures.
+
+## Coverage (Gabriel's ruling, Dec 18 2026)
+
+The standing suite is the 49-check set from Dec 18 2026. The old
+per-run harness's checks for **payments/billing, sign-in/2FA and
+privacy/blocking** were restored first (Dec 18 2026). Other old areas
+come back only as deploys touch them — add the checks to that
+deploy's branch, next to its own per-deploy check.
+
+## Deploy guard — read before building any deploy copy
+
+**Never deploy a website branch that does not contain everything on
+live main.** The first #85 deploy (Dec 18 2026) was built from a
+branch whose files predated the #266 fix, and it silently dropped
+#266 from the live site until the after-checks caught it. Run the
+guard before building:
+
+```bash
+smoke/guard_branch.sh <website-repo-dir> <branch>
+```
+
+Exit 0 means the branch contains live main and is safe to build.
+Exit 1 means stop: merge main into the branch (or the branch into
+main) and build from the merged tree instead — the way the second,
+correct #85 deploy was built.
 
 ## Results
 
