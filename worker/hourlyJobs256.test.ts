@@ -12,6 +12,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
 import {
   DEADLINE_SCAN_LIMIT, listDeadlinesForReminder, zonedDateKeyOffset, releaseDueReviews, REVIEW_RELEASE_LIMIT,
+  expireDueJunkItRequests, JUNK_IT_EXPIRE_LIMIT,
 } from './db/queries'
 
 function d1(sqlite: DatabaseSync) {
@@ -148,4 +149,20 @@ test('#256 review release: one run is bounded, oldest first', async () => {
   assert.equal(first[0].id, 'rv0')
   const second = await releaseDueReviews(w.env.DB)
   assert.deepEqual(second.map((r) => r.id), ['rv200', 'rv201', 'rv202', 'rv203', 'rv204'])
+})
+
+test('#256 Junk It expiry: bounded, longest-overdue first, overlapping runs expire each once', async () => {
+  const w = world()
+  w.user('ho', 'homeowner')
+  const ins = w.sqlite.prepare(
+    "INSERT INTO junk_it_requests (id,owner_id,status,description,photo_keys,address,expires_at) VALUES (?,'ho','active','junk','[]','1 Main St',?)")
+  for (let i = 0; i < JUNK_IT_EXPIRE_LIMIT + 3; i++) ins.run('j' + String(i).padStart(3, '0'), iso(-DAY - (JUNK_IT_EXPIRE_LIMIT + 3 - i) * 60_000))
+  ins.run('fresh', iso(DAY))
+  const [a, b] = await Promise.all([expireDueJunkItRequests(w.env.DB), expireDueJunkItRequests(w.env.DB)])
+  assert.equal(a.length + b.length, JUNK_IT_EXPIRE_LIMIT, 'each run reads at most the limit; together they expire each row once')
+  assert.equal(new Set([...a, ...b].map((r) => r.id)).size, JUNK_IT_EXPIRE_LIMIT)
+  assert.ok([...a, ...b].some((r) => r.id === 'j000'), 'the longest-overdue goes first')
+  const rest = await expireDueJunkItRequests(w.env.DB)
+  assert.deepEqual(rest.map((r) => r.id), ['j200', 'j201', 'j202'])
+  assert.equal(w.get("SELECT status FROM junk_it_requests WHERE id='fresh'").status, 'active')
 })

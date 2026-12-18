@@ -7510,12 +7510,18 @@ export async function completeJunkItBooking(
 }
 
 /** Flip ACTIVE → EXPIRED when expires_at has passed. Returns rows that actually changed. */
+/** #256: requests expired per hourly run, the longest-overdue first. */
+export const JUNK_IT_EXPIRE_LIMIT = 200
+
 export async function expireDueJunkItRequests(
   db: D1Database, now = nowIso(),
 ): Promise<{ id: string; owner_id: string }[]> {
+  // The UPDATE below is already the claim (WHERE status = 'active'); #256
+  // only bounds the read.
   const { results } = await db.prepare(
-    `SELECT id, owner_id FROM junk_it_requests WHERE status = 'active' AND expires_at <= ?`,
-  ).bind(now).all<{ id: string; owner_id: string }>()
+    `SELECT id, owner_id FROM junk_it_requests WHERE status = 'active' AND expires_at <= ?
+     ORDER BY expires_at ASC LIMIT ?`,
+  ).bind(now, JUNK_IT_EXPIRE_LIMIT).all<{ id: string; owner_id: string }>()
   const expired: { id: string; owner_id: string }[] = []
   for (const row of results ?? []) {
     const res = await db.prepare(
