@@ -37,7 +37,6 @@ import {
   deleteExpiredSessions, deletePushDevicesWithoutLiveSession, releaseDueReviews, listConsultsForReminder, markConsultReminded,
   deleteExpiredPortalTokens, pruneInsightsDedupe,
   purgeExpiredTempLogins, deactivateBlockedDemoAccounts,
-  listBookingsForJobReminder, markBookingJobReminder,
   listFanoutNeedingResponseReminder, claimLeadResponseReminder, pruneSecurityEvents, pruneAnalyticsEvents,
   listBookingsForAutoClose, listBookingsForAutoCloseWarning, markBookingAutoCloseWarned, completeBookingAutomatically,
   getAppConfig, deleteAppConfig, expireDueJunkItRequests,
@@ -48,7 +47,7 @@ import { checkPushReceipts } from './services/push'
 import { releaseDueCommissions } from './services/repCommission'
 import { runMonthlyAffiliatePayouts } from './services/affiliateWithdraw'
 import { createNotification } from './services/notify'
-import { runDeadlineReminders, runNoQuoteReminders } from './services/hourlyJobs'
+import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
 import { CALENDAR_REMINDER_CRON, runCalendarEmailReminders } from './services/calendarReminders'
 import { mergeSecretOverrides, secretsHmacConfigured } from './services/secrets'
 import { log } from './services/log'
@@ -463,25 +462,9 @@ export default {
           }
         }
       })
-      // Job schedule reminders for pros (day-before + day-of). Mark BEFORE notify to avoid double-send.
-      await job('job-reminders', async () => {
-        for (const kind of ['day_before', 'day_of'] as const) {
-          const due = await listBookingsForJobReminder(env.DB, kind)
-          if (due.length) log.info('cron.job_reminders', { kind, count: due.length })
-          for (const b of due) {
-            try {
-              await markBookingJobReminder(env.DB, b.id, kind)
-              await createNotification(e, b.pro_id, 'job_reminder', {
-                booking_id: b.id,
-                scheduled_at: b.scheduled_at,
-                reason: kind === 'day_before' ? 'day_before_reminder' : 'day_of_reminder',
-                title: (b as any).title,
-                category: (b as any).category,
-              })
-            } catch (err) { console.error('[scheduled] job reminder failed', b.id, kind, err) }
-          }
-        }
-      })
+      // Job schedule reminders for pros (day-before + day-of).
+      // #256: claim before send (hourlyJobs.ts).
+      await job('job-reminders', () => runJobReminders(e))
       // p449 (audit C1/110, Gabriel's rule): warn first, then close.
       // A booking NOBODY marked done never auto-closes. Warning goes
       // out once the mark is 7 days old; the close lands at 14 days

@@ -9,8 +9,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { runDeadlineReminders, runNoQuoteReminders } from './services/hourlyJobs'
-import { DEADLINE_SCAN_LIMIT, listDeadlinesForReminder } from './db/queries'
+import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
+import { DEADLINE_SCAN_LIMIT, listDeadlinesForReminder, zonedDateKeyOffset } from './db/queries'
 
 function d1(sqlite: DatabaseSync) {
   return {
@@ -98,4 +98,19 @@ test('#256 no-quote reminders: two overlapping runs send each reminder once', as
   assert.equal(a.skipped + b.skipped, 3)
   await runNoQuoteReminders(w.env, w.notify)
   assert.equal(w.sent.length, 3)
+})
+
+test('#256 job reminders: two overlapping runs send each day-before and day-of reminder once', async () => {
+  const w = world()
+  w.user('ho', 'homeowner'); w.user('pr', 'pro')
+  const ins = w.sqlite.prepare(
+    "INSERT INTO bookings (id,source_type,source_id,homeowner_id,pro_id,amount_cents,scheduled_at,status) VALUES (?,'quote',?,'ho','pr',0,?,'confirmed')")
+  ins.run('bTomorrow', 'src1', zonedDateKeyOffset(1))
+  ins.run('bToday', 'src2', zonedDateKeyOffset(0))
+  const [a, b] = await Promise.all([runJobReminders(w.env, w.notify), runJobReminders(w.env, w.notify)])
+  assert.deepEqual(w.sent.map((s) => `${s.payload.booking_id}:${s.payload.reason}`).sort(),
+    ['bToday:day_of_reminder', 'bTomorrow:day_before_reminder'])
+  assert.equal(a.skipped + b.skipped, 2)
+  await runJobReminders(w.env, w.notify)
+  assert.equal(w.sent.length, 2)
 })

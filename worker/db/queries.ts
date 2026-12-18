@@ -1664,12 +1664,15 @@ export async function listBookingsForJobReminder(
   return (results ?? []).filter((b: any) => bookingCivilDay(String(b.scheduled_at)) === targetDate).slice(0, 100)
 }
 
+/** #256: conditional claim — true only for the run that set the mark. */
 export async function markBookingJobReminder(
   db: D1Database, id: string, kind: 'day_before' | 'day_of',
-): Promise<void> {
+): Promise<boolean> {
   const col = kind === 'day_before' ? 'reminder_day_before_at' : 'reminder_day_of_at'
   const ts = nowIso()
-  await db.prepare(`UPDATE bookings SET ${col} = ?, updated_at = ? WHERE id = ?`).bind(ts, ts, id).run()
+  const r = await db.prepare(`UPDATE bookings SET ${col} = ?, updated_at = ? WHERE id = ? AND ${col} IS NULL`)
+    .bind(ts, ts, id).run()
+  return (r.meta?.changes ?? 0) === 1
 }
 
 /** p449 (audit C1/110, Gabriel's rule): ONLY bookings the pro already

@@ -11,7 +11,9 @@ import { createNotification } from './notify'
 import {
   listDeadlinesForReminder, markDeadlineReminderStage,
   listProjectsNeedingQuoteReminder, markProjectNoQuoteNotified,
+  listBookingsForJobReminder, markBookingJobReminder,
 } from '../db/queries'
+import { log } from './log'
 
 export type Notify = (env: any, userId: string, type: string, payload: Record<string, unknown>) => Promise<unknown>
 
@@ -47,6 +49,30 @@ export async function runNoQuoteReminders(env: any, notify: Notify = defaultNoti
       })
       sent++
     } catch (err) { console.error('[scheduled] no-quote reminder failed', p.id, err) }
+  }
+  return { sent, skipped }
+}
+
+/** Pro job reminders: day-before and day-of, once each per booking. */
+export async function runJobReminders(env: any, notify: Notify = defaultNotify): Promise<{ sent: number; skipped: number }> {
+  let sent = 0
+  let skipped = 0
+  for (const kind of ['day_before', 'day_of'] as const) {
+    const due = await listBookingsForJobReminder(env.DB, kind)
+    if (due.length) log.info('cron.job_reminders', { kind, count: due.length })
+    for (const b of due) {
+      try {
+        if (!(await markBookingJobReminder(env.DB, b.id, kind))) { skipped++; continue }
+        await notify(env, b.pro_id, 'job_reminder', {
+          booking_id: b.id,
+          scheduled_at: b.scheduled_at,
+          reason: kind === 'day_before' ? 'day_before_reminder' : 'day_of_reminder',
+          title: (b as any).title,
+          category: (b as any).category,
+        })
+        sent++
+      } catch (err) { console.error('[scheduled] job reminder failed', b.id, kind, err) }
+    }
   }
   return { sent, skipped }
 }
