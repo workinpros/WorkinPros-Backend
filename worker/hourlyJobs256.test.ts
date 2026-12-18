@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
-import { DEADLINE_SCAN_LIMIT, listDeadlinesForReminder, zonedDateKeyOffset } from './db/queries'
+import {
+  DEADLINE_SCAN_LIMIT, listDeadlinesForReminder, zonedDateKeyOffset, releaseDueReviews, REVIEW_RELEASE_LIMIT,
+} from './db/queries'
 
 function d1(sqlite: DatabaseSync) {
   return {
@@ -113,4 +115,37 @@ test('#256 job reminders: two overlapping runs send each day-before and day-of r
   assert.equal(a.skipped + b.skipped, 2)
   await runJobReminders(w.env, w.notify)
   assert.equal(w.sent.length, 2)
+})
+
+function reviewWorld(bookings: number) {
+  const w = world()
+  w.user('ho', 'homeowner'); w.user('pr', 'pro')
+  const old = new Date(Date.now() - 10 * DAY)
+  const b = w.sqlite.prepare(
+    "INSERT INTO bookings (id,source_type,source_id,homeowner_id,pro_id,amount_cents,status,completed_at) VALUES (?,'quote',?,'ho','pr',0,'completed',?)")
+  const r = w.sqlite.prepare(
+    "INSERT INTO reviews (id,booking_id,author_id,target_id,direction,rating,is_published,created_at) VALUES (?,?,?,?,?,5,0,?)")
+  for (let i = 0; i < bookings; i++) {
+    const at = new Date(old.getTime() + i * 60_000).toISOString()
+    b.run('bk' + i, 'src' + i, at)
+    r.run('rv' + i, 'bk' + i, 'ho', 'pr', 'hw_to_pro', at)
+  }
+  return w
+}
+
+test('#256 review release: two overlapping runs release and return each review once', async () => {
+  const w = reviewWorld(3)
+  const [a, b] = await Promise.all([releaseDueReviews(w.env.DB), releaseDueReviews(w.env.DB)])
+  assert.deepEqual([...a, ...b].map((r) => r.id).sort(), ['rv0', 'rv1', 'rv2'], 'each released review is returned (and so notified) by one run only')
+  assert.equal(w.get('SELECT COUNT(*) n FROM reviews WHERE is_published = 1').n, 3)
+  assert.deepEqual(await releaseDueReviews(w.env.DB), [])
+})
+
+test('#256 review release: one run is bounded, oldest first', async () => {
+  const w = reviewWorld(REVIEW_RELEASE_LIMIT + 5)
+  const first = await releaseDueReviews(w.env.DB)
+  assert.equal(first.length, REVIEW_RELEASE_LIMIT)
+  assert.equal(first[0].id, 'rv0')
+  const second = await releaseDueReviews(w.env.DB)
+  assert.deepEqual(second.map((r) => r.id), ['rv200', 'rv201', 'rv202', 'rv203', 'rv204'])
 })

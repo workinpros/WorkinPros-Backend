@@ -2097,10 +2097,17 @@ export async function getTrustScore(db: D1Database, homeownerId: string): Promis
 // recipient. Publishing IS the mark: a released review is never selected
 // again, so a failed notice skips that one message instead of double-sending
 // on the next run (same discipline as the deadline reminders).
+/** #256: bookings released per hourly run, oldest first review first. */
+export const REVIEW_RELEASE_LIMIT = 200
+
 export async function releaseDueReviews(db: D1Database): Promise<Array<{
   id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
   rating: number; author_name: string | null
 }>> {
+  type Released = {
+    id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
+    rating: number; author_name: string | null
+  }
   const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString().replace(/\.\d+Z$/, '.000Z')
   // p449 (audit C33/144): the blind window runs from the FIRST review's
   // own writing time, not the completion date. A first review written
@@ -2108,30 +2115,47 @@ export async function releaseDueReviews(db: D1Database): Promise<Array<{
   // had already passed) and the other side could read it before writing
   // theirs. Now every first review stays blind until both sides wrote
   // or 7 days passed since IT was written.
-  const { results } = await db.prepare(
-    `SELECT r.id, r.booking_id, b.pro_id, r.target_id, r.author_id, r.rating,
-            au.full_name AS author_name
+  //
+  // #256: bounded (REVIEW_RELEASE_LIMIT bookings, oldest first), and the
+  // publish is the claim — a booking is returned (and so notified) only
+  // by the run whose UPDATE actually flipped its reviews. An overlapping
+  // run that read the same booking publishes nothing and returns nothing.
+  const { results: dueRows } = await db.prepare(
+    `SELECT r.booking_id, MIN(r.created_at) AS first_at
      FROM reviews r JOIN bookings b ON b.id = r.booking_id
-     LEFT JOIN users au ON au.id = r.author_id
      WHERE r.is_published = 0 AND b.completed_at IS NOT NULL
        AND r.created_at <= ?
        AND NOT EXISTS (
          SELECT 1 FROM reviews r2
          WHERE r2.booking_id = r.booking_id AND r2.created_at > ?
-       )`,
-  ).bind(cutoff, cutoff).all<{
-    id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
-    rating: number; author_name: string | null
-  }>()
-  const rows = results ?? []
+       )
+     GROUP BY r.booking_id
+     ORDER BY first_at ASC
+     LIMIT ?`,
+  ).bind(cutoff, cutoff, REVIEW_RELEASE_LIMIT).all<{ booking_id: string }>()
+  const released: Released[] = []
   const seen = new Set<string>()
-  for (const r of rows) {
-    if (seen.has(r.booking_id)) continue
-    seen.add(r.booking_id)
-    await publishBookingReviews(db, r.booking_id)
-    await recomputeProRating(db, r.pro_id)
+  for (const due of dueRows ?? []) {
+    if (seen.has(due.booking_id)) continue
+    seen.add(due.booking_id)
+    const ts = nowIso()
+    const res = await db.prepare(
+      'UPDATE reviews SET is_published = 1, published_at = ? WHERE booking_id = ? AND is_published = 0',
+    ).bind(ts, due.booking_id).run()
+    if ((res.meta?.changes ?? 0) === 0) continue // another run published it
+    const { results } = await db.prepare(
+      `SELECT r.id, r.booking_id, b.pro_id, r.target_id, r.author_id, r.rating,
+              au.full_name AS author_name
+       FROM reviews r JOIN bookings b ON b.id = r.booking_id
+       LEFT JOIN users au ON au.id = r.author_id
+       WHERE r.booking_id = ? AND r.is_published = 1 AND r.published_at = ?
+       ORDER BY r.created_at ASC`,
+    ).bind(due.booking_id, ts).all<Released>()
+    const rows = (results ?? []).filter((r) => r.booking_id === due.booking_id)
+    released.push(...rows)
+    if (rows[0]) await recomputeProRating(db, rows[0].pro_id)
   }
-  return rows
+  return released
 }
 
 // ── Pro profile + directory (module 11) ───────────────────────────────────────
