@@ -5814,7 +5814,7 @@ export async function adminGlobalSearch(db: D1Database, q: string) {
        WHERE deleted_at IS NULL AND (email LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\') LIMIT 15`,
     ).bind(term, term).all<any>(),
     db.prepare(
-      `SELECT id, title, category, status, address FROM projects
+      `SELECT id, owner_id, title, category, status, address FROM projects
        WHERE title LIKE ? ESCAPE '\\' OR category LIKE ? ESCAPE '\\' OR address LIKE ? ESCAPE '\\' LIMIT 15`,
     ).bind(term, term, term).all<any>(),
     db.prepare(
@@ -5826,7 +5826,7 @@ export async function adminGlobalSearch(db: D1Database, q: string) {
        WHERE reason LIKE ? ESCAPE '\\' OR target_id LIKE ? ESCAPE '\\' LIMIT 15`,
     ).bind(term, term).all<any>(),
     db.prepare(
-      `SELECT id, name, email, address FROM clients WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' LIMIT 15`,
+      `SELECT id, realtor_id, name, email, address FROM clients WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' LIMIT 15`,
     ).bind(term, term).all<any>(),
   ])
   return {
