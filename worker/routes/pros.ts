@@ -14,7 +14,7 @@ import { sendEmail } from '../services/email'
 import { mergeCategoryLists, parseCategoryList } from '../services/leadCategories'
 import { healProCategories } from '../services/healProCategories'
 import { canonicalizeCategories } from '../services/serviceCategories'
-import { deleteObject } from '../services/storage'
+import { releaseMediaKeys } from '../services/orphanMedia'
 import {
   getProProfile, ensureProProfile, updateProProfile, addProfilePhoto, listProfilePhotos, deleteProfilePhoto,
   getSubscription,
@@ -636,7 +636,8 @@ prosRouter.post('/me/pro-profile/photos', sessionGuard, requireRole('pro'), asyn
 prosRouter.delete('/me/pro-profile/photos/:id', sessionGuard, requireRole('pro'), async (c) => {
   const key = await deleteProfilePhoto(c.env.DB, c.req.param('id'), c.get('userId'))
   if (!key) return c.json({ error: 'Photo not found' }, 404)
-  try { await deleteObject(c.env, key) } catch { /* row is gone; orphaned object is harmless */ }
+  // #196: the file goes only if nothing else still uses it.
+  await releaseMediaKeys(c.env, [key])
   return c.json({ ok: true })
 })
 

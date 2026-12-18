@@ -512,3 +512,50 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (g_home1, g_pro1))
         except Exception:
             pass
+
+    # ── #195 + #196: stored photos are reference-counted (Dec 18 2026) ──
+    # A photo used in two places survives deleting one use (#196: a
+    # portfolio photo that is also a listing cover; a photo on two
+    # listings), and deleting a listing releases its own photos (#195).
+    # Synthetic media rows only, under a run-specific prefix that names
+    # no real file: the live delete routes run, and the media rows show
+    # which keys were released (an R2 delete of a key that holds no
+    # object is a no-op). Every row is removed again in the finally.
+    p195 = "smoke195-" + fx.run + "/"
+    k_port, k_cover, k_only, k_shared = (p195 + n for n in ("port.jpg", "cover.jpg", "only.jpg", "shared.jpg"))
+    l1, l2, rp195 = "smoke195l1-" + fx.run, "smoke195l2-" + fx.run, "smoke195rp-" + fx.run
+
+    def _media195(key):
+        return bool(db.sql("SELECT key FROM media WHERE key='%s'" % key))
+    try:
+        sess195 = _mint(db, fx, fx.realtor, "item195-realtor")
+        for i, k in enumerate((k_port, k_cover, k_only, k_shared)):
+            db.sql("INSERT INTO media (id, key, owner_id, mime, size, purpose) VALUES ('smoke195m%d-%s','%s','%s','image/jpeg',1,'portfolio')"
+                   % (i, fx.run, k, fx.realtor))
+        db.sql("INSERT INTO realtor_photos (id, realtor_id, key) VALUES ('%s','%s','%s')" % (rp195, fx.realtor, k_port))
+        db.sql("INSERT INTO realtor_listings (id, realtor_id, title, status, cover_key) VALUES "
+               "('%s','%s','Smoke A','hidden','%s'), ('%s','%s','Smoke B','hidden','%s')"
+               % (l1, fx.realtor, k_cover, l2, fx.realtor, k_port))
+        db.sql("INSERT INTO realtor_listing_photos (id, listing_id, key, sort) VALUES "
+               "('smoke195a1-%s','%s','%s',0), ('smoke195a2-%s','%s','%s',1), ('smoke195a3-%s','%s','%s',2), "
+               "('smoke195b1-%s','%s','%s',0)"
+               % (fx.run, l1, k_cover, fx.run, l1, k_only, fx.run, l1, k_shared, fx.run, l2, k_shared))
+        s, _, b, _ = api("DELETE", "/me/realtor-profile/photos/" + rp195, sess=sess195)
+        check("#196 guard: deleting a portfolio photo that is also a listing cover keeps it",
+              s == 200 and _media195(k_port), "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("DELETE", "/me/realtor-listings/" + l1, sess=sess195)
+        check("#195 guard: deleting a listing releases its own photos",
+              s == 200 and not _media195(k_cover) and not _media195(k_only),
+              "got %d cover=%s only=%s" % (s, _media195(k_cover), _media195(k_only)))
+        check("#196 guard: a photo still on another listing survives the listing delete",
+              s == 200 and _media195(k_shared), "shared=%s" % _media195(k_shared))
+    except Exception as e:
+        check("#195/#196 guard: photo reference counting", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM realtor_listing_photos WHERE listing_id IN ('%s','%s')" % (l1, l2))
+            db.sql("DELETE FROM realtor_listings WHERE id IN ('%s','%s')" % (l1, l2))
+            db.sql("DELETE FROM realtor_photos WHERE id='%s'" % rp195)
+            db.sql("DELETE FROM media WHERE key LIKE '%s%%'" % p195)
+        except Exception:
+            pass

@@ -22,7 +22,7 @@ import {
   listTransactionPhotos, addTransactionPhoto, deleteTransactionPhoto,
   reorderTransactionPhotos, setTransactionCover, getMediaByKey,
 } from '../db/queries'
-import { deleteObject } from '../services/storage'
+import { releaseMediaKeys } from '../services/orphanMedia'
 import { recordPortalView } from '../db/insights'
 import { fanoutProjectToPros } from '../services/projectFanout'
 
@@ -269,7 +269,8 @@ transactionsRouter.delete('/transactions/:id', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
   const photos = await listTransactionPhotos(c.env.DB, tx.id)
   await deleteTransaction(c.env.DB, tx.id, c.get('userId'))
-  for (const ph of photos) { try { await deleteObject(c.env, String(ph.key)) } catch { /* best effort */ } }
+  // #195/#196: the deal's photos and cover go unless something else uses them.
+  await releaseMediaKeys(c.env, [tx.cover_key, ...photos.map((ph: any) => String(ph.key))])
   return c.json({ ok: true })
 })
 
@@ -464,7 +465,7 @@ transactionsRouter.delete('/transactions/:id/photos/:photoId', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
   const key = await deleteTransactionPhoto(c.env.DB, c.req.param('photoId'), c.get('userId'))
   if (!key) return c.json({ error: 'Photo not found' }, 404)
-  try { await deleteObject(c.env, key) } catch { /* orphaned object is harmless */ }
+  await releaseMediaKeys(c.env, [key]) // #196
   return c.json({ ok: true })
 })
 
