@@ -266,6 +266,10 @@ test('accepting a showing request opens the conversation and notifies the homeow
     "SELECT * FROM notifications WHERE user_id = 'owner-1' AND type = 'realtor_consult_accepted'",
   ).get() as any
   assert.ok(notif, 'homeowner was notified of the accept')
+  // Audit #8 regression: the accept notification must carry the id of the
+  // conversation it opened, so the homeowner's tap lands in that thread.
+  const payload = JSON.parse(notif.payload)
+  assert.equal(payload.conversation_id, body.conversation_id)
 })
 
 test('declining a showing request notifies the homeowner', async () => {

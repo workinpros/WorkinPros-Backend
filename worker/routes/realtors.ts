@@ -587,7 +587,16 @@ realtorsRouter.patch('/me/realtor-consult-requests/:id', sessionGuard, requireRo
     c.env,
     existing.homeowner_id,
     status === 'accepted' ? 'realtor_consult_accepted' : 'realtor_consult_declined',
-    { consult_id: existing.id, realtor_id: c.get('userId'), requested_at: existing.requested_at },
+    {
+      consult_id: existing.id,
+      realtor_id: c.get('userId'),
+      requested_at: existing.requested_at,
+      // Audit #8: an accept opens the conversation above; carry its id on
+      // the notification so the homeowner's tap opens that exact thread
+      // (the app's dest resolver reads conversation_id first). A decline
+      // opens no conversation, so the key stays off that payload.
+      ...(conversationId ? { conversation_id: conversationId } : {}),
+    },
   )
   return c.json({ ok: true, status, conversation_id: conversationId })
 })
