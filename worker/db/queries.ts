@@ -3548,6 +3548,17 @@ export async function countUnreadMessages(db: D1Database, userId: string): Promi
 
 // ── Notifications (module 9) ──────────────────────────────────────────────────
 
+// p476: a "Leave a review" reminder is moot once the user has
+// reviewed that booking — Gabriel's list kept Aug-Dec reminders
+// unread forever because submitting a review never cleared them.
+// Hide them in the list and the badge count; the review submit
+// also deletes them (deleteReviewRequestNotifications below).
+const STALE_REVIEW_REMINDER = `NOT (type = 'review_request' AND EXISTS (
+  SELECT 1 FROM reviews r
+  WHERE r.author_id = notifications.user_id
+    AND r.booking_id = json_extract(notifications.payload, '$.booking_id')
+))`
+
 export async function listNotifications(
   db: D1Database, userId: string, limit = 50,
   cursor?: { created_at: string; id: string } | null,
@@ -3559,10 +3570,11 @@ export async function listNotifications(
     ? await db.prepare(
       `SELECT * FROM notifications WHERE user_id = ?
          AND (created_at < ? OR (created_at = ? AND id < ?))
+         AND ${STALE_REVIEW_REMINDER}
        ORDER BY created_at DESC, id DESC LIMIT ?`,
     ).bind(userId, cursor.created_at, cursor.created_at, cursor.id, bounded).all<any>()
     : await db.prepare(
-      'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ?',
+      `SELECT * FROM notifications WHERE user_id = ? AND ${STALE_REVIEW_REMINDER} ORDER BY created_at DESC, id DESC LIMIT ?`,
     ).bind(userId, bounded).all<any>()
   return results ?? []
 }
@@ -3585,8 +3597,9 @@ export async function deleteNotificationsByIds(db: D1Database, userId: string, i
 }
 
 export async function countUnreadNotifications(db: D1Database, userId: string): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL')
-    .bind(userId).first<{ n: number }>()
+  const row = await db.prepare(
+    `SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL AND ${STALE_REVIEW_REMINDER}`,
+  ).bind(userId).first<{ n: number }>()
   return row?.n ?? 0
 }
 
@@ -3624,6 +3637,17 @@ export async function markNotificationUnread(db: D1Database, id: string, userId:
 export async function deleteNotification(db: D1Database, id: string, userId: string): Promise<void> {
   await db.prepare('DELETE FROM notifications WHERE id = ? AND user_id = ?')
     .bind(id, userId).run()
+}
+
+/** p476: submitting a review retires the reviewer's own "Leave a
+ *  review" reminders for that booking. */
+export async function deleteReviewRequestNotifications(
+  db: D1Database, userId: string, bookingId: string,
+): Promise<void> {
+  await db.prepare(
+    `DELETE FROM notifications WHERE user_id = ? AND type = 'review_request'
+     AND json_extract(payload, '$.booking_id') = ?`,
+  ).bind(userId, bookingId).run()
 }
 
 export async function getNotificationPreferences(db: D1Database, userId: string): Promise<Record<string, any>> {
