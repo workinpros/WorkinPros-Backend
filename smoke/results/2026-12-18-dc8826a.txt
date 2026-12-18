@@ -1,0 +1,51 @@
+SMOKE RUN_ID=e8dbeecceeb6 BASE=https://www.workinpros.com
+PASS GET /api/health -> 200 :: got 200
+PASS health ok + d1 + r2 :: {"ok": true, "d1": true, "r2": true, "launch_ready": true}
+PASS health launch_ready
+PASS website / -> 200 :: got 200, 57101 bytes
+PASS website /find-a-pro -> 200 :: got 200, 55045 bytes
+PASS website /find-a-realtor -> 200 :: got 200, 54986 bytes
+PASS website /pricing -> 200 :: got 200, 56212 bytes
+PASS website /messages -> 200 :: got 200, 53911 bytes
+PASS website /favicon.ico -> 200 icon :: got 200 type=image/vnd.microsoft.icon
+PASS website /apple-touch-icon.png -> 200 png :: got 200 type=image/png
+PASS known real inquiry baseline 1/1 unanswered (count only) :: total=1 unanswered=1
+PASS Leads q=dirty -> synthetic House+Carpet cleaning jobs :: got 200 synthetic=['Carpet cleaning', 'House cleaning'] total=2
+PASS Leads q=dirty windows -> Window cleaning, NO generic cleaning :: got 200 synthetic=['Window cleaning'] total=1
+PASS Leads q=dirty driveway -> Pressure washing, NO generic cleaning :: got 200 synthetic=['Pressure washing'] total=1
+PASS Leads q=dirty car -> NO House/Carpet cleaning (vehicle guard) :: got 200 synthetic=[] total=0
+PASS Leads q=car charger -> EV charger installation still works :: got 200 synthetic=['EV charger installation'] total=1
+PASS synthetic notification visible :: got 200
+PASS POST /notifications/:id/unread -> 200 :: got 200
+PASS read_at NULL after mark-unread
+PASS DELETE /notifications/:id -> 200 :: got 200
+PASS notification row gone after DELETE
+PASS GET /realtor/calendar -> 200 :: got 200
+PASS realtor profile_verified=true :: got 200 profile_verified=True
+PASS realtor payload NO bare 'verified'
+PASS deal created WITHOUT a client (p135 stays out) :: got 201
+PASS parallel first portal-link all 200 :: codes=[200, 200, 200, 200]
+PASS parallel first portal-link same stable link (value not printed)
+PASS exactly one portal token row :: n=1
+PASS portal-link again returns same stable link :: got 200
+PASS template deal created (template=buyer) :: got 201
+PASS template deal seeded checklist items :: n=8
+PASS quote at the $100,000 cap -> 201 :: got 201 {"quote": {"id": "a66d793c-c104-4619-97b7-1f39713bd1bf", "project_id": "d82110f5-dce2-58f1-b875-12b925387a50", "pro_id":
+PASS quote $0.50 under the $1 floor -> 400 :: got 400
+PASS quote $100,000.01 over the cap -> 400 :: got 400
+PASS message send -> 200/201 with id :: got 201
+PASS same message sent twice is deduped :: got 200 deduped=True
+PASS exactly one message row after double-send :: n=1
+PASS account deletion with confirm-only body -> 200 :: got 200 {"ok": true, "deleted_roles": ["homeowner"], "files_deleted": 0, "files_failed": 0}
+PASS deleted account tombstoned (status=deactivated) :: {"status": "deactivated"}
+PASS deleted account's session refused :: got 401
+PASS current Terms version read from the live site :: version=2026-12-14
+PASS invented legal_version -> 400 :: got 400
+PASS invented legal_version wrote nothing :: {"u": 0, "p": 0, "c": 0}
+PASS register with live-read Terms version -> pending_payment :: got 200 pending=True
+PASS pending_signups.legal_version = live version :: [{"legal_version": "2026-12-14", "role": "pro"}]
+PASS no user created for held signup
+PASS #85 full business-name lookup finds 'G Junk man' :: got 200, 1 results
+PASS cleanup verified: zero synthetic rows/sessions left :: counts={"users": 0, "sessions": 0, "projects": 0, "notifications": 0, "subscriptions": 0, "pro_profiles": 0, "realtor_profiles": 0, "transactions": 0, "messages": 0, "conversations": 0, "pending_signups": 0, "signup_codes": 0, "legal_users": 0}
+PASS known real inquiry untouched (count only) :: before=(1, 1) after=(1, 1)
+SMOKE RESULT: 49/49 passed
