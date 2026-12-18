@@ -1,6 +1,9 @@
-// After Google has verified an email with more than one WorkinPros role, the
-// callback stores a short-lived ticket and sends the browser to the role picker.
-// Choosing a role posts back to WorkinPros. It does not start Google again.
+// After Google (or Apple, on the web) has verified an email with more than one
+// WorkinPros role, the callback stores a short-lived ticket and sends the
+// browser to the role picker. Choosing a role posts back to WorkinPros. It
+// does not start the provider sign-in again. One shared ticket path serves
+// both providers; the ticket row records which provider issued it, and a
+// ticket can only be spent at that same provider's choose-role endpoint.
 
 import type { D1Database } from '@cloudflare/workers-types'
 import { hashToken, generateToken } from '../auth/session'
@@ -74,9 +77,19 @@ export function planGoogleCallback(input: {
   return { action: 'no_account' }
 }
 
-export function googleRolePickerLocation(accounts: RoleTicketAccounts): string {
+export type RoleTicketProvider = 'google' | 'apple'
+
+export function rolePickerLocation(accounts: RoleTicketAccounts, provider: RoleTicketProvider): string {
   const roles = Object.keys(accounts).join(',')
-  return '/login?choose_role=1&provider=google&roles=' + encodeURIComponent(roles)
+  return '/login?choose_role=1&provider=' + provider + '&roles=' + encodeURIComponent(roles)
+}
+
+export function googleRolePickerLocation(accounts: RoleTicketAccounts): string {
+  return rolePickerLocation(accounts, 'google')
+}
+
+export function appleRolePickerLocation(accounts: RoleTicketAccounts): string {
+  return rolePickerLocation(accounts, 'apple')
 }
 
 export function roleTicketSetCookie(token: string, secure: boolean): string {
@@ -126,11 +139,13 @@ function parseAccounts(raw: string): RoleTicketAccounts {
   }
 }
 
-export async function issueGoogleRoleTicket(
+export async function issueRoleTicket(
   db: D1Database,
   input: {
+    provider: RoleTicketProvider
     email: string
     googleSub?: string | null
+    appleSub?: string | null
     accounts: RoleTicketAccounts
     nextPath?: string | null
   },
@@ -140,13 +155,51 @@ export async function issueGoogleRoleTicket(
   const nextPath = oauthLoginNext(input.nextPath)
   await insertOauthRoleTicket(db, {
     tokenHash: await hashToken(token),
+    provider: input.provider,
     googleSub: input.googleSub ? String(input.googleSub).slice(0, 255) : null,
+    appleSub: input.appleSub ? String(input.appleSub).slice(0, 255) : null,
     emailHash: await hashToken(String(input.email || '').trim().toLowerCase()),
     accountsJson: JSON.stringify(input.accounts),
     nextPath: nextPath || null,
     expiresAt,
   })
   return { token, expiresAt }
+}
+
+export async function issueGoogleRoleTicket(
+  db: D1Database,
+  input: {
+    email: string
+    googleSub?: string | null
+    accounts: RoleTicketAccounts
+    nextPath?: string | null
+  },
+): Promise<{ token: string; expiresAt: string }> {
+  return issueRoleTicket(db, { ...input, provider: 'google' })
+}
+
+export async function buildRoleHandoff(
+  db: D1Database,
+  input: {
+    provider: RoleTicketProvider
+    email: string
+    googleSub?: string | null
+    appleSub?: string | null
+    accounts: RoleTicketAccounts
+    nextPath?: string | null
+    secure: boolean
+    unavailable?: boolean
+  },
+): Promise<{ location: string; cookie: string; token: string }> {
+  const { token } = await issueRoleTicket(db, input)
+  let location = rolePickerLocation(input.accounts, input.provider)
+  if (input.unavailable) {
+    const label = input.provider === 'apple' ? 'Apple' : 'Google'
+    location += '&error=' + encodeURIComponent(
+      `No account for that role with this ${label} email. Pick another role.`,
+    )
+  }
+  return { location, cookie: roleTicketSetCookie(token, input.secure), token }
 }
 
 export async function buildGoogleRoleHandoff(
@@ -160,18 +213,33 @@ export async function buildGoogleRoleHandoff(
     unavailable?: boolean
   },
 ): Promise<{ location: string; cookie: string; token: string }> {
-  const { token } = await issueGoogleRoleTicket(db, input)
-  let location = googleRolePickerLocation(input.accounts)
-  if (input.unavailable) {
-    location += '&error=' + encodeURIComponent(
-      'No account for that role with this Google email. Pick another role.',
-    )
-  }
-  return { location, cookie: roleTicketSetCookie(token, input.secure), token }
+  return buildRoleHandoff(db, { ...input, provider: 'google' })
+}
+
+export async function buildAppleRoleHandoff(
+  db: D1Database,
+  input: {
+    email: string
+    appleSub?: string | null
+    accounts: RoleTicketAccounts
+    nextPath?: string | null
+    secure: boolean
+    unavailable?: boolean
+  },
+): Promise<{ location: string; cookie: string; token: string }> {
+  return buildRoleHandoff(db, { ...input, provider: 'apple' })
 }
 
 export type TicketPeek =
-  | { state: 'ok'; accounts: RoleTicketAccounts; nextPath: string; emailHash: string }
+  | {
+    state: 'ok'
+    provider: RoleTicketProvider
+    accounts: RoleTicketAccounts
+    nextPath: string
+    emailHash: string
+    googleSub: string | null
+    appleSub: string | null
+  }
   | { state: 'missing' | 'expired' | 'used' }
 
 export async function peekGoogleRoleTicket(db: D1Database, rawToken: string): Promise<TicketPeek> {
@@ -183,28 +251,47 @@ export async function peekGoogleRoleTicket(db: D1Database, rawToken: string): Pr
   if (row.expires_at <= new Date().toISOString().replace(/\.\d+Z$/, '.000Z')) return { state: 'expired' }
   return {
     state: 'ok',
+    provider: row.provider === 'apple' ? 'apple' : 'google',
     accounts: parseAccounts(row.accounts_json),
     nextPath: oauthLoginNext(row.next_path),
     emailHash: row.email_hash,
+    googleSub: row.google_sub ?? null,
+    appleSub: row.apple_sub ?? null,
   }
+}
+
+export type TakenRoleTicket = {
+  provider: RoleTicketProvider
+  accounts: RoleTicketAccounts
+  nextPath: string
+  emailHash: string
+  googleSub: string | null
+  appleSub: string | null
 }
 
 export async function takeGoogleRoleTicket(
   db: D1Database, rawToken: string,
-): Promise<{ accounts: RoleTicketAccounts; nextPath: string; emailHash: string } | null> {
+): Promise<TakenRoleTicket | null> {
   const token = String(rawToken || '').trim()
   if (!token) return null
   const row = await consumeOauthRoleTicket(db, await hashToken(token))
   if (!row) return null
   return {
+    provider: row.provider === 'apple' ? 'apple' : 'google',
     accounts: parseAccounts(row.accounts_json),
     nextPath: oauthLoginNext(row.next_path),
     emailHash: row.email_hash,
+    googleSub: row.google_sub ?? null,
+    appleSub: row.apple_sub ?? null,
   }
 }
 
-export function ticketFailureMessage(state: 'missing' | 'expired' | 'used' | 'mismatch'): string {
-  if (state === 'used') return 'That role selection was already used. Continue with Google again.'
-  if (state === 'mismatch') return 'Role selection could not be verified. Continue with Google again.'
-  return 'Role selection expired. Continue with Google again.'
+export function ticketFailureMessage(
+  state: 'missing' | 'expired' | 'used' | 'mismatch',
+  provider: RoleTicketProvider = 'google',
+): string {
+  const label = provider === 'apple' ? 'Apple' : 'Google'
+  if (state === 'used') return `That role selection was already used. Continue with ${label} again.`
+  if (state === 'mismatch') return `Role selection could not be verified. Continue with ${label} again.`
+  return `Role selection expired. Continue with ${label} again.`
 }

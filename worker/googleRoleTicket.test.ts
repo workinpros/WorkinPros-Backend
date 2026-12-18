@@ -18,7 +18,9 @@ const GOOGLE_ID = 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJnb29nbGUifQ.sig'
 
 type Ticket = {
   token_hash: string
+  provider: string
   google_sub: string | null
+  apple_sub: string | null
   email_hash: string
   accounts_json: string
   next_path: string | null
@@ -61,11 +63,13 @@ function memoryDb(users: UserRow[]) {
               if (text.startsWith('INSERT INTO oauth_role_tickets')) {
                 tickets.push({
                   token_hash: String(args[1]),
-                  google_sub: (args[2] as string | null) ?? null,
-                  email_hash: String(args[3]),
-                  accounts_json: String(args[4]),
-                  next_path: (args[5] as string | null) ?? null,
-                  expires_at: String(args[6]),
+                  provider: String(args[2]),
+                  google_sub: (args[3] as string | null) ?? null,
+                  apple_sub: (args[4] as string | null) ?? null,
+                  email_hash: String(args[5]),
+                  accounts_json: String(args[6]),
+                  next_path: (args[7] as string | null) ?? null,
+                  expires_at: String(args[8]),
                   used_at: null,
                 })
               } else if (text.includes('INSERT INTO sessions')) {
