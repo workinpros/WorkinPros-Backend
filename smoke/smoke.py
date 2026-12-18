@@ -101,6 +101,26 @@ def read_live_legal_version():
     loudly instead of silently using a typed-in version)."""
     override = os.environ.get("SMOKE_LEGAL_VERSION")
     if override: return override
+    # Priority pass (Dec 18): the crawl below can exhaust its 60-chunk
+    # cap before reaching the LoginPage chunk when the bundle graph
+    # shifts (the #98 site build did exactly that — version=None while
+    # the string sat in LoginPage the whole time). Read the App
+    # bundle's manifest instead and fetch the LoginPage chunks first.
+    try:
+        s, _, raw, _ = http("GET", ORIGIN + "/", follow=True)
+        html = raw.decode("utf-8", "replace")
+        apps = sorted(set(re.findall(r'_astro/App\.[A-Za-z0-9_-]+\.js', html)))
+        for app in apps:
+            s, _, raw2, _ = http("GET", ORIGIN + "/" + app, follow=True)
+            text = raw2.decode("utf-8", "replace")
+            names = sorted(set(re.findall(r'([A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_-]{6,}\.js)', text)))
+            for name in names:
+                if not name.startswith("LoginPage"): continue
+                s, _, raw3, _ = http("GET", ORIGIN + "/_astro/" + name, follow=True)
+                m = re.search(r'legal_version\s*[:=]\s*["\'`](\d{4}-\d{2}-\d{2})', raw3.decode("utf-8", "replace"))
+                if m: return m.group(1)
+    except Exception:
+        pass
     try:
         s, _, raw, _ = http("GET", ORIGIN + "/login?mode=signup", follow=True)
         html = raw.decode("utf-8", "replace")
