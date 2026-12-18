@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { runDeadlineReminders } from './services/hourlyJobs'
+import { runDeadlineReminders, runNoQuoteReminders } from './services/hourlyJobs'
 import { DEADLINE_SCAN_LIMIT, listDeadlinesForReminder } from './db/queries'
 
 function d1(sqlite: DatabaseSync) {
@@ -83,4 +83,19 @@ test('#256 deadlines: the scan is bounded, most urgent first, and skips far-off 
   assert.ok(due.every((d: any) => String(d.id).startsWith('due')))
   // Oldest due first: the most overdue rows lead.
   assert.equal(due[0].id, 'due' + String(DEADLINE_SCAN_LIMIT + 49).padStart(4, '0'))
+})
+
+test('#256 no-quote reminders: two overlapping runs send each reminder once', async () => {
+  const w = world()
+  w.user('ho', 'homeowner')
+  const old = iso(-2 * DAY)
+  for (const id of ['p1', 'p2', 'p3']) {
+    w.run("INSERT INTO projects (id,owner_id,title,category,status,created_at) VALUES (?,'ho','Fix it','Plumbing','open',?)", id, old)
+  }
+  const [a, b] = await Promise.all([runNoQuoteReminders(w.env, w.notify), runNoQuoteReminders(w.env, w.notify)])
+  assert.equal(w.sent.length, 3, JSON.stringify(w.sent.map((s) => s.payload.project_id)))
+  assert.equal(a.sent + b.sent, 3)
+  assert.equal(a.skipped + b.skipped, 3)
+  await runNoQuoteReminders(w.env, w.notify)
+  assert.equal(w.sent.length, 3)
 })

@@ -36,7 +36,6 @@ import { devMarketplaceSimRouter } from './routes/devMarketplaceSim'
 import {
   deleteExpiredSessions, deletePushDevicesWithoutLiveSession, releaseDueReviews, listConsultsForReminder, markConsultReminded,
   deleteExpiredPortalTokens, pruneInsightsDedupe,
-  listProjectsNeedingQuoteReminder, markProjectNoQuoteNotified,
   purgeExpiredTempLogins, deactivateBlockedDemoAccounts,
   listBookingsForJobReminder, markBookingJobReminder,
   listFanoutNeedingResponseReminder, claimLeadResponseReminder, pruneSecurityEvents, pruneAnalyticsEvents,
@@ -49,7 +48,7 @@ import { checkPushReceipts } from './services/push'
 import { releaseDueCommissions } from './services/repCommission'
 import { runMonthlyAffiliatePayouts } from './services/affiliateWithdraw'
 import { createNotification } from './services/notify'
-import { runDeadlineReminders } from './services/hourlyJobs'
+import { runDeadlineReminders, runNoQuoteReminders } from './services/hourlyJobs'
 import { CALENDAR_REMINDER_CRON, runCalendarEmailReminders } from './services/calendarReminders'
 import { mergeSecretOverrides, secretsHmacConfigured } from './services/secrets'
 import { log } from './services/log'
@@ -446,16 +445,8 @@ export default {
       // released by the hourly job above). Same withdraw path as a manual tap.
       if (day === 1 && hour < 2) await job('affiliate-auto-payout', () => runMonthlyAffiliatePayouts(e))
       // Job escrow payouts and chat card transfers retired — Stripe is subscriptions only.
-      await job('no-quote-reminders', async () => {
-        for (const p of await listProjectsNeedingQuoteReminder(env.DB)) {
-          try {
-            await markProjectNoQuoteNotified(env.DB, p.id)
-            await createNotification(e, p.owner_id, 'no_quotes_reminder', {
-              project_id: p.id, title: p.title, category: p.category,
-            })
-          } catch (err) { console.error('[scheduled] no-quote reminder failed', p.id, err) }
-        }
-      })
+      // #256: claim before send (hourlyJobs.ts).
+      await job('no-quote-reminders', () => runNoQuoteReminders(e))
       // Pros who were fanout-notified but never quoted — one reminder between 4h–48h.
       await job('lead-response-reminders', async () => {
         for (const row of await listFanoutNeedingResponseReminder(env.DB)) {

@@ -5581,9 +5581,11 @@ export async function listProjectsNeedingQuoteReminder(db: D1Database): Promise<
   return results ?? []
 }
 
-export async function markProjectNoQuoteNotified(db: D1Database, projectId: string): Promise<void> {
-  await db.prepare('UPDATE projects SET no_quote_notified_at = ? WHERE id = ?')
+/** #256: conditional claim — true only for the run that set the mark. */
+export async function markProjectNoQuoteNotified(db: D1Database, projectId: string): Promise<boolean> {
+  const r = await db.prepare('UPDATE projects SET no_quote_notified_at = ? WHERE id = ? AND no_quote_notified_at IS NULL')
     .bind(nowIso(), projectId).run()
+  return (r.meta?.changes ?? 0) === 1
 }
 
 export async function listPreferredProIdsForRealtor(db: D1Database, realtorId: string): Promise<Set<string>> {

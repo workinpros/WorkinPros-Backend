@@ -8,7 +8,10 @@
 // at most once. A failed send after a won claim skips one reminder instead of
 // repeating it — the better failure mode.
 import { createNotification } from './notify'
-import { listDeadlinesForReminder, markDeadlineReminderStage } from '../db/queries'
+import {
+  listDeadlinesForReminder, markDeadlineReminderStage,
+  listProjectsNeedingQuoteReminder, markProjectNoQuoteNotified,
+} from '../db/queries'
 
 export type Notify = (env: any, userId: string, type: string, payload: Record<string, unknown>) => Promise<unknown>
 
@@ -28,6 +31,22 @@ export async function runDeadlineReminders(env: any, notify: Notify = defaultNot
       })
       sent++
     } catch (err) { console.error('[scheduled] deadline reminder failed', d.id, err) }
+  }
+  return { sent, skipped }
+}
+
+/** Homeowner "no quotes yet" reminder, once per project after 24 hours. */
+export async function runNoQuoteReminders(env: any, notify: Notify = defaultNotify): Promise<{ sent: number; skipped: number }> {
+  let sent = 0
+  let skipped = 0
+  for (const p of await listProjectsNeedingQuoteReminder(env.DB)) {
+    try {
+      if (!(await markProjectNoQuoteNotified(env.DB, p.id))) { skipped++; continue }
+      await notify(env, p.owner_id, 'no_quotes_reminder', {
+        project_id: p.id, title: p.title, category: p.category,
+      })
+      sent++
+    } catch (err) { console.error('[scheduled] no-quote reminder failed', p.id, err) }
   }
   return { sent, skipped }
 }
