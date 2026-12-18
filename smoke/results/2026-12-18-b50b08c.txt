@@ -1,0 +1,71 @@
+SMOKE RUN_ID=fefb8d6c1f09 BASE=https://www.workinpros.com
+PASS GET /api/health -> 200 :: got 200
+PASS health ok + d1 + r2 :: {"ok": true, "d1": true, "r2": true, "launch_ready": true}
+PASS health launch_ready
+PASS website / -> 200 :: got 200, 57182 bytes
+PASS website /find-a-pro -> 200 :: got 200, 55126 bytes
+PASS website /find-a-realtor -> 200 :: got 200, 55067 bytes
+PASS website /pricing -> 200 :: got 200, 56293 bytes
+PASS website /messages -> 200 :: got 200, 53992 bytes
+PASS website /favicon.ico -> 200 icon :: got 200 type=image/vnd.microsoft.icon
+PASS website /apple-touch-icon.png -> 200 png :: got 200 type=image/png
+PASS known real inquiry baseline 1/1 unanswered (count only) :: total=1 unanswered=1
+PASS Leads q=dirty -> synthetic House+Carpet cleaning jobs :: got 200 synthetic=['Carpet cleaning', 'House cleaning'] total=2
+PASS Leads q=dirty windows -> Window cleaning, NO generic cleaning :: got 200 synthetic=['Window cleaning'] total=1
+PASS Leads q=dirty driveway -> Pressure washing, NO generic cleaning :: got 200 synthetic=['Pressure washing'] total=1
+PASS Leads q=dirty car -> NO House/Carpet cleaning (vehicle guard) :: got 200 synthetic=[] total=0
+PASS Leads q=car charger -> EV charger installation still works :: got 200 synthetic=['EV charger installation'] total=1
+PASS synthetic notification visible :: got 200
+PASS POST /notifications/:id/unread -> 200 :: got 200
+PASS read_at NULL after mark-unread
+PASS DELETE /notifications/:id -> 200 :: got 200
+PASS notification row gone after DELETE
+PASS GET /realtor/calendar -> 200 :: got 200
+PASS realtor profile_verified=true :: got 200 profile_verified=True
+PASS realtor payload NO bare 'verified'
+PASS deal created WITHOUT a client (p135 stays out) :: got 201
+PASS parallel first portal-link all 200 :: codes=[200, 200, 200, 200]
+PASS parallel first portal-link same stable link (value not printed)
+PASS exactly one portal token row :: n=1
+PASS portal-link again returns same stable link :: got 200
+PASS template deal created (template=buyer) :: got 201
+PASS template deal seeded checklist items :: n=8
+PASS quote at the $100,000 cap -> 201 :: got 201 {"quote": {"id": "387a6306-a58a-4b10-969e-a0d25c80c73a", "project_id": "e39831c3-ef3f-57ab-a3c1-02700e90e709", "pro_id":
+PASS quote $0.50 under the $1 floor -> 400 :: got 400
+PASS quote $100,000.01 over the cap -> 400 :: got 400
+PASS message send -> 200/201 with id :: got 201
+PASS same message sent twice is deduped :: got 200 deduped=True
+PASS exactly one message row after double-send :: n=1
+PASS account deletion with confirm-only body -> 200 :: got 200 {"ok": true, "deleted_roles": ["homeowner"], "files_deleted": 0, "files_failed": 0}
+PASS deleted account tombstoned (status=deactivated) :: {"status": "deactivated"}
+PASS deleted account's session refused :: got 401
+PASS sign-in with wrong password -> 401 :: got 401
+PASS sign-in with correct password -> session :: got 200
+PASS login session works (GET /notifications 200) :: got 200
+PASS 2FA account login stops at the code step (no session yet) :: got 200 twofa_required=True
+PASS 2FA send-login creates a code row :: send got 200 rows=1
+PASS 2FA wrong code -> rejected :: got 401
+PASS 2FA right code -> session :: got 200
+PASS 2FA session works (GET /notifications 200) :: got 200
+PASS GET /billing/summary -> 200 with the active subscription :: got 200 status=active plan=pro_monthly
+PASS GET /billing/payment-methods -> 200 :: got 200
+PASS GET /payments/cards -> 200 :: got 200
+PASS block a user -> 200 blocked=true :: got 200
+PASS blocking twice is a no-op -> 200 :: got 200
+PASS block list shows the blocked user :: got 200
+PASS blocked user cannot send a message -> 403 :: got 403
+PASS unblock -> 200 blocked=false :: got 200
+PASS after unblock, messages work again :: got 201
+PASS current Terms version read from the live site :: version=2026-12-14
+PASS invented legal_version -> 400 :: got 400
+PASS invented legal_version wrote nothing :: {"u": 0, "p": 0, "c": 0}
+PASS register with live-read Terms version -> pending_payment :: got 200 pending=True
+PASS pending_signups.legal_version = live version :: [{"legal_version": "2026-12-14", "role": "pro"}]
+PASS no user created for held signup
+PASS #266 guard: live Messages bundle keeps the long-name fix :: page 200, chunks=['MessagesPage.Ch-7jbnQ.js']
+PASS #85 full business-name lookup finds 'G Junk man' :: got 200, 1 results
+PASS #8 guard: accept notification carries conversation_id :: accept 200, conv=ccdc8ff8-6e82-42e3-841a-9d7f90ada125, payload_conv=ccdc8ff8-6e82-42e3-841a-9d7f90ada125
+PASS #8 guard: cleanup verified (request + conversation gone) :: left={'reqs': 0, 'convs': 0}
+PASS cleanup verified: zero synthetic rows/sessions left :: counts={"users": 0, "sessions": 0, "projects": 0, "notifications": 0, "subscriptions": 0, "pro_profiles": 0, "realtor_profiles": 0, "transactions": 0, "messages": 0, "conversations": 0, "pending_signups": 0, "signup_codes": 0, "twofa_codes": 0, "blocked_users": 0, "legal_users": 0}
+PASS known real inquiry untouched (count only) :: before=(1, 1) after=(1, 1)
+SMOKE RESULT: 69/69 passed
