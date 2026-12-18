@@ -440,3 +440,75 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % gid98)
         except Exception:
             pass
+
+    # ── #258: the Junk It detect route — whose unit tests the old
+    # hand-listed runner silently skipped for its whole life — stays
+    # mounted and validated: anonymous -> 401, a signed-in call with
+    # no photo_key -> 400. (The durable in-repo half of #258 is the
+    # glob-based runner + worker/testRunnerCoverage.test.ts.)
+    s, _, b, _ = api("POST", "/junk-it/detect", body={})
+    check("#258 guard: junk-it detect rejects anonymous calls",
+          s == 401, "got %d" % s)
+    sess258 = _mint(db, fx, fx.home, "item258-home")
+    s, _, b, _ = api("POST", "/junk-it/detect", sess=sess258, body={})
+    check("#258 guard: junk-it detect requires photo_key",
+          s == 400 and "photo_key" in str(b.get("error", "")),
+          "got %d %s" % (s, str(b)[:120]))
+
+    # ── Guard: audit #1 (Apple WEB role chooser, shipped Dec 18 2026) ──
+    # A multi-account Apple web sign-in issues the shared role ticket
+    # (provider='apple'); POST /auth/apple/choose-role spends it once and
+    # signs in as the picked account. Apple OAuth itself cannot be run
+    # synthetically, so this guard inserts the exact ticket row the
+    # Apple callback would issue for two synthetic same-email accounts
+    # and spends it over HTTP. Own rows are deleted in the finally.
+    g_home1 = "smoke1home-" + fx.run
+    g_pro1 = "smoke1pro-" + fx.run
+    g_email1 = "smoke1-" + fx.run + "@example.invalid"
+    g_sub1 = "smoke1-sub-" + fx.run
+    try:
+        raw_ticket = secrets.token_hex(32)
+        exp1 = (datetime.now(timezone.utc) + timedelta(minutes=10)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        for uid1, role1 in ((g_home1, "homeowner"), (g_pro1, "pro")):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','%s','%s','x','y','Smoke One','active','2026-01-01T00:00:00.000Z')"
+                   % (uid1, role1, g_email1))
+        accounts1 = json.dumps({"homeowner": g_home1, "pro": g_pro1})
+        db.sql("INSERT INTO oauth_role_tickets (id, token_hash, provider, google_sub, apple_sub, email_hash, accounts_json, next_path, expires_at) "
+               "VALUES ('smoke1t-%s','%s','apple',NULL,'%s','%s','%s',NULL,'%s')"
+               % (fx.run, hashlib.sha256(raw_ticket.encode()).hexdigest(), g_sub1,
+                  hashlib.sha256(g_email1.encode()).hexdigest(),
+                  accounts1.replace("'", "''"), exp1))
+        s, _, b, _ = api("POST", "/auth/apple/choose-role",
+                         body={"role": "pro", "ticket": raw_ticket})
+        check("#1 guard: Apple role pick signs in as the picked account",
+              s == 200 and (b or {}).get("user", {}).get("id") == g_pro1
+              and (b or {}).get("user", {}).get("role") == "pro",
+              "got %d %s" % (s, str(b)[:160]))
+        rows = db.sql("SELECT apple_sub FROM users WHERE id='%s'" % g_pro1)
+        check("#1 guard: the pick links the verified Apple sub",
+              bool(rows) and rows[0].get("apple_sub") == g_sub1, str(rows)[:120])
+        s, _, b, _ = api("POST", "/auth/apple/choose-role",
+                         body={"role": "pro", "ticket": raw_ticket})
+        check("#1 guard: an Apple role ticket spends only once",
+              s == 401, "got %d" % s)
+        s, _, b, _ = api("POST", "/auth/apple/choose-role", body={"role": "pro"})
+        check("#1 guard: Apple choose-role without a ticket fails closed",
+              s == 401, "got %d" % s)
+        s, _, b, _ = api("POST", "/auth/google/choose-role",
+                         body={"role": "pro", "ticket": raw_ticket})
+        check("#1 guard: the spent Apple ticket never works at the Google endpoint",
+              s == 401, "got %d" % s)
+        found1 = _scan_bundles(http, ORIGIN, [b"/auth/apple/choose-role"], ["LoginPage"])
+        check("#1 guard: live Login bundle carries the Apple chooser",
+              found1.get(b"/auth/apple/choose-role") is True,
+              "priority chunks: %s" % (_scan_bundles.last_prio,))
+    except Exception as e:
+        check("#1 guard: Apple web role chooser", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM sessions WHERE user_id IN ('%s','%s')" % (g_home1, g_pro1))
+            db.sql("DELETE FROM oauth_role_tickets WHERE id='smoke1t-%s'" % fx.run)
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (g_home1, g_pro1))
+        except Exception:
+            pass
