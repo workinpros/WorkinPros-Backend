@@ -27,6 +27,52 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 
+def _scan_bundles(http, ORIGIN, markers, priority_names):
+    """Deterministic bundle scan: read the App bundle's chunk manifest,
+    fetch priority page chunks first, then every other named chunk,
+    until all markers are found. Returns {marker_bytes: bool}."""
+    want = {m: False for m in markers}
+    def fetch(url):
+        # One retry: a truncated or stalled fetch must not silently
+        # skip a chunk (that made two marker guards flaky on Dec 18).
+        last = None
+        for _ in range(2):
+            try:
+                return http("GET", url, follow=True)[2]
+            except Exception as e:
+                last = e
+        raise last
+    try:
+        html = fetch(ORIGIN + "/").decode("utf-8", "replace")
+        apps = sorted(set(re.findall(r'_astro/App\.[A-Za-z0-9_-]+\.js', html)))
+        names = []
+        for app in apps:
+            raw2 = fetch(ORIGIN + "/" + app)
+            text = raw2.decode("utf-8", "replace")
+            for marker in want:
+                if marker in raw2: want[marker] = True
+            names += re.findall(r'([A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_-]{6,}\.(?:js|css))', text)
+        names = sorted(set(names))
+        prio = [n for n in names if any(n.startswith(p) for p in priority_names)]
+        rest = [n for n in names if n not in prio]
+        for name in prio + rest:
+            if all(want.values()): break
+            try:
+                st, _, raw3, _ = http("GET", ORIGIN + "/_astro/" + name, follow=True)
+            except Exception:
+                continue
+            if any(name.startswith(p) for p in priority_names):
+                _scan_bundles.last_prio.append("%s -> %d, %d bytes" % (name, st, len(raw3)))
+            for marker in want:
+                if marker in raw3: want[marker] = True
+    except Exception:
+        pass
+    return want
+
+
+_scan_bundles.last_prio = []
+
+
 def _mint(db, fx, user_id, label):
     """A session for a fixture user (same rule as smoke.py's mint)."""
     raw = secrets.token_hex(32)
@@ -257,7 +303,47 @@ def run(check, api, http, db, fx, ORIGIN):
           pro_ok and s2 == 400, "pro %d ok=%s, realtor %d" % (s, pro_ok, s2))
     # #49 + #48 markers in the built bundle (Spanish sign-in error +
     # admin search open behavior).
-    want = {"Correo o contraseña incorrectos.".encode("utf-8"): False, b"admin-search-open": False}
+    _scan_bundles.last_prio = []
+    want = _scan_bundles(http, ORIGIN,
+                         ["Correo o contraseña incorrectos.".encode("utf-8"), b"admin-search-open"],
+                         ["AdminDashboardPage", "LoginPage"])
+    check("batch-3 guard: bundle markers present (Spanish sign-in error, admin-search-open)",
+          all(want.values()), str({k.decode("utf-8", "replace"): v for k, v in want.items()})
+          + " prio=" + "; ".join(_scan_bundles.last_prio))
+
+    # ── Guard: site batch 4 (Dec 18 2026) ─────────────────────────────
+    # #211: a deal starts from its title; the address is optional.
+    realtor_sess = _mint(db, fx, fx.realtor, "batch4-deal")
+    title = "Smoke Batch4 Deal " + fx.run
+    s, _, b, _ = api("POST", "/transactions", sess=realtor_sess,
+                     body={"title": title, "property_address": ""})
+    deal = (b or {}).get("transaction") or b or {}
+    deal_id = deal.get("id")
+    s2, _, b2, _ = api("GET", "/transactions", sess=realtor_sess)
+    readback = [t for t in ((b2 or {}).get("transactions") or []) if t.get("id") == deal_id]
+    check("batch-4 guard: titled deal with empty address creates and reads back (#211)",
+          s == 201 and bool(readback) and readback[0].get("title") == title,
+          "create %d, readback %s" % (s, bool(readback)))
+    if deal_id:
+        db.sql("DELETE FROM checklist_items WHERE transaction_id='%s'" % deal_id)
+        db.sql("DELETE FROM portal_tokens WHERE transaction_id='%s'" % deal_id)
+        db.sql("DELETE FROM transactions WHERE id='%s'" % deal_id)
+    # #278: lead cities come from the ZIP lookup now.
+    s, _, b, _ = api("GET", "/geo/zip?zip=02908")
+    check("batch-4 guard: /geo/zip answers city + two-letter region (#278)",
+          s == 200 and bool((b or {}).get("city")) and len(str((b or {}).get("region") or "")) == 2,
+          "got %d %s" % (s, b))
+    # Markers (deterministic manifest scan) + the ZIP table is lazy:
+    # present in its own chunk, absent from the Leads page chunk.
+    # NOTE: the focus manager's function name (installDialogFocusManager)
+    # is minified away in the shipped bundle; its focusable-elements
+    # selector string survives verbatim and is the stable marker.
+    want = _scan_bundles(http, ORIGIN,
+                         ['[contenteditable]:not([contenteditable="false"])'.encode(), b"messages.filesReady"],
+                         ["MessagesPage", "App"])
+    table = "00501|Holtsville|NY".encode()
+    leads_clean = None
+    table_lazy = False
     try:
         seen = set()
         frontier = []
@@ -265,16 +351,21 @@ def run(check, api, http, db, fx, ORIGIN):
             s, _, raw, _ = http("GET", ORIGIN + path, follow=True)
             frontier += re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', raw.decode("utf-8", "replace"))
         i = 0
-        while i < len(frontier) and not all(want.values()) and len(seen) < 140:
+        while i < len(frontier) and len(seen) < 140:
             ch = frontier[i]; i += 1
             if ch in seen: continue
             seen.add(ch)
             s, _, raw, _ = http("GET", ORIGIN + "/" + ch, follow=True)
-            for marker in want:
-                if marker in raw: want[marker] = True
+            base = ch.split("/")[-1]
+            if base.startswith("LeadsPage.") and base.endswith(".js"):
+                leads_clean = table not in raw
+            if base.startswith("usZipsData.") and table in raw:
+                table_lazy = True
+            if leads_clean is not None and table_lazy:
+                break
             if ch.endswith(".js"):
                 text = raw.decode("utf-8", "replace")
-                for adm in re.findall(r'(AdminDashboardPage\.[A-Za-z0-9_-]+\.(?:js|css))', text):
+                for adm in re.findall(r'(?:LeadsPage|usZipsData)\.[A-Za-z0-9_-]+\.(?:js|css)', text):
                     frontier.insert(i, "_astro/" + adm)
                 for nxt in re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', text):
                     if nxt not in seen: frontier.append(nxt)
@@ -282,7 +373,10 @@ def run(check, api, http, db, fx, ORIGIN):
                     nxt = "_astro/" + nxt
                     if nxt not in seen: frontier.append(nxt)
     except Exception as e:
-        check("batch-3 guard: bundle markers present", False, str(e)[:200])
+        check("batch-4 guard: bundle markers + lazy ZIP table", False, str(e)[:200])
     else:
-        check("batch-3 guard: bundle markers present (Spanish sign-in error, admin-search-open)",
-              all(want.values()), str({k.decode("utf-8", "replace"): v for k, v in want.items()}))
+        check("batch-4 guard: bundle markers present (dialog focus selector, messages.filesReady)",
+              all(want.values()), str({k.decode(): v for k, v in want.items()}))
+        check("batch-4 guard: ZIP table is lazy (own chunk, not in the Leads chunk)",
+              table_lazy and leads_clean is True,
+              "own chunk=%s, leads clean=%s" % (table_lazy, leads_clean))
