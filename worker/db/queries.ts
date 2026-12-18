@@ -2992,10 +2992,10 @@ export async function listSavedRealtorIds(db: D1Database, homeownerId: string): 
 export async function listSavedRealtors(db: D1Database, homeownerId: string) {
   const { results } = await db.prepare(
     `SELECT sr.realtor_id AS user_id, sr.created_at AS saved_at,
-            rp.headline, rp.brokerage, rp.specialties, rp.areas_served,
+            rp.brokerage, rp.specialties, rp.areas_served,
             rp.years_experience, rp.photo_key,
             CASE WHEN v.status = 'approved' THEN 'approved' ELSE 'none' END AS verified_status,
-            u.full_name
+            u.full_name, u.status AS account_status
      FROM saved_realtors sr
      JOIN users u ON u.id = sr.realtor_id
      LEFT JOIN realtor_profiles rp ON rp.user_id = sr.realtor_id

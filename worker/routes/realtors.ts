@@ -434,19 +434,31 @@ realtorsRouter.delete('/me/realtor-listings/:listingId/photos/:photoId', session
 // ── Saved realtors ────────────────────────────────────────────────────────────
 realtorsRouter.get('/saved-realtors', sessionGuard, requireRole('homeowner'), async (c) => {
   const rows = await listSavedRealtors(c.env.DB, c.get('userId'))
-  return c.json({
-    realtors: rows.map((r: any) => ({
+  const realtors = await Promise.all(rows.map(async (r: any) => {
+    // #98: `listed` uses the exact gate that decides whether the public
+    // profile opens (listedRealtorProfile). A Realtor who is not listed
+    // right now (hidden, incomplete, or unpaid) keeps only the basics —
+    // no brokerage, areas, or photo leaves in a saved card for them.
+    // #88: the retired headline is no longer sent at all.
+    const listed = (await listedRealtorProfile(c.env.DB, {
+      id: r.user_id, role: 'realtor', status: r.account_status,
+    })) != null
+    if (!listed) {
+      return { id: r.user_id, name: r.full_name, saved_at: r.saved_at, listed: false }
+    }
+    return {
       id: r.user_id,
       name: r.full_name,
-      headline: r.headline,
       brokerage: r.brokerage,
       areas_served: jsonArr(r.areas_served),
       years_experience: r.years_experience,
       photo_key: r.photo_key,
       profile_verified: realtorSetupComplete(r),
       saved_at: r.saved_at,
-    })),
-  })
+      listed: true,
+    }
+  }))
+  return c.json({ realtors })
 })
 
 realtorsRouter.get('/saved-realtors/ids', sessionGuard, requireRole('homeowner'), async (c) => {

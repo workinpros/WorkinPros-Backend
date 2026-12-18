@@ -380,3 +380,63 @@ def run(check, api, http, db, fx, ORIGIN):
         check("batch-4 guard: ZIP table is lazy (own chunk, not in the Leads chunk)",
               table_lazy and leads_clean is True,
               "own chunk=%s, leads clean=%s" % (table_lazy, leads_clean))
+
+    # ── #98 (+ #88 headline drop): saved lists carry `listed`, computed
+    # with the same gate as the public profile. The fixture Pro and
+    # Realtor are both 'hidden', so they must come back listed=false and
+    # trimmed (no bio/logo/rating for the Pro; no brokerage/photo/areas
+    # for the Realtor). A guard-made listed Pro and the fixture Realtor
+    # flipped live prove the other direction — and that the retired
+    # headline is gone from /saved-realtors. Everything is removed
+    # again in the finally block.
+    gid98 = "smoke98pro-" + fx.run
+    try:
+        home_sess = _mint(db, fx, fx.home, "item98-home")
+        db.sql("INSERT INTO saved_pros (homeowner_id, pro_id) VALUES ('%s','%s')" % (fx.home, fx.pro))
+        db.sql("INSERT INTO saved_realtors (homeowner_id, realtor_id) VALUES ('%s','%s')" % (fx.home, fx.realtor))
+        s, _, b, _ = api("GET", "/saved-pros", sess=home_sess)
+        rows = {p["id"]: p for p in b.get("pros", [])} if s == 200 else {}
+        row = rows.get(fx.pro, {})
+        check("#98 guard: hidden saved Pro is listed=false, trimmed",
+              s == 200 and row.get("listed") is False and "bio" not in row and "logo_key" not in row
+              and "avg_rating" not in row and bool(row.get("business_name")), str(row)[:160])
+        s, _, b, _ = api("GET", "/saved-realtors", sess=home_sess)
+        rows = {r["id"]: r for r in b.get("realtors", [])} if s == 200 else {}
+        row = rows.get(fx.realtor, {})
+        check("#98 guard: hidden saved Realtor is listed=false, trimmed",
+              s == 200 and row.get("listed") is False and "brokerage" not in row and "photo_key" not in row
+              and "areas_served" not in row and "headline" not in row and bool(row.get("name")), str(row)[:160])
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Harbor Roofing','active','2026-01-01T00:00:00.000Z')"
+               % (gid98, "smoke98-" + fx.run + "@example.invalid"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, bio, logo_key, visibility) "
+               "VALUES ('%s','Harbor Roofing','[\"Roofing\"]','02908','Real bio','lg98.png','live')" % gid98)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke98sub-%s','%s','pro_monthly','sub_stub_98_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, gid98, fx.run))
+        db.sql("INSERT INTO saved_pros (homeowner_id, pro_id) VALUES ('%s','%s')" % (fx.home, gid98))
+        s, _, b, _ = api("GET", "/saved-pros", sess=home_sess)
+        rows = {p["id"]: p for p in b.get("pros", [])} if s == 200 else {}
+        row = rows.get(gid98, {})
+        check("#98 guard: listed saved Pro is listed=true with full card",
+              s == 200 and row.get("listed") is True and row.get("bio") == "Real bio"
+              and row.get("logo_key") == "lg98.png", str(row)[:160])
+        db.sql("UPDATE realtor_profiles SET visibility='live' WHERE user_id='%s'" % fx.realtor)
+        s, _, b, _ = api("GET", "/saved-realtors", sess=home_sess)
+        rows = {r["id"]: r for r in b.get("realtors", [])} if s == 200 else {}
+        row = rows.get(fx.realtor, {})
+        check("#98 guard: live saved Realtor is listed=true, headline gone (#88)",
+              s == 200 and row.get("listed") is True and row.get("brokerage") == "Smoke Brokerage"
+              and "headline" not in row, str(row)[:160])
+    except Exception as e:
+        check("#98 guard: saved-list listed flag", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
+            db.sql("DELETE FROM saved_pros WHERE homeowner_id='%s'" % fx.home)
+            db.sql("DELETE FROM saved_realtors WHERE homeowner_id='%s'" % fx.home)
+            db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % gid98)
+            db.sql("DELETE FROM pro_profiles WHERE user_id='%s'" % gid98)
+            db.sql("DELETE FROM users WHERE id='%s'" % gid98)
+        except Exception:
+            pass

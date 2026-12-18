@@ -352,14 +352,26 @@ prosRouter.get('/directory/pros', async (c) => {
 // GET /api/saved-pros — the property owner's saved pro cards.
 prosRouter.get('/saved-pros', sessionGuard, requireRole('homeowner', 'realtor'), async (c) => {
   const rows = await listSavedPros(c.env.DB, c.get('userId'))
-  return c.json({
-    pros: rows.map((p: any) => ({
+  const pros = await Promise.all(rows.map(async (p: any) => {
+    // #98: `listed` uses the exact gate that decides whether the public
+    // profile opens (directoryListedForPro). A Pro who is not listed
+    // right now (hidden, incomplete, or unpaid) keeps only the basics —
+    // no bio, photo, or rating leaves in a saved card for them.
+    const listed = await directoryListedForPro(c.env, p.user_id)
+    if (!listed) {
+      return {
+        id: p.user_id, business_name: p.business_name || p.full_name,
+        categories: jsonArr(p.categories), saved_at: p.saved_at, listed: false,
+      }
+    }
+    return {
       id: p.user_id, business_name: p.business_name || p.full_name,
       categories: jsonArr(p.categories), service_area_zip: p.service_area_zip,
       bio: p.bio, avg_rating: p.avg_rating, rating_count: p.rating_count, logo_key: p.logo_key,
-      saved_at: p.saved_at,
-    })),
-  })
+      saved_at: p.saved_at, listed: true,
+    }
+  }))
+  return c.json({ pros })
 })
 
 // GET /api/saved-pros/ids — just the saved pro ids (for toggling the Save button).
