@@ -68,12 +68,12 @@ def run(check, api, http, db, fx, ORIGIN):
     named = [p for p in pros if len(str(p.get("business_name") or "").split()) >= 2]
     if s != 200 or not named:
         check("#85 full business-name lookup", False, "no listed Pro with a two-word name to test (got %d)" % s)
-        return
-    name = str(named[0]["business_name"]).strip()
-    s2, _, b2, _ = api("GET", "/directory/pros?q=" + urllib.parse.quote(name) + "&limit=20")
-    ids = [p.get("id") for p in (b2 or {}).get("pros") or []]
-    check("#85 full business-name lookup finds %r" % name,
-          s2 == 200 and named[0]["id"] in ids, "got %d, %d results" % (s2, len(ids)))
+    else:
+        name = str(named[0]["business_name"]).strip()
+        s2, _, b2, _ = api("GET", "/directory/pros?q=" + urllib.parse.quote(name) + "&limit=20")
+        ids = [p.get("id") for p in (b2 or {}).get("pros") or []]
+        check("#85 full business-name lookup finds %r" % name,
+              s2 == 200 and named[0]["id"] in ids, "got %d, %d results" % (s2, len(ids)))
 
     # ── Guard: audit #8 (realtor consult accept, shipped Dec 18 2026) ──
     # Accepting a Request opens a conversation; the homeowner's
@@ -183,3 +183,106 @@ def run(check, api, http, db, fx, ORIGIN):
               "left=%s" % n)
     except Exception as e:
         check("#48 guard: admin search carries owner_id / realtor_id", False, str(e)[:200])
+
+    # ── Guard: site batch 1 (Dec 18 2026) — robots + sitemap (#52) ────
+    s, _, raw, _ = http("GET", ORIGIN + "/robots.txt", follow=True)
+    check("batch-1 guard: robots.txt disallows /signup/complete",
+          s == 200 and b"Disallow: /signup/complete" in raw, "got %d" % s)
+    s, _, raw, _ = http("GET", ORIGIN + "/sitemap.xml", follow=True)
+    check("batch-1 guard: sitemap has /affiliate and no /post-project",
+          s == 200 and b"/affiliate" in raw and b"/post-project" not in raw, "got %d" % s)
+
+    # ── Guard: site batch 2 (Dec 18 2026) ─────────────────────────────
+    # #41: Find a Realtor loads, and the directory answers page 2.
+    s, _, raw, _ = http("GET", ORIGIN + "/find-a-realtor", follow=True)
+    page_ok = s == 200 and len(raw) > 500
+    s2, _, b2, _ = api("GET", "/directory/realtors?limit=100&offset=100")
+    check("batch-2 guard: /find-a-realtor loads and directory page 2 (offset=100) answers",
+          page_ok and s2 == 200 and isinstance((b2 or {}).get("realtors"), list),
+          "page %d, offset=100 got %d" % (s, s2))
+    # #43: Junk It preferences refuse a non-Pro account (the screen now
+    # shows that refusal instead of pretending the change saved).
+    home_sess = _mint(db, fx, fx.home, "batch2-junkit")
+    s, _, b, _ = api("PUT", "/junk-it/preferences", sess=home_sess, body={"radius_mi": 25})
+    check("batch-2 guard: PUT /junk-it/preferences from a non-Pro is refused",
+          s == 403, "got %d" % s)
+    # Batch-2 markers in the built bundle (partial-load note + the
+    # searching-all wording): crawl the site's chunks until both found.
+    want = {b"dash-partial-note": False, b"findRealtor.searchingAll": False}
+    try:
+        seen = set()
+        frontier = []
+        for path in ("/", "/find-a-realtor", "/login"):
+            s, _, raw, _ = http("GET", ORIGIN + path, follow=True)
+            frontier += re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', raw.decode("utf-8", "replace"))
+        i = 0
+        while i < len(frontier) and not all(want.values()) and len(seen) < 60:
+            ch = frontier[i]; i += 1
+            if ch in seen: continue
+            seen.add(ch)
+            s, _, raw, _ = http("GET", ORIGIN + "/" + ch, follow=True)
+            for marker in want:
+                if marker in raw: want[marker] = True
+            if ch.endswith(".js"):
+                text = raw.decode("utf-8", "replace")
+                for nxt in re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', text):
+                    if nxt not in seen: frontier.append(nxt)
+                for nxt in re.findall(r'\./([A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_-]{6,}\.(?:js|css))', text):
+                    nxt = "_astro/" + nxt
+                    if nxt not in seen: frontier.append(nxt)
+    except Exception as e:
+        check("batch-2 guard: bundle markers present", False, str(e)[:200])
+    else:
+        check("batch-2 guard: bundle markers present (dash-partial-note, findRealtor.searchingAll)",
+              all(want.values()), str({k.decode(): v for k, v in want.items()}))
+
+    # ── Guard: site batch 3 (Dec 18 2026) ─────────────────────────────
+    # #32: the notifications list carries unread_count; clear-read works.
+    pro_sess = _mint(db, fx, fx.pro, "batch3-notifs")
+    s, _, b, _ = api("GET", "/notifications?limit=50", sess=pro_sess)
+    has_count = isinstance((b or {}).get("unread_count"), int)
+    s2, _, b2, _ = api("POST", "/notifications/clear-read", sess=pro_sess, body={})
+    check("batch-3 guard: notifications carry unread_count and clear-read answers ok",
+          s == 200 and has_count and s2 == 200 and (b2 or {}).get("ok") is not False,
+          "list %d unread_count=%s, clear-read %d" % (s, has_count, s2))
+    # #46: the admin plan changer accepts pro_annual for a Pro and
+    # refuses it for a Realtor.
+    admin_sess = _mint(db, fx, fx.admin, "batch3-admin")
+    s, _, b, _ = api("POST", "/admin/subscriptions/%s/change-plan" % fx.pro,
+                     sess=admin_sess, body={"plan": "pro_annual"})
+    pro_ok = s == 200 and ((b or {}).get("subscription") or {}).get("plan") == "pro_annual"
+    s2, _, b2, _ = api("POST", "/admin/subscriptions/%s/change-plan" % fx.realtor,
+                       sess=admin_sess, body={"plan": "pro_annual"})
+    check("batch-3 guard: admin change-plan takes pro_annual for a Pro, refuses a Realtor",
+          pro_ok and s2 == 400, "pro %d ok=%s, realtor %d" % (s, pro_ok, s2))
+    # #49 + #48 markers in the built bundle (Spanish sign-in error +
+    # admin search open behavior).
+    want = {"Correo o contraseña incorrectos.".encode("utf-8"): False, b"admin-search-open": False}
+    try:
+        seen = set()
+        frontier = []
+        for path in ("/", "/find-a-realtor", "/login", "/admin"):
+            s, _, raw, _ = http("GET", ORIGIN + path, follow=True)
+            frontier += re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', raw.decode("utf-8", "replace"))
+        i = 0
+        while i < len(frontier) and not all(want.values()) and len(seen) < 140:
+            ch = frontier[i]; i += 1
+            if ch in seen: continue
+            seen.add(ch)
+            s, _, raw, _ = http("GET", ORIGIN + "/" + ch, follow=True)
+            for marker in want:
+                if marker in raw: want[marker] = True
+            if ch.endswith(".js"):
+                text = raw.decode("utf-8", "replace")
+                for adm in re.findall(r'(AdminDashboardPage\.[A-Za-z0-9_-]+\.(?:js|css))', text):
+                    frontier.insert(i, "_astro/" + adm)
+                for nxt in re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', text):
+                    if nxt not in seen: frontier.append(nxt)
+                for nxt in re.findall(r'\./([A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_-]{6,}\.(?:js|css))', text):
+                    nxt = "_astro/" + nxt
+                    if nxt not in seen: frontier.append(nxt)
+    except Exception as e:
+        check("batch-3 guard: bundle markers present", False, str(e)[:200])
+    else:
+        check("batch-3 guard: bundle markers present (Spanish sign-in error, admin-search-open)",
+              all(want.values()), str({k.decode("utf-8", "replace"): v for k, v in want.items()}))

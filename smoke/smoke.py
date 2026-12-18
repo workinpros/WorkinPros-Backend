@@ -130,7 +130,7 @@ class Fixtures:
     def __init__(self, run_id):
         self.run = run_id
         def uid(label): return str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + run_id + "/" + label))
-        self.home, self.pro, self.realtor, self.victim, self.twofa = uid("homeowner"), uid("pro"), uid("realtor"), uid("victim"), uid("twofa")
+        self.home, self.pro, self.realtor, self.victim, self.twofa, self.admin = uid("homeowner"), uid("pro"), uid("realtor"), uid("victim"), uid("twofa"), uid("admin")
         self.notif = uid("notification")
         self.sub_pro, self.sub_realtor = uid("sub-pro"), uid("sub-realtor")
         self.projects = {c: uid("project-" + c) for c in CATEGORIES}
@@ -138,6 +138,7 @@ class Fixtures:
         self.email = "smoke-" + run_id + "@example.invalid"
         self.victim_email = "smoke-victim-" + run_id + "@example.invalid"
         self.twofa_email = "smoke-twofa-" + run_id + "@example.invalid"
+        self.admin_email = "smoke-fxadmin-" + run_id + "@example.invalid"
         # Random per run and never printed (Claude review, Dec 18): the run
         # id IS printed, so a password derived from it could be worked out
         # from a saved result if cleanup ever failed.
@@ -145,7 +146,7 @@ class Fixtures:
         self.legal_bad = "smoke-legal-bad-" + run_id + "@example.invalid"
         self.legal_new = "smoke-legal-new-" + run_id + "@example.invalid"
     @property
-    def user_ids(self): return [self.home, self.pro, self.realtor, self.victim, self.twofa]
+    def user_ids(self): return [self.home, self.pro, self.realtor, self.victim, self.twofa, self.admin]
 
 def iso(dt): return dt.strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -170,6 +171,9 @@ def setup(db, fx):
                "VALUES (%s,%s,%s,%s,%s,%s,'active',%s)" % (q(uid_), q(role), q(email), q(real_hash), q(salt), q(name), q(now)))
     db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at, twofa_enabled) "
            "VALUES (%s,'homeowner',%s,%s,%s,'Smoke Twofa','active',%s,1)" % (q(fx.twofa), q(fx.twofa_email), q(real_hash), q(salt), q(now)))
+    db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+           "VALUES (%s,'admin',%s,%s,%s,'Smoke Admin','active',%s)" % (q(fx.admin), q(fx.admin_email), q(hashlib.sha256(secrets.token_bytes(16)).hexdigest()), q(secrets.token_hex(16)), q(now)))
+    db.sql("INSERT INTO admin_permissions (user_id, title, permissions, is_owner) VALUES (%s,'Owner','[]',1)" % q(fx.admin))
     db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, visibility) VALUES (%s,%s,%s,'hidden')"
            % (q(fx.pro), q("Smoke Co"), q(json.dumps(CATEGORIES))))
     # Dec 16+: a pro with no service-area center sees no leads at all.
@@ -196,6 +200,8 @@ def cleanup(db, fx):
         "DELETE FROM signup_codes WHERE email IN " + legal,
         "DELETE FROM users WHERE email IN " + legal,
         "DELETE FROM twofa_codes WHERE user_id IN " + users,
+        "DELETE FROM admin_actions WHERE admin_id IN " + users + " OR target_id IN " + users,
+        "DELETE FROM admin_permissions WHERE user_id IN " + users,
         "DELETE FROM blocked_users WHERE blocker_id IN " + users + " OR blocked_id IN " + users,
         "DELETE FROM messages WHERE conversation_id = " + q(fx.convo),
         "DELETE FROM conversations WHERE id = " + q(fx.convo),
@@ -209,7 +215,7 @@ def cleanup(db, fx):
         "DELETE FROM sessions WHERE user_id IN " + users,
         "DELETE FROM pro_profiles WHERE user_id IN " + users,
         "DELETE FROM realtor_profiles WHERE user_id IN " + users,
-        "DELETE FROM users WHERE id IN " + users + " OR email IN " + in_list([fx.email, fx.victim_email, fx.twofa_email]),
+        "DELETE FROM users WHERE id IN " + users + " OR email IN " + in_list([fx.email, fx.victim_email, fx.twofa_email, fx.admin_email]),
     ]
     errors = []
     for s in stmts:
@@ -230,8 +236,10 @@ def cleanup(db, fx):
         "(SELECT COUNT(*) FROM signup_codes WHERE email IN {l}) AS signup_codes,"
         "(SELECT COUNT(*) FROM twofa_codes WHERE user_id IN {u}) AS twofa_codes,"
         "(SELECT COUNT(*) FROM blocked_users WHERE blocker_id IN {u} OR blocked_id IN {u}) AS blocked_users,"
+        "(SELECT COUNT(*) FROM admin_permissions WHERE user_id IN {u}) AS admin_permissions,"
+        "(SELECT COUNT(*) FROM admin_actions WHERE admin_id IN {u} OR target_id IN {u}) AS admin_actions,"
         "(SELECT COUNT(*) FROM users WHERE email IN {l}) AS legal_users"
-        .format(u=users, p=projs, e=in_list([fx.email, fx.victim_email, fx.twofa_email]), l=legal, c=q(fx.convo)))
+        .format(u=users, p=projs, e=in_list([fx.email, fx.victim_email, fx.twofa_email, fx.admin_email]), l=legal, c=q(fx.convo)))
     counts = rows[0] if rows else {}
     clean = bool(counts) and all(int(v) == 0 for v in counts.values()) and not errors
     check("cleanup verified: zero synthetic rows/sessions left", clean,
