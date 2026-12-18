@@ -1,4 +1,4 @@
-SMOKE RUN_ID=0d8b1b5e2d67 BASE=https://www.workinpros.com
+SMOKE RUN_ID=66f9b1f84ffd BASE=https://www.workinpros.com
 PASS GET /api/health -> 200 :: got 200
 PASS health ok + d1 + r2 :: {"ok": true, "d1": true, "r2": true, "launch_ready": true}
 PASS health launch_ready
@@ -30,7 +30,7 @@ PASS exactly one portal token row :: n=1
 PASS portal-link again returns same stable link :: got 200
 PASS template deal created (template=buyer) :: got 201
 PASS template deal seeded checklist items :: n=8
-PASS quote at the $100,000 cap -> 201 :: got 201 {"quote": {"id": "453357de-ae38-4928-95f5-3cb01c475655", "project_id": "7bec15be-99b1-53dd-a4ab-74232a1f066d", "pro_id":
+PASS quote at the $100,000 cap -> 201 :: got 201 {"quote": {"id": "0909023a-474e-4e70-aacc-9477a9122774", "project_id": "38cac169-d0a0-5552-b574-b7e992af1bdc", "pro_id":
 PASS quote $0.50 under the $1 floor -> 400 :: got 400
 PASS quote $100,000.01 over the cap -> 400 :: got 400
 PASS message send -> 200/201 with id :: got 201
@@ -47,7 +47,7 @@ PASS 2FA send-login creates a code row :: send got 200 rows=1
 PASS 2FA wrong code -> rejected :: got 401
 PASS 2FA right code -> session :: got 200
 PASS 2FA session works (GET /notifications 200) :: got 200
-PASS GET /billing/summary -> 200 with the active subscription :: got 200 {"subscription": {"plan": "pro_monthly", "plan_label": "Pro plan", "price_cents": 999, "next_charge_cents": 999, "interval": "month", "status": "active", "curre
+PASS GET /billing/summary -> 200 with the active subscription :: got 200 status=active plan=pro_monthly
 PASS GET /billing/payment-methods -> 200 :: got 200
 PASS GET /payments/cards -> 200 :: got 200
 PASS block a user -> 200 blocked=true :: got 200
