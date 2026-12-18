@@ -8,7 +8,7 @@ import { rateLimit } from '../middleware/rateLimit'
 import { readSessionToken, hashToken } from '../auth/session'
 import { distanceMiles, geocode, lookupZipPlace, publicZipCenter, reverseGeocode, suggestAddresses } from '../services/geocode'
 import { isLive } from '../services/stripe'
-import { isListedDirectoryProRow, isProDirectoryListed } from '../services/proVisibility'
+import { isListedDirectoryProRow, isProDirectoryListed, liveProVerifiedStatus } from '../services/proVisibility'
 import { alertAdmins, createNotification } from '../services/notify'
 import { sendEmail } from '../services/email'
 import { mergeCategoryLists, parseCategoryList } from '../services/leadCategories'
@@ -318,7 +318,7 @@ prosRouter.get('/directory/pros', async (c) => {
       years_in_business: p.years_in_business ?? null,
       lat: zipCenters.get(String(p.service_area_zip ?? ''))?.lat ?? null,
       lng: zipCenters.get(String(p.service_area_zip ?? ''))?.lng ?? null,
-      verified_status: p.verified_status || 'none', verified_tier: p.verified_tier || 0,
+      ...liveProVerifiedStatus({ verified_status: p.verified_status, verified_tier: p.verified_tier, full_name: p.full_name, business_name: p.business_name, phone: p.badge_phone }),
       is_preferred: preferredIds.has(p.user_id),
     }
   })
@@ -709,7 +709,7 @@ prosRouter.get('/pros/:id', async (c) => {
       bio: prof.bio, license_no: prof.license_no, years_in_business: prof.years_in_business,
       avg_rating: prof.avg_rating, rating_count: prof.rating_count,
       logo_key: prof.logo_key, banner_key: prof.banner_key,
-      verified_status: prof.verified_status || 'none', verified_tier: prof.verified_tier || 0,
+      ...liveProVerifiedStatus({ verified_status: prof.verified_status, verified_tier: prof.verified_tier, full_name: user.full_name, business_name: prof.business_name, phone: user.phone }),
       certifications: jsonArr(prof.certifications),
       jobs_completed: jobsCompleted,
       response_rate: responseStats ? Math.round(responseStats.rate * 100) : null,

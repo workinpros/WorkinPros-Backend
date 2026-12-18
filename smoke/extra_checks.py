@@ -455,6 +455,40 @@ def run(check, api, http, db, fx, ORIGIN):
           s == 400 and "photo_key" in str(b.get("error", "")),
           "got %d %s" % (s, str(b)[:120]))
 
+    # ── #100: the Pro "Profile verified" badge is computed live.
+    # A guard-made listed Pro with an approved grant and all basics
+    # shows verified_status 'approved'; blanking the phone (one of
+    # the basics that earned it) must drop the badge to 'none' on the
+    # very next read, with the stored grant untouched.
+    gid100 = "smoke100pro-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, phone, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Badge Guard Pro','401-555-0199','active','2026-01-01T00:00:00.000Z')"
+               % (gid100, "smoke100-" + fx.run + "@example.invalid"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, visibility, verified_status, verified_tier) "
+               "VALUES ('%s','Badge Guard Co','[\"Roofing\"]','02908','live','approved',1)" % gid100)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke100sub-%s','%s','pro_monthly','sub_stub_100_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, gid100, fx.run))
+        s, _, b, _ = api("GET", "/pros/" + gid100)
+        check("#100 guard: approved Pro with basics shows the badge",
+              s == 200 and b.get("pro", {}).get("verified_status") == "approved",
+              "got %d %s" % (s, str(b.get("pro", {}).get("verified_status"))))
+        db.sql("UPDATE users SET phone = NULL WHERE id = '%s'" % gid100)
+        s, _, b, _ = api("GET", "/pros/" + gid100)
+        check("#100 guard: phone removed -> badge drops live",
+              s == 200 and b.get("pro", {}).get("verified_status") == "none",
+              "got %d %s" % (s, str(b.get("pro", {}).get("verified_status"))))
+    except Exception as e:
+        check("#100 guard: pro badge computed live", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM subscriptions WHERE user_id = '%s'" % gid100)
+            db.sql("DELETE FROM pro_profiles WHERE user_id = '%s'" % gid100)
+            db.sql("DELETE FROM users WHERE id = '%s'" % gid100)
+        except Exception:
+            pass
+
     # ── Guard: audit #1 (Apple WEB role chooser, shipped Dec 18 2026) ──
     # A multi-account Apple web sign-in issues the shared role ticket
     # (provider='apple'); POST /auth/apple/choose-role spends it once and

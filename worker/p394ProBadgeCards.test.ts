@@ -15,7 +15,7 @@ function openDb() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(`
     CREATE TABLE users (
-      id TEXT PRIMARY KEY, role TEXT, email TEXT, full_name TEXT,
+      id TEXT PRIMARY KEY, role TEXT, email TEXT, full_name TEXT, phone TEXT,
       lat REAL, lng REAL, status TEXT NOT NULL DEFAULT 'active'
     );
     CREATE TABLE pro_profiles (

@@ -10,6 +10,7 @@ import { expiresAtFrom } from '../services/junkIt'
 import { AFFILIATE_HOLD_DAYS, commissionReleaseAt, walletBalances } from '../services/affiliateLedger'
 import { validAreas } from '../services/areas'
 import { directoryCategoryNames, renamedServiceName } from '../services/leadCategories'
+import { proBadgeMissing } from '../services/proVisibility'
 import { isListedDirectoryProRow } from '../services/proVisibility'
 
 export function uuid(): string {
@@ -2230,13 +2231,9 @@ export async function autoApproveProBadge(
     'SELECT business_name FROM pro_profiles WHERE user_id = ?',
   ).bind(userId).first<{ business_name: string | null }>()
 
-  const fullName = String(user.full_name || '').trim()
-  const businessName = String(prof?.business_name || '').trim()
-  const phone = String(user.phone || '').trim()
-  const missing: string[] = []
-  if (!fullName) missing.push('name')
-  if (!businessName) missing.push('business name')
-  if (!phone) missing.push('phone')
+  // #100: the grant bar and the live payload check share one
+  // definition (services/proVisibility), so they can never drift.
+  const missing = proBadgeMissing({ full_name: user.full_name, business_name: prof?.business_name, phone: user.phone })
   if (missing.length) {
     return {
       error: `Add your ${missing.join(', ')} in Settings before getting the Profile Verified badge.`,
@@ -2591,7 +2588,7 @@ export async function listDirectoryPros(
                 ORDER BY ph.sort, ph.created_at LIMIT 1) AS cover_key,
               (SELECT COUNT(*) FROM profile_photos ph2 WHERE ph2.pro_id = pp.user_id) AS photo_count,
               (SELECT COUNT(*) FROM bookings bk WHERE bk.pro_id = pp.user_id AND bk.status = 'completed') AS jobs_completed,
-              ${person}.full_name, ${person}.lat, ${person}.lng,
+              ${person}.full_name, ${person}.lat, ${person}.lng, ${person}.phone AS badge_phone,
               ${subStatus} AS sub_status`
     const from = `FROM pro_profiles pp
        JOIN users u ON u.id = pp.user_id
@@ -2614,7 +2611,7 @@ export async function listDirectoryPros(
            SELECT pp.user_id, pp.business_name, pp.categories, pp.service_area_zip, pp.bio,
                   pp.avg_rating, pp.rating_count, pp.logo_key, pp.banner_key, pp.verified_status,
                   pp.verified_tier, pp.years_in_business, pp.created_at,
-                  u.full_name, u.lat, u.lng, CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END AS sub_status,
+                  u.full_name, u.lat, u.lng, u.phone, CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END AS sub_status,
                   ${rawProNameSql()} AS pro_flat_name_0,
                   ${rawProSearchSql()} AS pro_flat_search_0
            ${from}
@@ -3364,7 +3361,7 @@ export async function getConversationPeerCard(
             COALESCE(NULLIF(pp.business_name, ''), u.full_name) AS display_name,
             COALESCE(NULLIF(pp.logo_key, ''), NULLIF(rp.photo_key, ''), u.avatar_key) AS avatar_key,
             CASE
-              WHEN u.role = 'pro' AND pp.verified_status = 'approved' THEN 1
+              WHEN u.role = 'pro' AND pp.verified_status = 'approved' AND TRIM(COALESCE(u.full_name, '')) <> '' AND TRIM(COALESCE(pp.business_name, '')) <> '' AND TRIM(COALESCE(u.phone, '')) <> '' THEN 1
               WHEN u.role = 'realtor' AND rp.verified_status = 'approved' THEN 1
               ELSE 0
             END AS is_verified,
