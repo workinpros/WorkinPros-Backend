@@ -138,7 +138,10 @@ class Fixtures:
         self.email = "smoke-" + run_id + "@example.invalid"
         self.victim_email = "smoke-victim-" + run_id + "@example.invalid"
         self.twofa_email = "smoke-twofa-" + run_id + "@example.invalid"
-        self.password = "SmokePass!" + run_id[:6] + "9"
+        # Random per run and never printed (Claude review, Dec 18): the run
+        # id IS printed, so a password derived from it could be worked out
+        # from a saved result if cleanup ever failed.
+        self.password = secrets.token_urlsafe(24)
         self.legal_bad = "smoke-legal-bad-" + run_id + "@example.invalid"
         self.legal_new = "smoke-legal-new-" + run_id + "@example.invalid"
     @property
@@ -424,9 +427,10 @@ def test_twofa(db, fx):
 def test_billing(db, fx):
     sess = mint(db, fx, fx.pro, "billing")
     s, _, b, _ = api("GET", "/billing/summary", sess=sess)
-    blob = json.dumps(b).lower()
+    sub = (b or {}).get("subscription") or {}
     check("GET /billing/summary -> 200 with the active subscription",
-          s == 200 and ("active" in blob), "got %d %s" % (s, json.dumps(b)[:160]))
+          s == 200 and sub.get("status") == "active" and sub.get("plan") == "pro_monthly",
+          "got %d status=%s plan=%s" % (s, sub.get("status"), sub.get("plan")))
     s, _, b, _ = api("GET", "/billing/payment-methods", sess=sess)
     check("GET /billing/payment-methods -> 200", s == 200, "got %d" % s)
     s, _, b, _ = api("GET", "/payments/cards", sess=sess)
@@ -453,7 +457,7 @@ def test_blocking(db, fx):
 def test_legal(db, fx, live_version):
     check("current Terms version read from the live site", bool(live_version), "version=%s" % live_version)
     if not live_version: return
-    pw = "SmokePass!" + fx.run[:6] + "9"
+    pw = secrets.token_urlsafe(18) + "9aA!"
     base = {"role": "pro", "password": pw, "accept_terms": True,
             "phone": "4015550142", "full_name": "Smoke Legal",
             "hold_until_payment": True}
