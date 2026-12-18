@@ -18,8 +18,23 @@ run(check, api, http, db, fx, ORIGIN)
   fx                       - the run's fixtures (ids, emails)
   ORIGIN                   - e.g. https://www.workinpros.com
 """
+import hashlib
+import json
 import re
+import secrets
 import urllib.parse
+import uuid
+from datetime import datetime, timedelta, timezone
+
+
+def _mint(db, fx, user_id, label):
+    """A session for a fixture user (same rule as smoke.py's mint)."""
+    raw = secrets.token_hex(32)
+    sid = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/session-" + label))
+    exp = (datetime.now(timezone.utc) + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    db.sql("INSERT INTO sessions (id, user_id, token_hash, expires_at, user_agent) VALUES ('%s','%s','%s','%s','WorkinPros/1.0.1')"
+           % (sid, user_id, hashlib.sha256(raw.encode()).hexdigest(), exp))
+    return raw
 
 
 def run(check, api, http, db, fx, ORIGIN):
@@ -59,3 +74,58 @@ def run(check, api, http, db, fx, ORIGIN):
     ids = [p.get("id") for p in (b2 or {}).get("pros") or []]
     check("#85 full business-name lookup finds %r" % name,
           s2 == 200 and named[0]["id"] in ids, "got %d, %d results" % (s2, len(ids)))
+
+    # ── Guard: audit #8 (realtor consult accept, shipped Dec 18 2026) ──
+    # Accepting a Request opens a conversation; the homeowner's
+    # realtor_consult_accepted notification must carry that conversation's
+    # id, or the app can only open the chats list instead of the exact
+    # thread. Synthetic pair: the fixture homeowner asks the fixture
+    # realtor (profile flipped live just for this, flipped straight back),
+    # the realtor accepts, and the stored notification payload is read
+    # back from D1. Own rows are deleted and verified below; the
+    # notification row itself is removed by smoke.py's cleanup.
+    try:
+        db.sql("UPDATE realtor_profiles SET visibility='live' WHERE user_id='%s'" % fx.realtor)
+        home_sess = _mint(db, fx, fx.home, "item8-home")
+        real_sess = _mint(db, fx, fx.realtor, "item8-realtor")
+        s, _, b, _ = api("POST", "/realtors/" + fx.realtor + "/consult-requests",
+                         sess=home_sess, body={"interest": "buy"})
+        consult_id = (b or {}).get("id")
+        if s != 201 or not consult_id:
+            check("#8 guard: consult request created", False, "got %d %s" % (s, str(b)[:120]))
+        else:
+            s2, _, b2, _ = api("PATCH", "/me/realtor-consult-requests/" + consult_id,
+                               sess=real_sess, body={"status": "accepted"})
+            conv = (b2 or {}).get("conversation_id")
+            rows = db.sql("SELECT payload FROM notifications WHERE user_id='%s' "
+                          "AND type='realtor_consult_accepted'" % fx.home)
+            payload = {}
+            if rows:
+                try:
+                    payload = json.loads(rows[0].get("payload") or "{}")
+                except Exception:
+                    payload = {}
+            check("#8 guard: accept notification carries conversation_id",
+                  s2 == 200 and bool(conv) and payload.get("conversation_id") == conv,
+                  "accept %d, conv=%s, payload_conv=%s" % (s2, conv, payload.get("conversation_id")))
+            # Self-cleanup: the consult request + the conversation it
+            # opened are this check's own rows (smoke.py's cleanup does
+            # not cover them); the notification goes with the fixtures.
+            if conv:
+                db.sql("DELETE FROM conversations WHERE id='%s'" % conv)
+            db.sql("DELETE FROM realtor_consult_requests WHERE id='%s'" % consult_id)
+            left = db.sql("SELECT (SELECT COUNT(*) FROM realtor_consult_requests WHERE id='%s') AS reqs,"
+                          "(SELECT COUNT(*) FROM conversations WHERE participant_a IN ('%s','%s') "
+                          "AND participant_b IN ('%s','%s')) AS convs"
+                          % (consult_id, fx.home, fx.realtor, fx.home, fx.realtor))
+            n = left[0] if left else {}
+            check("#8 guard: cleanup verified (request + conversation gone)",
+                  int(n.get("reqs") or 0) == 0 and int(n.get("convs") or 0) == 0,
+                  "left=%s" % n)
+    except Exception as e:
+        check("#8 guard: accept notification carries conversation_id", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
+        except Exception:
+            pass
