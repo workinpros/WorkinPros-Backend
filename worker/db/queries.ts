@@ -4352,13 +4352,22 @@ export function dateOnlyDaysUntil(dueAt: string, now = new Date()): number | nul
   return Number.isNaN(a) || Number.isNaN(b) ? null : Math.round((b - a) / 86400_000)
 }
 
+/** #256: rows read per hourly run. The scan only needs deadlines inside the
+ *  widest reminder tier (7 days, plus a 2-day margin for date-only values),
+ *  most urgent first, so overdue and near deadlines can never be crowded out. */
+export const DEADLINE_SCAN_LIMIT = 500
+
 export async function listDeadlinesForReminder(db: D1Database) {
   const now = Date.now()
+  const horizon = new Date(now + 9 * 86400_000).toISOString()
   const { results } = await db.prepare(
     `SELECT d.*, t.realtor_id, t.property_address FROM deadlines d
      JOIN transactions t ON t.id = d.transaction_id
-     WHERE d.is_done = 0 AND d.reminder_stage < 4 AND t.status = 'active'`,
-  ).all<any>()
+     WHERE d.is_done = 0 AND d.reminder_stage < 4 AND t.status = 'active'
+       AND d.due_at <= ?
+     ORDER BY d.due_at ASC
+     LIMIT ?`,
+  ).bind(horizon, DEADLINE_SCAN_LIMIT).all<any>()
   const due: any[] = []
   for (const d of results ?? []) {
     const days = dateOnlyDaysUntil(d.due_at, new Date(now))
@@ -4382,9 +4391,14 @@ export async function listDeadlinesForReminder(db: D1Database) {
   return due
 }
 
-export async function markDeadlineReminderStage(db: D1Database, id: string, stage: number): Promise<void> {
-  await db.prepare('UPDATE deadlines SET reminder_stage = ?, reminded_at = ? WHERE id = ?')
-    .bind(stage, nowIso(), id).run()
+/** #256: a conditional claim. Only the run that moves the stage forward
+ *  gets true; an overlapping run that read the same row gets false and
+ *  must not send. */
+export async function markDeadlineReminderStage(db: D1Database, id: string, stage: number): Promise<boolean> {
+  const r = await db.prepare(
+    'UPDATE deadlines SET reminder_stage = ?, reminded_at = ? WHERE id = ? AND reminder_stage < ?',
+  ).bind(stage, nowIso(), id, stage).run()
+  return (r.meta?.changes ?? 0) === 1
 }
 
 /** @deprecated use listDeadlinesForReminder */

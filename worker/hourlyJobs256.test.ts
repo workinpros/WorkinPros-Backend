@@ -1,0 +1,86 @@
+// #256 (Dec 18 2026): hourly jobs read bounded, oldest-first batches, and
+// every reminder is claimed conditionally before it is sent, so two cron
+// runs that overlap can never send the same reminder twice.
+// Synthetic rows only, full migration chain, foreign keys ON. "Overlap" is
+// real: two runs start together and interleave at every database await.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { runDeadlineReminders } from './services/hourlyJobs'
+import { DEADLINE_SCAN_LIMIT, listDeadlinesForReminder } from './db/queries'
+
+function d1(sqlite: DatabaseSync) {
+  return {
+    prepare(sql: string) {
+      const bound = (args: SQLInputValue[]) => ({
+        sql, args,
+        async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes ?? 0) } } },
+        async first<T>() { return (sqlite.prepare(sql).get(...args) as T | undefined) ?? null },
+        async all() { return { results: sqlite.prepare(sql).all(...args) } },
+      })
+      return { ...bound([]), bind: (...args: SQLInputValue[]) => bound(args) }
+    },
+    async batch(stmts: { sql: string; args: SQLInputValue[] }[]) {
+      sqlite.exec('BEGIN')
+      try {
+        const out = stmts.map((s) => ({ meta: { changes: Number(sqlite.prepare(s.sql).run(...s.args).changes ?? 0) } }))
+        sqlite.exec('COMMIT')
+        return out
+      } catch (e) { sqlite.exec('ROLLBACK'); throw e }
+    },
+  }
+}
+
+const migrationsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'db/migrations')
+export function world() {
+  const sqlite = new DatabaseSync(':memory:')
+  for (const f of readdirSync(migrationsDir).filter((x) => x.endsWith('.sql')).sort()) {
+    sqlite.exec(readFileSync(path.join(migrationsDir, f), 'utf8'))
+  }
+  sqlite.exec('PRAGMA foreign_keys = ON')
+  const run = (sql: string, ...a: SQLInputValue[]) => sqlite.prepare(sql).run(...a)
+  const get = (sql: string, ...a: SQLInputValue[]) => sqlite.prepare(sql).get(...a) as any
+  const sent: { userId: string; type: string; payload: any }[] = []
+  const notify = async (_env: any, userId: string, type: string, payload: any) => { sent.push({ userId, type, payload }) }
+  const env = { DB: d1(sqlite), WORKER_ENV: 'local' } as any
+  const user = (id: string, role: string) =>
+    run("INSERT INTO users (id,role,email,password_hash,password_salt,full_name) VALUES (?,?,?,'x','x',?)", id, role, id + '@example.com', id)
+  return { sqlite, run, get, sent, notify, env, user }
+}
+
+const iso = (msFromNow: number) => new Date(Date.now() + msFromNow).toISOString()
+const DAY = 86400_000
+
+test('#256 deadlines: two overlapping runs send each reminder once', async () => {
+  const w = world()
+  w.user('rl', 'realtor')
+  w.run("INSERT INTO transactions (id,realtor_id,property_address,status) VALUES ('t1','rl','1 Main St','active')")
+  w.run("INSERT INTO deadlines (id,transaction_id,kind,label,due_at,reminder_stage) VALUES ('d1','t1','inspection','Inspection',?,0)", iso(2 * DAY))
+  w.run("INSERT INTO deadlines (id,transaction_id,kind,label,due_at,reminder_stage) VALUES ('d2','t1','closing','Closing',?,0)", iso(-DAY))
+  const [a, b] = await Promise.all([runDeadlineReminders(w.env, w.notify), runDeadlineReminders(w.env, w.notify)])
+  assert.equal(w.sent.length, 2, JSON.stringify(w.sent))
+  assert.equal(a.sent + b.sent, 2)
+  assert.equal(a.skipped + b.skipped, 2, 'the losing run skipped both')
+  assert.deepEqual(w.sent.map((s) => s.payload.reminder_label).sort(), ['3 days', 'today'])
+  // A third run an hour later finds nothing new for these tiers.
+  await runDeadlineReminders(w.env, w.notify)
+  assert.equal(w.sent.length, 2)
+})
+
+test('#256 deadlines: the scan is bounded, most urgent first, and skips far-off deadlines', async () => {
+  const w = world()
+  w.user('rl', 'realtor')
+  w.run("INSERT INTO transactions (id,realtor_id,property_address,status) VALUES ('t1','rl','1 Main St','active')")
+  const ins = w.sqlite.prepare("INSERT INTO deadlines (id,transaction_id,kind,label,due_at,reminder_stage) VALUES (?,'t1','other','x',?,0)")
+  // Far-future deadlines are never read; they used to be scanned every hour.
+  for (let i = 0; i < 50; i++) ins.run('far' + i, iso((30 + i) * DAY))
+  for (let i = 0; i < DEADLINE_SCAN_LIMIT + 50; i++) ins.run('due' + String(i).padStart(4, '0'), iso(-DAY - i * 60_000))
+  const due = await listDeadlinesForReminder(w.env.DB)
+  assert.equal(due.length, 100, 'one run still sends at most 100')
+  assert.ok(due.every((d: any) => String(d.id).startsWith('due')))
+  // Oldest due first: the most overdue rows lead.
+  assert.equal(due[0].id, 'due' + String(DEADLINE_SCAN_LIMIT + 49).padStart(4, '0'))
+})

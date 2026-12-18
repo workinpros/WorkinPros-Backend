@@ -34,7 +34,7 @@ import { documentsRouter } from './routes/documents'
 import { representativeRouter } from './routes/representative'
 import { devMarketplaceSimRouter } from './routes/devMarketplaceSim'
 import {
-  deleteExpiredSessions, deletePushDevicesWithoutLiveSession, releaseDueReviews, listDeadlinesForReminder, markDeadlineReminderStage, listConsultsForReminder, markConsultReminded,
+  deleteExpiredSessions, deletePushDevicesWithoutLiveSession, releaseDueReviews, listConsultsForReminder, markConsultReminded,
   deleteExpiredPortalTokens, pruneInsightsDedupe,
   listProjectsNeedingQuoteReminder, markProjectNoQuoteNotified,
   purgeExpiredTempLogins, deactivateBlockedDemoAccounts,
@@ -49,6 +49,7 @@ import { checkPushReceipts } from './services/push'
 import { releaseDueCommissions } from './services/repCommission'
 import { runMonthlyAffiliatePayouts } from './services/affiliateWithdraw'
 import { createNotification } from './services/notify'
+import { runDeadlineReminders } from './services/hourlyJobs'
 import { CALENDAR_REMINDER_CRON, runCalendarEmailReminders } from './services/calendarReminders'
 import { mergeSecretOverrides, secretsHmacConfigured } from './services/secrets'
 import { log } from './services/log'
@@ -414,21 +415,9 @@ export default {
       await job('portal-tokens', () => deleteExpiredPortalTokens(env.DB))
       await job('insights-dedupe', () => pruneInsightsDedupe(env.DB))
       await job('push-receipts', () => checkPushReceipts(env))
-      // Multi-tier realtor deadline reminders (7d / 3d / 1d / day-of). Mark BEFORE notify:
-      // a failed mark after a sent notification would double-send next hour, while the
-      // reverse just skips one reminder — the better failure mode.
-      await job('deadline-reminders', async () => {
-        for (const d of await listDeadlinesForReminder(env.DB)) {
-          try {
-            await markDeadlineReminderStage(env.DB, d.id, d.reminder_tier)
-            await createNotification(e, d.realtor_id, 'deadline_reminder', {
-              deadline_kind: d.kind, label: d.label, due_at: d.due_at,
-              transaction_id: d.transaction_id, reminder_label: d.reminder_label,
-              property_address: d.property_address,
-            })
-          } catch (err) { console.error('[scheduled] deadline reminder failed', d.id, err) }
-        }
-      })
+      // Multi-tier realtor deadline reminders (7d / 3d / 1d / day-of).
+      // #256: bounded scan + conditional claim before send (hourlyJobs.ts).
+      await job('deadline-reminders', () => runDeadlineReminders(e))
       // Accepted-consult reminders: one reminder to BOTH parties inside the
       // last 24 hours before the consult. Mark BEFORE notify (same rule as
       // deadline reminders) so an hourly run can never double-send.
