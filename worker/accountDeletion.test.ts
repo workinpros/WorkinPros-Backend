@@ -285,6 +285,25 @@ test('deletion route: confirm, 409 store shape, acknowledgement, session gone', 
     req('rt-p', 'DELETE', { confirm: 'DELETE', acknowledge_subscription: true }), env)).status, 401)
 })
 
+test('deletion route p460: affiliate balance + NO acknowledge field still deletes (no 409)', async () => {
+  // Claude's Dec 17 catch on p458: the website's Delete account sends
+  // only { confirm: 'DELETE' } -- no acknowledge_affiliate_balance and
+  // no checkbox. A person with un-withdrawn affiliate money must still
+  // be able to delete (Dec 16 behavior) until site + app collect it.
+  await user('af-rep', 'representative', 'af@example.com', 'Aff Person')
+  await user('af-pro', 'pro')
+  run(`INSERT INTO representatives (user_id,referral_code,status)
+       VALUES ('af-rep','AFCODE','active')`)
+  run(`INSERT INTO representative_commissions (id,representative_id,service_provider_id,stripe_invoice_id,amount_cents,platform_amount_cents,status)
+       VALUES ('cm-af','af-rep','af-pro','in_af',300,999,'available')`)
+  const res = await authRouter.request('http://x/me',
+    req('af-rep', 'DELETE', { confirm: 'DELETE' }), env)
+  assert.equal(res.status, 200)
+  const body = await res.json() as any
+  assert.equal(body.ok, true)
+  assert.ok(get("SELECT deleted_at FROM users WHERE id='af-rep'").deleted_at)
+})
+
 test('deletion: a Stripe cancel failure deletes nothing', async () => {
   await user('sf-p', 'pro')
   run("INSERT INTO subscriptions (id,user_id,plan,status,current_period_end,source,stripe_subscription_id) VALUES ('sub-sf','sf-p','pro_monthly','active',?,'stripe','sub_realsf')", future)

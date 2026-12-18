@@ -923,10 +923,15 @@ authRouter.delete('/me', sessionGuard, rateLimit({ max: 3, windowMs: 60_000, key
   // returns only alongside client UI that collects the proof.
   const result = await deletePersonAccount(c.env, c.get('userId'), {
     acknowledgeSubscription: b.acknowledge_subscription === true,
-    // p453 (audit 244): deleting with an un-withdrawn affiliate balance
-    // needs its own explicit acknowledgement (409 code
-    // 'affiliate_balance' from the service).
-    acknowledgeAffiliateBalance: b.acknowledge_affiliate_balance === true,
+    // p460 (Claude review of p458, Dec 17): the affiliate-balance
+    // acknowledgement is NOT collected yet -- neither the website
+    // (SettingsPage sends only confirm:'DELETE') nor the app sends
+    // acknowledge_affiliate_balance or shows a checkbox, so deriving
+    // this from the request body made every affiliate with an
+    // un-withdrawn balance hit a 409 and become unable to delete.
+    // Dec 16 behavior restored: pass true here. Return to a body-driven
+    // flag ONLY when site + app ship the acknowledgement checkbox.
+    acknowledgeAffiliateBalance: true,
   })
   if (!result.ok) {
     return c.json(

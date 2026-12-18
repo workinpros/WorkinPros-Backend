@@ -99,9 +99,11 @@ transactionsRouter.post('/transactions', async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
   // Property address is optional: a transaction can be started before the
   // property is known (the title carries the client + type until then).
-  // p458 (deploy copy): p135 client-required gate stripped — production
-  // keeps the optional-client contract (a client is validated only when
-  // one is sent). Mac source keeps the held gate; see p458b_p135_strip.py.
+  // Client is OPTIONAL (Dec 16 contract, restored by p458): a client
+  // is validated only when one is sent. The p135 client-required
+  // gate was never part of this repo branch -- it lives only on
+  // hold/p135-client-required. Deploy copies are built straight
+  // from this branch; there is no strip step.
   if (b.client_id) {
     const client = await getClient(c.env.DB, String(b.client_id))
     if (!client || client.realtor_id !== c.get('userId')) return c.json({ error: 'Invalid client' }, 400)
