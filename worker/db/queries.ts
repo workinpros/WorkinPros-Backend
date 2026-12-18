@@ -1664,12 +1664,15 @@ export async function listBookingsForJobReminder(
   return (results ?? []).filter((b: any) => bookingCivilDay(String(b.scheduled_at)) === targetDate).slice(0, 100)
 }
 
+/** #256: conditional claim — true only for the run that set the mark. */
 export async function markBookingJobReminder(
   db: D1Database, id: string, kind: 'day_before' | 'day_of',
-): Promise<void> {
+): Promise<boolean> {
   const col = kind === 'day_before' ? 'reminder_day_before_at' : 'reminder_day_of_at'
   const ts = nowIso()
-  await db.prepare(`UPDATE bookings SET ${col} = ?, updated_at = ? WHERE id = ?`).bind(ts, ts, id).run()
+  const r = await db.prepare(`UPDATE bookings SET ${col} = ?, updated_at = ? WHERE id = ? AND ${col} IS NULL`)
+    .bind(ts, ts, id).run()
+  return (r.meta?.changes ?? 0) === 1
 }
 
 /** p449 (audit C1/110, Gabriel's rule): ONLY bookings the pro already
@@ -2094,10 +2097,17 @@ export async function getTrustScore(db: D1Database, homeownerId: string): Promis
 // recipient. Publishing IS the mark: a released review is never selected
 // again, so a failed notice skips that one message instead of double-sending
 // on the next run (same discipline as the deadline reminders).
+/** #256: bookings released per hourly run, oldest first review first. */
+export const REVIEW_RELEASE_LIMIT = 200
+
 export async function releaseDueReviews(db: D1Database): Promise<Array<{
   id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
   rating: number; author_name: string | null
 }>> {
+  type Released = {
+    id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
+    rating: number; author_name: string | null
+  }
   const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString().replace(/\.\d+Z$/, '.000Z')
   // p449 (audit C33/144): the blind window runs from the FIRST review's
   // own writing time, not the completion date. A first review written
@@ -2105,30 +2115,47 @@ export async function releaseDueReviews(db: D1Database): Promise<Array<{
   // had already passed) and the other side could read it before writing
   // theirs. Now every first review stays blind until both sides wrote
   // or 7 days passed since IT was written.
-  const { results } = await db.prepare(
-    `SELECT r.id, r.booking_id, b.pro_id, r.target_id, r.author_id, r.rating,
-            au.full_name AS author_name
+  //
+  // #256: bounded (REVIEW_RELEASE_LIMIT bookings, oldest first), and the
+  // publish is the claim — a booking is returned (and so notified) only
+  // by the run whose UPDATE actually flipped its reviews. An overlapping
+  // run that read the same booking publishes nothing and returns nothing.
+  const { results: dueRows } = await db.prepare(
+    `SELECT r.booking_id, MIN(r.created_at) AS first_at
      FROM reviews r JOIN bookings b ON b.id = r.booking_id
-     LEFT JOIN users au ON au.id = r.author_id
      WHERE r.is_published = 0 AND b.completed_at IS NOT NULL
        AND r.created_at <= ?
        AND NOT EXISTS (
          SELECT 1 FROM reviews r2
          WHERE r2.booking_id = r.booking_id AND r2.created_at > ?
-       )`,
-  ).bind(cutoff, cutoff).all<{
-    id: string; booking_id: string; pro_id: string; target_id: string; author_id: string;
-    rating: number; author_name: string | null
-  }>()
-  const rows = results ?? []
+       )
+     GROUP BY r.booking_id
+     ORDER BY first_at ASC
+     LIMIT ?`,
+  ).bind(cutoff, cutoff, REVIEW_RELEASE_LIMIT).all<{ booking_id: string }>()
+  const released: Released[] = []
   const seen = new Set<string>()
-  for (const r of rows) {
-    if (seen.has(r.booking_id)) continue
-    seen.add(r.booking_id)
-    await publishBookingReviews(db, r.booking_id)
-    await recomputeProRating(db, r.pro_id)
+  for (const due of dueRows ?? []) {
+    if (seen.has(due.booking_id)) continue
+    seen.add(due.booking_id)
+    const ts = nowIso()
+    const res = await db.prepare(
+      'UPDATE reviews SET is_published = 1, published_at = ? WHERE booking_id = ? AND is_published = 0',
+    ).bind(ts, due.booking_id).run()
+    if ((res.meta?.changes ?? 0) === 0) continue // another run published it
+    const { results } = await db.prepare(
+      `SELECT r.id, r.booking_id, b.pro_id, r.target_id, r.author_id, r.rating,
+              au.full_name AS author_name
+       FROM reviews r JOIN bookings b ON b.id = r.booking_id
+       LEFT JOIN users au ON au.id = r.author_id
+       WHERE r.booking_id = ? AND r.is_published = 1 AND r.published_at = ?
+       ORDER BY r.created_at ASC`,
+    ).bind(due.booking_id, ts).all<Released>()
+    const rows = (results ?? []).filter((r) => r.booking_id === due.booking_id)
+    released.push(...rows)
+    if (rows[0]) await recomputeProRating(db, rows[0].pro_id)
   }
-  return rows
+  return released
 }
 
 // ── Pro profile + directory (module 11) ───────────────────────────────────────
@@ -4352,13 +4379,22 @@ export function dateOnlyDaysUntil(dueAt: string, now = new Date()): number | nul
   return Number.isNaN(a) || Number.isNaN(b) ? null : Math.round((b - a) / 86400_000)
 }
 
+/** #256: rows read per hourly run. The scan only needs deadlines inside the
+ *  widest reminder tier (7 days, plus a 2-day margin for date-only values),
+ *  most urgent first, so overdue and near deadlines can never be crowded out. */
+export const DEADLINE_SCAN_LIMIT = 500
+
 export async function listDeadlinesForReminder(db: D1Database) {
   const now = Date.now()
+  const horizon = new Date(now + 9 * 86400_000).toISOString()
   const { results } = await db.prepare(
     `SELECT d.*, t.realtor_id, t.property_address FROM deadlines d
      JOIN transactions t ON t.id = d.transaction_id
-     WHERE d.is_done = 0 AND d.reminder_stage < 4 AND t.status = 'active'`,
-  ).all<any>()
+     WHERE d.is_done = 0 AND d.reminder_stage < 4 AND t.status = 'active'
+       AND d.due_at <= ?
+     ORDER BY d.due_at ASC
+     LIMIT ?`,
+  ).bind(horizon, DEADLINE_SCAN_LIMIT).all<any>()
   const due: any[] = []
   for (const d of results ?? []) {
     const days = dateOnlyDaysUntil(d.due_at, new Date(now))
@@ -4382,9 +4418,14 @@ export async function listDeadlinesForReminder(db: D1Database) {
   return due
 }
 
-export async function markDeadlineReminderStage(db: D1Database, id: string, stage: number): Promise<void> {
-  await db.prepare('UPDATE deadlines SET reminder_stage = ?, reminded_at = ? WHERE id = ?')
-    .bind(stage, nowIso(), id).run()
+/** #256: a conditional claim. Only the run that moves the stage forward
+ *  gets true; an overlapping run that read the same row gets false and
+ *  must not send. */
+export async function markDeadlineReminderStage(db: D1Database, id: string, stage: number): Promise<boolean> {
+  const r = await db.prepare(
+    'UPDATE deadlines SET reminder_stage = ?, reminded_at = ? WHERE id = ? AND reminder_stage < ?',
+  ).bind(stage, nowIso(), id, stage).run()
+  return (r.meta?.changes ?? 0) === 1
 }
 
 /** @deprecated use listDeadlinesForReminder */
@@ -5567,9 +5608,11 @@ export async function listProjectsNeedingQuoteReminder(db: D1Database): Promise<
   return results ?? []
 }
 
-export async function markProjectNoQuoteNotified(db: D1Database, projectId: string): Promise<void> {
-  await db.prepare('UPDATE projects SET no_quote_notified_at = ? WHERE id = ?')
+/** #256: conditional claim — true only for the run that set the mark. */
+export async function markProjectNoQuoteNotified(db: D1Database, projectId: string): Promise<boolean> {
+  const r = await db.prepare('UPDATE projects SET no_quote_notified_at = ? WHERE id = ? AND no_quote_notified_at IS NULL')
     .bind(nowIso(), projectId).run()
+  return (r.meta?.changes ?? 0) === 1
 }
 
 export async function listPreferredProIdsForRealtor(db: D1Database, realtorId: string): Promise<Set<string>> {
@@ -7467,12 +7510,18 @@ export async function completeJunkItBooking(
 }
 
 /** Flip ACTIVE → EXPIRED when expires_at has passed. Returns rows that actually changed. */
+/** #256: requests expired per hourly run, the longest-overdue first. */
+export const JUNK_IT_EXPIRE_LIMIT = 200
+
 export async function expireDueJunkItRequests(
   db: D1Database, now = nowIso(),
 ): Promise<{ id: string; owner_id: string }[]> {
+  // The UPDATE below is already the claim (WHERE status = 'active'); #256
+  // only bounds the read.
   const { results } = await db.prepare(
-    `SELECT id, owner_id FROM junk_it_requests WHERE status = 'active' AND expires_at <= ?`,
-  ).bind(now).all<{ id: string; owner_id: string }>()
+    `SELECT id, owner_id FROM junk_it_requests WHERE status = 'active' AND expires_at <= ?
+     ORDER BY expires_at ASC LIMIT ?`,
+  ).bind(now, JUNK_IT_EXPIRE_LIMIT).all<{ id: string; owner_id: string }>()
   const expired: { id: string; owner_id: string }[] = []
   for (const row of results ?? []) {
     const res = await db.prepare(
@@ -7937,6 +7986,9 @@ export async function insertLedgerEvent(
   }
 }
 
+/** #256: commissions released per hourly run (all representatives). */
+export const DUE_COMMISSIONS_LIMIT = 500
+
 export async function listDuePendingCommissions(
   db: D1Database, nowIsoValue: string, representativeId?: string,
 ) {
@@ -7952,21 +8004,31 @@ export async function listDuePendingCommissions(
     ).bind(representativeId, nowIsoValue).all<any>()
     return results ?? []
   }
+  // #256: the hourly (all-representatives) path is bounded, oldest hold
+  // first; the next run picks up the rest. The single-representative path
+  // above stays whole: a withdraw must see every commission it may pay.
   const { results } = await db.prepare(
     `SELECT * FROM representative_commissions
      WHERE status = 'pending'
        AND frozen_at IS NULL
        AND release_at IS NOT NULL
        AND release_at <= ?
-     ORDER BY release_at ASC`,
-  ).bind(nowIsoValue).all<any>()
+     ORDER BY release_at ASC
+     LIMIT ?`,
+  ).bind(nowIsoValue, DUE_COMMISSIONS_LIMIT).all<any>()
   return results ?? []
 }
 
 /** Representatives due the monthly automatic payout: active, payouts enabled,
  *  and at least `minCents` in AVAILABLE commissions (30-day hold released). */
+/** #256: representatives paid per auto-payout run, longest-waiting first.
+ *  The monthly payout runs on two hourly passes (US day 1, hours 0 and 1);
+ *  a paid representative drops out of the second pass, so up to twice
+ *  this many are paid each month. */
+export const AUTO_PAYOUT_LIMIT = 200
+
 export async function listRepresentativesDueAutoPayout(
-  db: D1Database, minCents: number,
+  db: D1Database, minCents: number, limit = AUTO_PAYOUT_LIMIT,
 ): Promise<{ user_id: string; available_cents: number }[]> {
   const { results } = await db.prepare(
     `SELECT r.user_id AS user_id, SUM(c.amount_cents) AS available_cents
@@ -7975,8 +8037,10 @@ export async function listRepresentativesDueAutoPayout(
        ON c.representative_id = r.user_id AND c.status = 'available'
      WHERE r.status = 'active' AND COALESCE(r.payouts_enabled, 1) = 1
      GROUP BY r.user_id
-     HAVING SUM(c.amount_cents) >= ?`,
-  ).bind(minCents).all<any>()
+     HAVING SUM(c.amount_cents) >= ?
+     ORDER BY MIN(COALESCE(c.available_at, c.created_at)) ASC, r.user_id ASC
+     LIMIT ?`,
+  ).bind(minCents, limit).all<any>()
   return results ?? []
 }
 
