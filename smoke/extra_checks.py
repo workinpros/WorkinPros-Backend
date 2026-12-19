@@ -2184,3 +2184,27 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uid141)
         except Exception:
             pass
+
+    # ── #134: once a live quote exists, a project's category cannot
+    # change under it (409) — but a title typo fix still saves (200).
+    pid134 = "smoke134-proj-" + fx.run
+    try:
+        db.sql("INSERT INTO projects (id, owner_id, title, description, category, lat, lng, photo_keys, status, budget_min_cents, budget_max_cents) "
+               "VALUES ('%s','%s','Smoke 134 job','desc','Plumbing',41.8,-71.4,'[]','quoted',10000,30000)" % (pid134, fx.home))
+        db.sql("INSERT INTO quotes (id, project_id, pro_id, amount_cents, status) "
+               "VALUES ('smoke134-quote-%s','%s','%s',20000,'sent')" % (fx.run, pid134, fx.pro))
+        sess134 = _mint(db, fx, fx.home, "item134")
+        s, _, b, _ = api("PATCH", "/projects/" + pid134, sess=sess134, body={"category": "Roofing"})
+        check("#134 guard: category change under a live quote is refused",
+              s == 409, "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("PATCH", "/projects/" + pid134, sess=sess134, body={"title": "Smoke 134 job (typo fixed)"})
+        check("#134 guard: title edit still works on a quoted project",
+              s == 200, "got %d %s" % (s, str(b)[:120]))
+    except Exception as e:
+        check("#134 guards", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM quotes WHERE project_id='%s'" % pid134)
+            db.sql("DELETE FROM projects WHERE id='%s'" % pid134)
+        except Exception:
+            pass

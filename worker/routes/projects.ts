@@ -275,6 +275,21 @@ projectsRouter.patch('/:id', async (c) => {
     return c.json({ error: 'Project can only be edited while open' }, 409)
   }
   const b = await c.req.json().catch(() => ({})) as any
+  // #134: once a live quote exists, the priced-on facts (category,
+  // budget, location) are locked — changing them would silently
+  // re-scope the job under prices pros already gave. Title,
+  // description, timeline and photos stay editable (the typo fix).
+  const wantsCategory = typeof b.category === 'string'
+    && renamedServiceName(b.category.slice(0, 120)) !== p.category
+  const wantsBudget = (b.budget_min_cents !== undefined && numOrNull(b.budget_min_cents) !== p.budget_min_cents)
+    || (b.budget_max_cents !== undefined && numOrNull(b.budget_max_cents) !== p.budget_max_cents)
+  const wantsAddress = typeof b.address === 'string' && b.address.trim() !== '' && b.address.trim() !== p.address
+  if (wantsCategory || wantsBudget || wantsAddress) {
+    const quotes = await listQuotesForProjectWithPro(c.env.DB, p.id)
+    if (quotes.length > 0) {
+      return c.json({ error: 'This project already has quotes, so its category, budget, and location cannot be changed. You can still edit the title, description, timeline, and photos — or delete the project and post a new one.' }, 409)
+    }
+  }
   const fields: Record<string, unknown> = {}
   if (typeof b.title === 'string') fields.title = b.title.trim().slice(0, 160)
   if (typeof b.description === 'string') fields.description = b.description.slice(0, 5000)
