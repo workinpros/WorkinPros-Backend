@@ -15,6 +15,7 @@ import {
   matchProsForProject, notifyMatchedPros, generalAreaFromAddress, PROJECT_FANOUT_MAX,
 } from '../services/projectFanout'
 import { log } from '../services/log'
+import { projectExpiryFields, quoteExpiryFields } from '../services/expiry'
 import { proBadgeFor } from '../services/proBadge'
 import {
   createProject, getProjectById, listProjectsByOwner, updateProject,
@@ -427,6 +428,8 @@ function shape(p: any) {
     questionnaire,
     ai_summary: p.ai_summary ?? null,
     ai_summary_status: p.ai_summary_status ?? 'none',
+    // #135: when this post stops taking quotes, days left, expired flag.
+    ...projectExpiryFields(p),
   }
 }
 function shapeQuote(q: any) {
@@ -448,5 +451,7 @@ function shapeQuote(q: any) {
     pro_rating_count: Number(q.pro_rating_count) || 0,
     // p436: exact canonical badge, never guessed from reviews alone.
     pro_badge: proBadgeFor(Number(pro_jobs_completed || 0), q.pro_rating, q.pro_rating_count),
+    // #135: a sent quote past its 14 days reads 'expired' here too.
+    ...quoteExpiryFields(q),
   }
 }

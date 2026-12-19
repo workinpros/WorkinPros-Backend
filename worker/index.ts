@@ -48,7 +48,7 @@ import { checkPushReceipts } from './services/push'
 import { releaseDueCommissions } from './services/repCommission'
 import { runMonthlyAffiliatePayouts } from './services/affiliateWithdraw'
 import { createNotification } from './services/notify'
-import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
+import { runDeadlineReminders, runNoQuoteReminders, runJobReminders, runProjectExpiryWarnings, runProjectExpiries } from './services/hourlyJobs'
 import { CALENDAR_REMINDER_CRON, runCalendarEmailReminders } from './services/calendarReminders'
 import { mergeSecretOverrides, secretsHmacConfigured } from './services/secrets'
 import { log, runWithLogContext, type LogAlertSink } from './services/log'
@@ -559,6 +559,13 @@ export default {
           }
         }
       })
+      // #135 (Gabriel's ruling): warn owners 3 days before a live
+      // project hits its 30 days, then close it at 30 days. In
+      // steady state a project is always warned days before it can
+      // expire; a project first seen already past 30 (e.g. posted
+      // before this job existed) gets both notices in one run.
+      await job('project-expiry-warnings', () => runProjectExpiryWarnings(e))
+      await job('project-expiry', () => runProjectExpiries(e))
       // #101: retry realtor service-area geocodes that failed at save
       // time — without this, one failed lookup hid the realtor from
       // local search forever.

@@ -149,6 +149,8 @@ export interface ProjectRow {
   ai_summary?: string | null
   ai_summary_status?: 'none' | 'pending' | 'ready' | 'failed'
   status: ProjectStatus
+  expiry_warned_at?: string | null
+  expired_at?: string | null
   created_at: string
   updated_at: string
 }

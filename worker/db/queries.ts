@@ -7,6 +7,7 @@ import type {
 } from '../types'
 import { bookingCursorFromRow, decodeBookingCursor, encodeBookingCursor, type BookingCursor } from '../services/bookingPages'
 import { expiresAtFrom } from '../services/junkIt'
+import { PROJECT_TTL_MS } from '../services/expiry'
 import { AFFILIATE_HOLD_DAYS, commissionReleaseAt, walletBalances } from '../services/affiliateLedger'
 import { validAreas } from '../services/areas'
 import { directoryCategoryNames, renamedServiceName } from '../services/leadCategories'
@@ -885,6 +886,10 @@ export async function listOpenProjects(db: D1Database, f: LeadFilters): Promise<
   const where: string[] = ["projects.status IN ('open','quoted')",
     "EXISTS (SELECT 1 FROM users o WHERE o.id = projects.owner_id AND o.status = 'active' AND o.deleted_at IS NULL)"]
   const args: unknown[] = []
+  // #135: a project past its 30 days never feeds Leads, even in the
+  // window before the hourly expiry job stamps the close.
+  where.push('projects.created_at > ?')
+  args.push(new Date(Date.now() - PROJECT_TTL_MS).toISOString())
   if (f.category) { where.push('projects.category = ?'); args.push(f.category) }
   if (f.minBudgetCents != null) {
     where.push('(projects.budget_max_cents IS NULL OR projects.budget_max_cents >= ?)'); args.push(f.minBudgetCents)
@@ -5864,6 +5869,66 @@ export async function listProjectsNeedingQuoteReminder(db: D1Database): Promise<
 export async function markProjectNoQuoteNotified(db: D1Database, projectId: string): Promise<boolean> {
   const r = await db.prepare('UPDATE projects SET no_quote_notified_at = ? WHERE id = ? AND no_quote_notified_at IS NULL')
     .bind(nowIso(), projectId).run()
+  return (r.meta?.changes ?? 0) === 1
+}
+
+export interface ProjectExpiryRow {
+  id: string; owner_id: string; title: string; category: string; created_at: string
+}
+
+/** #135: live projects old enough to warn about (the caller passes
+ *  the 30-day close minus the 3-day warning lead), oldest first,
+ *  bounded like every other hourly scan. */
+export async function listProjectsForExpiryWarning(
+  db: D1Database, cutoffIso: string,
+): Promise<ProjectExpiryRow[]> {
+  const { results } = await db.prepare(
+    `SELECT id, owner_id, title, category, created_at FROM projects
+     WHERE status IN ('open', 'quoted')
+       AND expiry_warned_at IS NULL
+       AND created_at <= ?
+     ORDER BY created_at ASC
+     LIMIT 200`,
+  ).bind(cutoffIso).all<ProjectExpiryRow>()
+  return results ?? []
+}
+
+/** #135: conditional claim — true only for the run that set the
+ *  warning mark, so overlapping cron runs warn exactly once. */
+export async function markProjectExpiryWarned(db: D1Database, projectId: string): Promise<boolean> {
+  const r = await db.prepare(
+    `UPDATE projects SET expiry_warned_at = ?
+     WHERE id = ? AND expiry_warned_at IS NULL AND status IN ('open', 'quoted')`,
+  ).bind(nowIso(), projectId).run()
+  return (r.meta?.changes ?? 0) === 1
+}
+
+/** #135: live projects at or past their 30 days, oldest first. */
+export async function listProjectsForExpiry(
+  db: D1Database, cutoffIso: string,
+): Promise<ProjectExpiryRow[]> {
+  const { results } = await db.prepare(
+    `SELECT id, owner_id, title, category, created_at FROM projects
+     WHERE status IN ('open', 'quoted')
+       AND created_at <= ?
+     ORDER BY created_at ASC
+     LIMIT 200`,
+  ).bind(cutoffIso).all<ProjectExpiryRow>()
+  return results ?? []
+}
+
+/** #135: the expiry claim itself — the conditional UPDATE is the
+ *  mutex (the status must still be live), and it stamps expired_at
+ *  so the row reads expired even though the status value is the
+ *  existing 'closed'. Hired/finished projects (booked, in_progress,
+ *  completed, cancelled) can never match the WHERE, so the expiry
+ *  job can never close one. */
+export async function expireProject(db: D1Database, projectId: string): Promise<boolean> {
+  const now = nowIso()
+  const r = await db.prepare(
+    `UPDATE projects SET status = 'closed', expired_at = ?, updated_at = ?
+     WHERE id = ? AND status IN ('open', 'quoted')`,
+  ).bind(now, now, projectId).run()
   return (r.meta?.changes ?? 0) === 1
 }
 

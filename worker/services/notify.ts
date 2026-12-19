@@ -85,6 +85,7 @@ export type NotificationType =
   | 'junk_it_new_job'
   | 'invoice_received' | 'invoice_payment_reported' | 'invoice_paid' | 'invoice_reminder' | 'invoice_cancelled'
   | 'job_reminder' | 'booking_auto_close_warning' | 'quote_withdrawn' | 'project_cancelled' | 'project_reopened'
+  | 'project_expiring_soon' | 'project_expired'
   | 'estimate_received' | 'estimate_accepted' | 'estimate_declined'
 
 // Human-readable summaries for the email/SMS channels.
@@ -104,6 +105,8 @@ const SUMMARY: Record<string, string> = {
   quote_withdrawn: 'A pro withdrew their quote on your project.',
   project_cancelled: 'A project you quoted was cancelled by the homeowner.',
   project_reopened: 'A project you quoted is open again after a cancellation.',
+  project_expiring_soon: 'Your project is about to expire — it stops taking new quotes 30 days after posting.',
+  project_expired: 'Your project has expired and no longer takes new quotes. You can post it again anytime.',
   booking_rescheduled: 'A booking was rescheduled.',
   job_marked_finished: 'Your pro marked the job finished — confirm to close it out.',
   booking_completed: 'A job was marked complete.',
@@ -168,6 +171,12 @@ const SUMMARY: Record<string, string> = {
 }
 
 export function summaryFor(type: string, payload: Record<string, unknown> = {}, lang: KnownLang = 'en'): string {
+  if (type === 'project_expiring_soon') {
+    // #135: the warning carries the real days left, so say it plainly.
+    const d = typeof payload.days_left === 'number' ? payload.days_left : null
+    const when = d == null ? 'in a few days' : d <= 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`
+    return `Your project expires ${when} — it stops taking new quotes 30 days after posting. You can always post it again.`
+  }
   if (type === 'job_reminder') {
     // p449 (audit C16/126): a reminder must read like a reminder on
     // email, SMS, and push alike -- never 'Booking confirmed'.
@@ -323,6 +332,8 @@ const TITLE: Record<string, string> = {
   payment_claim_denied: 'Claim denied',
   preferred_project: 'Preferred-pro project',
   no_quotes_reminder: 'No quotes yet',
+  project_expiring_soon: 'Project expiring soon',
+  project_expired: 'Project expired',
   chat_payment_received: 'Payment received',
   chat_payment_requested: 'Payment requested',
   junk_it_posted: 'Junk It is live',
@@ -476,6 +487,8 @@ const TYPE_TOGGLES: Partial<Record<string, string[]>> = {
   realtor_lead: ['t_new_lead_alerts', 't_new_lead'],
   preferred_project: ['t_new_lead_alerts', 't_new_lead'],
   no_quotes_reminder: ['t_new_quote_received', 't_new_quote_on_your_project'],
+  project_expiring_soon: ['t_new_quote_received', 't_new_quote_on_your_project'],
+  project_expired: ['t_new_quote_received', 't_new_quote_on_your_project'],
   deadline_reminder: ['t_deadline_reminder', 't_closing_reminders'],
   payout_captured: ['t_payout_notifications'],
   payout_needs_onboarding: ['t_payout_notifications'],
@@ -501,6 +514,8 @@ const PREF_GROUP_FOR_TYPE: Record<string, string> = {
   quote_accepted: 'quote_received',
   quote_declined: 'quote_received',
   no_quotes_reminder: 'quote_received',
+  project_expiring_soon: 'quote_received',
+  project_expired: 'quote_received',
   message_received: 'message_received',
   appointment_proposed: 'message_received',
   appointment_accepted: 'message_received',
