@@ -1078,3 +1078,34 @@ def run(check, api, http, db, fx, ORIGIN):
               "named=%r idx_count=%r" % (sorted(have259), n259))
     except Exception as e:
         check("#259 guard: ID-column indexes", False, str(e)[:200])
+
+    # ── #261: admin-managed key overrides still round-trip after the
+    # in-isolate cache landed. APPLE_BUNDLE_ID is set to its canonical
+    # value, so the brief override is behavior-neutral; the exact prior
+    # app_config row (or its absence) is restored in finally.
+    prior261 = None
+    try:
+        rows261 = db.sql("SELECT value FROM app_config WHERE key = 'apikey:APPLE_BUNDLE_ID'")
+        prior261 = rows261[0].get("value") if rows261 else None
+        sess261 = _mint(db, fx, fx.admin, "item261-admin")
+        s1, _, b1, _ = api("POST", "/admin/api-keys", sess=sess261,
+                           body={"name": "APPLE_BUNDLE_ID", "value": "com.workinpros.app"})
+        s2, _, b2, _ = api("GET", "/admin/api-keys", sess=sess261)
+        key261 = next((k for k in (b2 or {}).get("keys") or []
+                       if k.get("name") == "APPLE_BUNDLE_ID"), {})
+        check("#261 guard: admin key override round-trips through the cached overlay path",
+              s1 == 200 and s2 == 200 and key261.get("source") == "override",
+              "post=%d get=%d source=%r body=%r" % (s1, s2, key261.get("source"), b1))
+    except Exception as e:
+        check("#261 guard: admin key override round-trip", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM app_config WHERE key = 'apikey:APPLE_BUNDLE_ID'")
+            if prior261 is not None:
+                db.sql("INSERT INTO app_config (key, value) VALUES ('apikey:APPLE_BUNDLE_ID', '%s')"
+                       % prior261.replace("'", "''"))
+            rows261 = db.sql("SELECT value FROM app_config WHERE key = 'apikey:APPLE_BUNDLE_ID'")
+            now261 = rows261[0].get("value") if rows261 else None
+            assert now261 == prior261
+        except Exception:
+            pass

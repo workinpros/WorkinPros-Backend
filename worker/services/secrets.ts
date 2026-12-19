@@ -231,24 +231,75 @@ export function secretsHmacConfigured(env: Env): boolean {
   return !!hmacMaterial(env) || isLocalEnv(env)
 }
 
+export const SECRET_OVERRIDE_CACHE_TTL_MS = 60_000
+
+interface SecretOverrideCacheEntry {
+  expiresAt: number
+  values: Promise<Record<string, string>>
+}
+
+// In-isolate only: a value rotated in the admin portal can remain in use here
+// for up to SECRET_OVERRIDE_CACHE_TTL_MS. Admin saves/deletes through this
+// isolate invalidate immediately below; other isolates converge within TTL.
+const secretOverrideCache = new Map<string, SecretOverrideCacheEntry>()
+const secretOverrideCacheScopes = new WeakMap<object, number>()
+let nextSecretOverrideCacheScope = 1
+
+function secretOverrideCacheKey(env: Env): string {
+  let scope = secretOverrideCacheScopes.get(env.DB as unknown as object)
+  if (!scope) {
+    scope = nextSecretOverrideCacheScope++
+    secretOverrideCacheScopes.set(env.DB as unknown as object, scope)
+  }
+  return [
+    String(scope),
+    env.WORKER_ENV || '',
+    hmacMaterial(env) ? 'hmac' : 'fallback',
+  ].join(':')
+}
+
+export function invalidateSecretOverrideCache(env: Env): void {
+  secretOverrideCache.delete(secretOverrideCacheKey(env))
+}
+
+async function loadSecretOverrides(env: Env): Promise<Record<string, string>> {
+  const { results } = await env.DB.prepare('SELECT key, value FROM app_config WHERE key LIKE ?')
+    .bind(PREFIX + '%').all<{ key: string; value: string }>()
+  const values: Record<string, string> = {}
+  for (const row of results || []) {
+    const name = row.key.slice(PREFIX.length)
+    if (!NAMES.has(name)) continue
+    try {
+      const { value } = await decryptOverlayValue(env, name, row.value)
+      values[name] = value
+    } catch {
+      console.warn('[secrets] overlay decrypt failed', name)
+    }
+  }
+  return values
+}
+
 // Overlay admin-saved key overrides (decrypted) onto env for the current request. Fails open to the
 // deployed env values on any error, so a bad row can never take the integrations down.
 export async function mergeSecretOverrides(env: Env): Promise<Env> {
-  try {
-    const { results } = await env.DB.prepare('SELECT key, value FROM app_config WHERE key LIKE ?')
-      .bind(PREFIX + '%').all<{ key: string; value: string }>()
-    if (!results || !results.length) return env
-    const merged: any = { ...env }
-    for (const row of results) {
-      const name = row.key.slice(PREFIX.length)
-      if (!NAMES.has(name)) continue
-      try {
-        const { value } = await decryptOverlayValue(env, name, row.value)
-        merged[name] = value
-      } catch {
-        console.warn('[secrets] overlay decrypt failed', name)
-      }
+  const cacheKey = secretOverrideCacheKey(env)
+  const now = Date.now()
+  let entry = secretOverrideCache.get(cacheKey)
+  if (!entry || entry.expiresAt <= now) {
+    entry = {
+      expiresAt: now + SECRET_OVERRIDE_CACHE_TTL_MS,
+      values: loadSecretOverrides(env),
     }
-    return merged
-  } catch { return env }
+    secretOverrideCache.set(cacheKey, entry)
+  }
+  try {
+    const values = await entry.values
+    if (!Object.keys(values).length) return env
+    return { ...env, ...values } as Env
+  } catch {
+    if (secretOverrideCache.get(cacheKey) === entry) {
+      secretOverrideCache.delete(cacheKey)
+    }
+    return env
+  }
 }

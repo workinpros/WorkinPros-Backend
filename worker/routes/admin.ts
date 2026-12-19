@@ -19,7 +19,7 @@ import {
 } from '../services/stripe'
 import {
   MANAGED_KEYS, configKey, isManagedKey, encryptSecret, decryptSecret, decryptOverlayValue,
-  secretsHmacConfigured,
+  secretsHmacConfigured, invalidateSecretOverrideCache,
 } from '../services/secrets'
 import { publicOrigin } from '../services/origin'
 import { healAllProCategories } from '../services/healProCategories'
@@ -1318,6 +1318,7 @@ adminRouter.post('/api-keys', requireAdminPerm('api_keys'), async (c) => {
     }
   }
   await setAppConfig(c.env.DB, configKey(name), await encryptSecret(c.env, value))
+  invalidateSecretOverrideCache(c.env)
   // Stripe key rotation invalidates Price ids minted under the previous account.
   if (name === 'STRIPE_SECRET_KEY' || name === 'STRIPE_PUBLISHABLE_KEY') {
     try { await clearCachedStripePrices(c.env.DB) }
@@ -1332,6 +1333,7 @@ adminRouter.delete('/api-keys/:name', requireAdminPerm('api_keys'), async (c) =>
   const name = c.req.param('name')
   if (!isManagedKey(name)) return c.json({ error: 'Unknown key' }, 400)
   await deleteAppConfig(c.env.DB, configKey(name))
+  invalidateSecretOverrideCache(c.env)
   await logAdminAction(c.env.DB, c.get('userId'), 'clear_api_key', 'api_key', name)
   return c.json({ ok: true })
 })
