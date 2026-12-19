@@ -46,6 +46,27 @@ export function isStubBlockedSubscription(
   return !isRealRailId(railId) && !isComplimentaryRailId(railId)
 }
 
+/** #249: what a saved Stripe webhook record keeps — ids and amounts
+ *  only, always complete JSON. The raw event carried customer details
+ *  (email, name, payment-method data) and was stored cut off at 5,000
+ *  chars, so the saved copy was both a privacy leak and a corrupt
+ *  record. The invoice id stays under "id": the payment-failure
+ *  dedupe finds it there. */
+export function webhookEventSummary(event: any): string {
+  const obj = event?.data?.object ?? {}
+  const subRaw = obj.subscription ?? obj.parent?.subscription_details?.subscription
+  const subId = typeof subRaw === 'string' ? subRaw : subRaw?.id
+  return JSON.stringify({
+    id: typeof obj.id === 'string' ? obj.id : null,
+    type: typeof event?.type === 'string' ? event.type : null,
+    customer: typeof obj.customer === 'string' ? obj.customer : (obj.customer?.id ?? null),
+    subscription: typeof subId === 'string' ? subId : null,
+    amount_total: typeof obj.amount_total === 'number' ? obj.amount_total : null,
+    amount_paid: typeof obj.amount_paid === 'number' ? obj.amount_paid : null,
+    amount_due: typeof obj.amount_due === 'number' ? obj.amount_due : null,
+  })
+}
+
 export function subscriptionEntitled(sub: BillingRow, now = new Date().toISOString()): boolean {
   if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) return false
   if (!sub.current_period_end) return true // legacy rows carry no end date

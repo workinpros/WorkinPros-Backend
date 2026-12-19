@@ -30,7 +30,7 @@ import { releaseProSignupPaymentForStripeStatus, releaseProSignupPaymentIfEntitl
 import { publicOrigin } from '../services/origin'
 import {
   claimBillingOperation, effectiveSubscriptionStatus, releaseBillingOperation,
-  storeManageMessage, storeManagedSubscription, subscriptionEntitled,
+  storeManageMessage, storeManagedSubscription, subscriptionEntitled, webhookEventSummary,
 } from '../services/billingState'
 import { billingHistoryPageParams, customerBillingHistoryPage } from '../services/billingHistory'
 import {
@@ -910,8 +910,15 @@ billingRouter.post('/billing/restart', requireRole('pro', 'realtor'),
     if (created.status === 'active' || created.status === 'trialing') {
       await recordBillingEvent(c.env.DB, { user_id: user.id, type: 'subscription.restarted', amount_cents: await planPriceCents(c.env.DB, plan) })
       await releaseProSignupPaymentIfEntitled(c.env, user.id)
+      return c.json({ ok: true, status: created.status })
     }
-    return c.json({ ok: true, status: created.status })
+    // #249: an unfinished Stripe subscription (incomplete — a bank
+    // debit still clearing, or a step the member must finish) is not
+    // a completed restart. Report it honestly instead of ok:true.
+    return c.json({
+      ok: false, status: created.status, needs_action: true,
+      error: 'Your restart is not finished yet — your bank or card still has a step to complete. Check Billing again in a few minutes, or add a different card and try again.',
+    }, 402)
   })
 
 // POST /api/billing/cancel — cancel at period end.
@@ -1064,7 +1071,7 @@ billingRouter.post('/webhooks/stripe', async (c) => {
   const fresh = await recordBillingEvent(c.env.DB, {
     stripe_event_id: event.id, type: event.type,
     amount_cents: event?.data?.object?.amount_total ?? event?.data?.object?.amount_paid ?? null,
-    payload: JSON.stringify(event).slice(0, 5000),
+    payload: webhookEventSummary(event),
   })
   if (!fresh) return c.json({ received: true, duplicate: true })
 

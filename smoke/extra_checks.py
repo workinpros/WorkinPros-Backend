@@ -2042,3 +2042,21 @@ def run(check, api, http, db, fx, ORIGIN):
                 db.sql("DELETE FROM users WHERE id='%s'" % uid)
         except Exception:
             pass
+
+    # ── #249: restart never reports ok for an unfinished membership —
+    # with the fixture Pro's membership lapsed, /billing/restart must
+    # refuse honestly (402, needs_subscribe), never ok:true.
+    try:
+        db.sql("UPDATE subscriptions SET status='canceled' WHERE user_id='%s'" % fx.pro)
+        sess249 = _mint(db, fx, fx.pro, "item249-pro")
+        s, _, b, _ = api("POST", "/billing/restart", sess=sess249)
+        check("#249 guard: restart refuses an unfinished membership instead of ok",
+              s == 402 and b.get("ok") is not True and b.get("needs_subscribe") is True,
+              "got %d body=%s" % (s, str(b)[:140]))
+    except Exception as e:
+        check("#249 guard: restart refuses an unfinished membership instead of ok", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("UPDATE subscriptions SET status='active' WHERE user_id='%s'" % fx.pro)
+        except Exception:
+            pass
