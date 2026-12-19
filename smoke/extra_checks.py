@@ -2356,14 +2356,20 @@ def run(check, api, http, db, fx, ORIGIN):
     # makes the cache key unique to this run.
     try:
         q105 = "/directory/realtors?limit=1&offset=0&smoke105=" + fx.run
-        s1, h1, b1, _ = api("GET", q105)
-        s2, h2, b2, _ = api("GET", q105)
+        # The cache is per-isolate and a colo runs several isolates, so
+        # consecutive reads do not always land in the same one: across
+        # up to 6 anonymous repeats at least one must be a hit, every
+        # body must be identical, and the first read must be a miss or
+        # a hit (never an error).
+        tries105 = [api("GET", q105) for _ in range(6)]
+        marks105 = [t[1].get("x-directory-cache") for t in tries105]
+        bodies105 = [t[2] for t in tries105]
         check("#105 guard: repeat anonymous directory read is a cache hit",
-              s1 == 200 and s2 == 200
-              and h1.get("x-directory-cache") == "miss"
-              and h2.get("x-directory-cache") == "hit"
-              and b1 == b2,
-              "first=%s second=%s" % (h1.get("x-directory-cache"), h2.get("x-directory-cache")))
+              all(t[0] == 200 for t in tries105)
+              and "hit" in marks105
+              and all(m in ("miss", "hit") for m in marks105)
+              and all(b == bodies105[0] for b in bodies105),
+              "marks=%s" % (marks105,))
         sess105 = _mint(db, fx, fx.home, "item105-home")
         s3, h3, b3, _ = api("GET", q105, sess=sess105)
         check("#105 guard: a signed-in directory read skips the cache",
