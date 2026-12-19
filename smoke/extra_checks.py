@@ -1128,3 +1128,15 @@ def run(check, api, http, db, fx, ORIGIN):
             assert now261 == prior261
         except Exception:
             pass
+
+    # ── #262: the public phone-preview page is gone. Whatever the
+    # shell fallback answers, the preview page's own title must not be
+    # in it.
+    try:
+        s262, _, raw262, _ = http("GET", ORIGIN + "/app-preview", follow=True)
+        body262 = raw262.decode("utf-8", "replace") if raw262 else ""
+        check("#262 guard: public preview page no longer served",
+              "phone preview</title>" not in body262,
+              "status=%r marker=%r" % (s262, "phone preview</title>" in body262))
+    except Exception as e:
+        check("#262 guard: public preview page no longer served", False, str(e)[:200])

@@ -3,7 +3,6 @@
 
 import { Hono } from 'hono'
 import type { Env, Vars } from './types'
-import appPreviewHtml from '../mobile/preview/index.html'
 import { authRouter } from './routes/auth'
 import { analyticsRouter } from './routes/analytics'
 import { projectsRouter } from './routes/projects'
@@ -251,19 +250,6 @@ app.route('/api', api)
 app.get('/.well-known/apple-app-site-association', (c) => {
   return associationJson(appleAppSiteAssociation(c.env.APPLE_TEAM_ID))
 })
-
-function phonePreview() {
-  return new Response(appPreviewHtml, {
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'X-Robots-Tag': 'noindex, nofollow',
-      'Cache-Control': 'private, no-cache, no-store, must-revalidate',
-    },
-  })
-}
-
-app.get('/app-preview', () => phonePreview())
-app.get('/app-preview/', () => phonePreview())
 
 // App Links. ANDROID_SHA256_FINGERPRINTS is comma-separated SHA-256 cert fingerprints.
 // An empty or invalid value produces [] rather than a placeholder fingerprint.
