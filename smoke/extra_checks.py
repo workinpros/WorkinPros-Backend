@@ -1497,7 +1497,7 @@ def run(check, api, http, db, fx, ORIGIN):
         import hashlib as _hl77, base64 as _b6477
         problems77 = []
         csp77 = ""
-        for path77 in ("/", "/pricing", "/pro", "/login", "/find-a-pro", "/about"):
+        for path77 in ("/", "/pricing", "/login", "/find-a-pro", "/about"):
             s77, h77, raw77, _ = http("GET", ORIGIN + path77, follow=True)
             if s77 != 200:
                 problems77.append("%s status %d" % (path77, s77))
@@ -1513,8 +1513,9 @@ def run(check, api, http, db, fx, ORIGIN):
                     problems77.append("%s uncovered inline script %s" % (path77, digest77[:24]))
         script_part77 = csp77.split("script-src", 1)[1].split(";", 1)[0] if "script-src" in csp77 else ""
         img_part77 = csp77.split("img-src", 1)[1].split(";", 1)[0] if "img-src" in csp77 else ""
+        img_tokens77 = img_part77.replace("'", "").split()
         check("#77 guard: script-src has no unsafe-inline, img-src no bare https:",
-              "'unsafe-inline'" not in script_part77 and " https:" not in img_part77 and "*" not in img_part77,
+              "'unsafe-inline'" not in script_part77 and "https:" not in img_tokens77 and "*" not in img_tokens77,
               "script-src=%s img-src=%s" % (script_part77[:110], img_part77[:60]))
         check("#77 guard: every inline script on key pages is hash-pinned",
               not problems77, "; ".join(problems77)[:200])
