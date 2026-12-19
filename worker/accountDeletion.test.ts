@@ -15,6 +15,7 @@ import { authRouter } from './routes/auth'
 import { adminRouter } from './routes/admin'
 import { realtorsRouter } from './routes/realtors'
 import { deletePersonAccount } from './services/accountDeletion'
+import { processMediaDeleteRetries } from './services/mediaDeleteRetries'
 import { applyPaidPeriod } from './services/subscriptionEvents'
 import { matchProsForProject } from './services/projectFanout'
 import { fanoutJunkItToPros } from './services/junkItFanout'
@@ -222,9 +223,12 @@ test('deletion: whole person erased, other party intact, ledger detached', async
   assert.equal(get("SELECT title, address FROM projects WHERE id='proj-oth'").address, '1 Main St')
   const bk = get("SELECT status, amount_cents FROM bookings WHERE id='bk1'")
   assert.equal(bk.status, 'cancelled'); assert.equal(bk.amount_cents, 70000)
-  assert.equal(n("SELECT COUNT(*) n FROM reviews WHERE id='rv1'"), 1)
-  const ms = get("SELECT body, attachment_key FROM messages WHERE id='ms1'")
-  assert.equal(ms.body, 'On my way'); assert.equal(ms.attachment_key, null)
+  // #81 (Gabriel's ruling): the review ABOUT the deleted Pro goes
+  // with the account, and the deleted person's own chat messages
+  // come out of the other party's inbox. The other party's own
+  // message stays untouched.
+  assert.equal(n("SELECT COUNT(*) n FROM reviews WHERE id='rv1'"), 0)
+  assert.equal(n("SELECT COUNT(*) n FROM messages WHERE id='ms1'"), 0)
   assert.equal(get("SELECT body FROM messages WHERE id='ms2'").body, 'Thanks')
   const sent = get("SELECT * FROM documents WHERE id='doc-sent'")
   assert.equal(sent.public_token_hash, null); assert.equal(sent.total_cents, 70000)
@@ -411,4 +415,56 @@ test('blocks: Requests, accept, and the signed-in public lead form', async () =>
     req('bl-realtor', 'PATCH', { status: 'declined' }), env)).status, 200)
   assert.equal((await realtorsRouter.request('http://x/realtors/bl-realtor/leads',
     req(null, 'POST', { name: 'Anon', contact: 'a@example.com', intent: 'buying' }), env)).status, 201)
+})
+
+test('deletion #81: Pro keeps the customer review, words scrubbed, failed photo delete queued and retried', async () => {
+  await user('c81', 'homeowner', 'c81@example.com', 'Cust Eightyone')
+  await user('p81', 'pro', 'p81@example.com', 'Pro Eightyone')
+  run("UPDATE users SET avatar_key='work/fail81.jpg' WHERE id='c81'")
+  run("INSERT INTO media (id,key,owner_id) VALUES ('m81','work/fail81.jpg','c81')")
+  run(`INSERT INTO bookings (id,source_type,source_id,homeowner_id,pro_id,amount_cents,status,created_at,updated_at)
+       VALUES ('bk81a','quote','q81','c81','p81',10000,'completed',?,?),('bk81b','quote','q81','c81','p81',10000,'completed',?,?)`, now, now, now, now)
+  // The customer's review FOR the Pro (must survive) and the Pro's
+  // review OF the customer (about the deleted person — must go).
+  run("INSERT INTO reviews (id,booking_id,author_id,target_id,direction,rating,comment,is_published) VALUES ('rv81a','bk81a','c81','p81','hw_to_pro',5,'Wonderful work',1)")
+  run("INSERT INTO reviews (id,booking_id,author_id,target_id,direction,rating,comment,is_published) VALUES ('rv81b','bk81b','p81','c81','pro_to_hw',4,'Paid on time',1)")
+  run("INSERT INTO conversations (id,participant_a,participant_b) VALUES ('cv81','c81','p81')")
+  run("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES ('ms81a','cv81','c81','my address is 9 Secret Ln'),('ms81b','cv81','p81','See you Tuesday')")
+  run("INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('rep81','c81','user','p81','spam in chat')")
+
+  const flakyEnv = {
+    ...env,
+    MEDIA: {
+      delete: async (k: string) => {
+        if (k === 'work/fail81.jpg') throw new Error('r2 down')
+        r2Deleted.push(k)
+      },
+    },
+  } as any
+  const res = await deletePersonAccount(flakyEnv, 'c81')
+  assert.equal(res.ok, true)
+  if (res.ok) assert.equal(res.files_failed, 1)
+
+  // Gabriel's protection rule: the Pro keeps the review + rating.
+  const kept = get("SELECT rating, comment FROM reviews WHERE id='rv81a'")
+  assert.equal(kept.rating, 5); assert.equal(kept.comment, 'Wonderful work')
+  // Reviews about the deleted person are gone.
+  assert.equal(n("SELECT COUNT(*) n FROM reviews WHERE id='rv81b'"), 0)
+  // Their chat words are out of the Pro's inbox; the Pro's stay.
+  assert.equal(n("SELECT COUNT(*) n FROM messages WHERE id='ms81a'"), 0)
+  assert.equal(get("SELECT body FROM messages WHERE id='ms81b'").body, 'See you Tuesday')
+  // Their filed report is gone.
+  assert.equal(n("SELECT COUNT(*) n FROM reports WHERE id='rep81'"), 0)
+  // The failed photo delete is queued for retry, not forgotten.
+  const q = get("SELECT attempts FROM media_delete_retries WHERE key='work/fail81.jpg'")
+  assert.ok(q); assert.equal(q.attempts, 1)
+
+  // The hourly retry succeeds once R2 is back and clears the queue.
+  const out = await processMediaDeleteRetries(env)
+  assert.equal(out.deleted, 0) // not due yet (next_try_at is +1h)
+  run("UPDATE media_delete_retries SET next_try_at='2000-01-01T00:00:00.000Z' WHERE key='work/fail81.jpg'")
+  const out2 = await processMediaDeleteRetries(env)
+  assert.equal(out2.deleted, 1)
+  assert.equal(n("SELECT COUNT(*) n FROM media_delete_retries WHERE key='work/fail81.jpg'"), 0)
+  assert.ok(r2Deleted.includes('work/fail81.jpg'))
 })

@@ -1350,3 +1350,66 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s','%s')" % (h75, a75, u75))
         except Exception:
             pass
+
+    # ── #81: deletion scrub — the person's chat words come out of
+    # the other party's inbox, reviews ABOUT them go, reports they
+    # filed go, and a review they left FOR a Pro STAYS (Gabriel's
+    # protection rule: a Pro never loses a review over a deletion).
+    d81 = "smoke81-del-" + fx.run
+    p81 = "smoke81-pro-" + fx.run
+    try:
+        salt81 = secrets.token_hex(16)
+        hash81 = hashlib.pbkdf2_hmac("sha256", b"smoke81-pass", bytes.fromhex(salt81), 100000, dklen=32).hex()
+        now81 = datetime.now(timezone.utc).isoformat()
+        for uid81, role81, nm81 in ((d81, "homeowner", "Smoke 81 Del"), (p81, "pro", "Smoke 81 Pro")):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','%s','%s','%s','%s','%s','active','%s')"
+                   % (uid81, role81, uid81 + "@example.invalid", hash81, salt81, nm81, now81))
+        db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status) "
+               "VALUES ('smoke81-bk1-%s','quote','smoke81-src','%s','%s','completed'),"
+               "('smoke81-bk2-%s','quote','smoke81-src','%s','%s','completed')"
+               % (fx.run, d81, p81, fx.run, d81, p81))
+        db.sql("INSERT INTO reviews (id, booking_id, author_id, target_id, direction, rating, comment, is_published, published_at) "
+               "VALUES ('smoke81-rvfor-%s','smoke81-bk1-%s','%s','%s','hw_to_pro',5,'Wonderful work',1,'%s'),"
+               "('smoke81-rvabout-%s','smoke81-bk2-%s','%s','%s','pro_to_hw',4,'Paid on time',1,'%s')"
+               % (fx.run, fx.run, d81, p81, now81, fx.run, fx.run, p81, d81, now81))
+        db.sql("INSERT INTO conversations (id, participant_a, participant_b) VALUES ('smoke81-cv-%s','%s','%s')"
+               % (fx.run, d81, p81))
+        db.sql("INSERT INTO messages (id, conversation_id, sender_id, body) "
+               "VALUES ('smoke81-ms1-%s','smoke81-cv-%s','%s','my words here'),"
+               "('smoke81-ms2-%s','smoke81-cv-%s','%s','pro words stay')"
+               % (fx.run, fx.run, d81, fx.run, fx.run, p81))
+        db.sql("INSERT INTO reports (id, reporter_id, target_type, target_id, reason) "
+               "VALUES ('smoke81-rep-%s','%s','user','%s','spam in chat')" % (fx.run, d81, p81))
+        sess81 = _mint(db, fx, d81, "item81")
+        s, _, b, _ = api("DELETE", "/auth/me", sess=sess81,
+                         body={"confirm": "DELETE", "password": "smoke81-pass"})
+        check("#81 guard: deletion call succeeds", s == 200 and (b or {}).get("ok") is True,
+              "got %d %s" % (s, str(b)[:140]))
+        rows = db.sql("SELECT "
+                      "(SELECT COUNT(*) FROM reviews WHERE id='smoke81-rvfor-%s') AS kept_for_pro, "
+                      "(SELECT COUNT(*) FROM reviews WHERE id='smoke81-rvabout-%s') AS about_gone, "
+                      "(SELECT COUNT(*) FROM messages WHERE id='smoke81-ms1-%s') AS words_gone, "
+                      "(SELECT COUNT(*) FROM messages WHERE id='smoke81-ms2-%s') AS pro_words, "
+                      "(SELECT COUNT(*) FROM reports WHERE id='smoke81-rep-%s') AS report_gone"
+                      % (fx.run, fx.run, fx.run, fx.run, fx.run))
+        r81 = rows[0] if rows else {}
+        check("#81 guard: Pro keeps the review, words + about-reviews + reports scrubbed",
+              int(r81.get("kept_for_pro") or 0) == 1 and int(r81.get("about_gone") or 0) == 0
+              and int(r81.get("words_gone") or 0) == 0 and int(r81.get("pro_words") or 0) == 1
+              and int(r81.get("report_gone") or 0) == 0,
+              str(r81)[:160])
+    except Exception as e:
+        check("#81 guard: deletion scrub", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM reviews WHERE id IN ('smoke81-rvfor-%s','smoke81-rvabout-%s')" % (fx.run, fx.run))
+            db.sql("DELETE FROM messages WHERE conversation_id='smoke81-cv-%s'" % fx.run)
+            db.sql("DELETE FROM conversations WHERE id='smoke81-cv-%s'" % fx.run)
+            db.sql("DELETE FROM bookings WHERE id IN ('smoke81-bk1-%s','smoke81-bk2-%s')" % (fx.run, fx.run))
+            db.sql("DELETE FROM reports WHERE id='smoke81-rep-%s'" % fx.run)
+            db.sql("DELETE FROM sessions WHERE user_id IN ('%s','%s')" % (d81, p81))
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id IN ('%s','%s')" % (d81, p81))
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (d81, p81))
+        except Exception:
+            pass

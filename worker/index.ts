@@ -28,6 +28,7 @@ import { paymentsRouter } from './routes/payments'
 import { publicFormsRouter } from './routes/publicForms'
 import { weatherRouter } from './routes/weather'
 import { sweepOrphanMedia } from './services/orphanMedia'
+import { processMediaDeleteRetries } from './services/mediaDeleteRetries'
 import { junkItRouter } from './routes/junkIt'
 import { documentsRouter } from './routes/documents'
 import { representativeRouter } from './routes/representative'
@@ -400,6 +401,9 @@ export default {
       // p456 (audit 257): unattached uploads older than a week, swept
       // only when no reference probe finds the key (fail-safe).
       await job('orphan-media', () => sweepOrphanMedia(e))
+      // #81: photo deletes that failed during account deletion,
+      // retried until the file is gone.
+      await job('media-delete-retries', () => processMediaDeleteRetries(e))
       // Expire temp walkthrough accounts past their window. In production also keep
       // permanent seeded demo emails deactivated (owner@/pro@/realtor@ portals).
       await job('temp-logins', async () => {

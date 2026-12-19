@@ -207,6 +207,8 @@ test('guard: every key-holding column in the schema has a reference probe', () =
     'app_config.key', 'media.key', 'phone_tap_dedupe.viewer_key', 'portal_view_dedupe.viewer_key',
     'profile_view_dedupe.viewer_key', 'referral_credits.month_key',
     'representative_ledger_events.idempotency_key', 'representative_payouts.period_key',
+    // #81: a pending-delete queue — the key names a file being removed, never one to keep.
+    'media_delete_retries.key',
   ])
   const missing: string[] = []
   const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'mig%' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]

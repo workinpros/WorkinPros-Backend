@@ -17,12 +17,20 @@
 //    revoked), the realtor CRM (clients, deals, calendar, listings),
 //    drafts, contact/waitlist/security rows, and analytics identifiers
 //    (view/tap dedupe keys, events naming the person).
-//  - Other people's records are NOT destroyed. Messages, reviews,
-//    bookings, quotes, bids, sent invoices/estimates and requests stay
-//    for the other party, de-identified: the person reads "Deleted
-//    user", their exact address / photos / contact fields / own
-//    attachments are scrubbed, and anything still active is cancelled
-//    or withdrawn so nobody is left waiting on a deleted account.
+//  - Other people's records are NOT destroyed. Bookings, quotes,
+//    bids, sent invoices/estimates and requests stay for the other
+//    party, de-identified: the person reads "Deleted user", their
+//    exact address / photos / contact fields are scrubbed, and
+//    anything still active is cancelled or withdrawn so nobody is
+//    left waiting on a deleted account.
+//  - #81 (Gabriel's ruling, Dec 18 2026): the person's own words go
+//    with the account — their chat messages are removed from the
+//    other party's inbox, reports they filed are deleted, and
+//    reviews ABOUT them are deleted. Reviews they WROTE stay: a Pro
+//    never loses a review or rating because a customer deleted their
+//    account (the tombstone renames the author to "Deleted user").
+//    A photo delete that fails is queued (media_delete_retries) and
+//    retried by the hourly job until the file is gone.
 //  - Money records the business must keep (payment periods, billing
 //    events, commissions, payouts, job/chat payments, claims) stay as
 //    minimal detached ledger rows: amounts, dates, status and the
@@ -389,9 +397,18 @@ export async function deletePersonAccount(
        AND (homeowner_id IN (${I}) OR pro_id IN (${I}))`, now, ...ids, ...ids)
   S(`UPDATE appointment_proposals SET status = 'superseded'
      WHERE status = 'pending' AND (proposed_by IN (${I}) OR proposed_to IN (${I}))`, ...ids, ...ids)
-  // Messages stay readable for the other party; own attachments go.
-  S(`UPDATE messages SET attachment_key = NULL, attachment_mime = NULL, attachment_name = NULL
-     WHERE sender_id IN (${I})`, ...ids)
+  // #81: the person's own chat messages come out of the other
+  // party's inbox entirely — their words go with the account. The
+  // other party's messages stay untouched. (Their attachment files
+  // are already in the R2 key set collected above.)
+  S(`DELETE FROM messages WHERE sender_id IN (${I})`, ...ids)
+  // #81 + Gabriel's protection rule: reviews ABOUT the deleted
+  // person go with the account; reviews they wrote stay (see the
+  // header). Same split for realtor reviews.
+  S(`DELETE FROM reviews WHERE target_id IN (${I})`, ...ids)
+  S(`DELETE FROM realtor_reviews WHERE realtor_id IN (${I})`, ...ids)
+  // Reports the person filed are their own words — they go too.
+  S(`DELETE FROM reports WHERE reporter_id IN (${I})`, ...ids)
 
   // Profiles and everything that only ever described this person.
   S(`DELETE FROM profile_photos WHERE pro_id IN (${I})`, ...ids)
@@ -499,18 +516,34 @@ export async function deletePersonAccount(
 
   await db.batch(stmts.map((s) => db.prepare(s.sql).bind(...s.params)))
 
-  // Files last, best effort: the account is already gone from the
-  // database, so an R2 hiccup can never leave a live account stripped
-  // of its photos. A failed key is logged for manual cleanup.
+  // Files last: the account is already gone from the database, so
+  // an R2 hiccup can never leave a live account stripped of its
+  // photos. #81: a failed delete gets one immediate retry, then the
+  // key is queued in media_delete_retries and the hourly job keeps
+  // retrying until the file is actually gone.
   let filesDeleted = 0
   let filesFailed = 0
   for (const key of keys) {
-    try {
-      await env.MEDIA.delete(key)
+    let gone = false
+    for (let attempt = 0; attempt < 2 && !gone; attempt++) {
+      try {
+        await env.MEDIA.delete(key)
+        gone = true
+      } catch { /* one immediate retry, then the durable queue */ }
+    }
+    if (gone) {
       filesDeleted++
+      continue
+    }
+    filesFailed++
+    try {
+      await db.prepare(
+        `INSERT INTO media_delete_retries (key, attempts, next_try_at, created_at)
+         VALUES (?, 1, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET next_try_at = excluded.next_try_at`,
+      ).bind(key, new Date(Date.now() + 3600_000).toISOString(), now).run()
     } catch (err: any) {
-      filesFailed++
-      console.error('[account-delete] R2 delete failed', key, err?.message)
+      console.error('[account-delete] R2 delete failed and queue insert failed', key, err?.message)
     }
   }
 
