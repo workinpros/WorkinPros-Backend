@@ -4,7 +4,7 @@
 name = "workinpros"
 account_id = "ea6d98f94290a780d1b4180d4098a7ff"  # montyvillmix99 (client) — matches the D1 id below
 main = "worker/index.ts"
-compatibility_date = "2024-11-01"
+compatibility_date = "2025-09-01"
 compatibility_flags = ["nodejs_compat"]
 
 # Cloudflare Email Sending — transactional email (verification, password reset, notifications)
