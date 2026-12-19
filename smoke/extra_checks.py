@@ -506,6 +506,7 @@ def run(check, api, http, db, fx, ORIGIN):
         try:
             db.sql("DELETE FROM subscriptions WHERE user_id = '%s'" % gid100)
             db.sql("DELETE FROM pro_profiles WHERE user_id = '%s'" % gid100)
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id = '%s'" % gid100)
             db.sql("DELETE FROM users WHERE id = '%s'" % gid100)
         except Exception:
             pass
@@ -683,6 +684,7 @@ def run(check, api, http, db, fx, ORIGIN):
         try:
             db.sql("DELETE FROM subscriptions WHERE user_id IN ('%s','%s')" % (gid102a, gid102b))
             db.sql("DELETE FROM pro_profiles WHERE user_id IN ('%s','%s')" % (gid102a, gid102b))
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id IN ('%s','%s')" % (gid102a, gid102b))
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (gid102a, gid102b))
         except Exception:
             pass
@@ -696,7 +698,10 @@ def run(check, api, http, db, fx, ORIGIN):
     # itself is cron-only, with no HTTP trigger.)
     sess181 = None
     orig181 = None
+    had181 = "__unset__"
     try:
+        rows181 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+        had181 = rows181[0].get("matrix") if rows181 else None
         sess181 = _mint(db, fx, fx.realtor, "item181-realtor")
         s, _, b, _ = api("GET", "/notification-preferences", sess=sess181)
         orig181 = (b or {}).get("preferences") or {}
@@ -711,8 +716,14 @@ def run(check, api, http, db, fx, ORIGIN):
     except Exception as e:
         check("#181 guard: master email toggle round-trip", False, str(e)[:200])
     finally:
-        if sess181 is not None and orig181 is not None:
-            try:
-                api("PUT", "/notification-preferences", sess=sess181, body={"preferences": orig181})
-            except Exception:
-                pass
+        # Restore the row exactly in D1: a PUT restore would leave a
+        # row behind when none existed before, and that row FK-blocks
+        # the harness's own fixture-user cleanup.
+        try:
+            if had181 is None:
+                db.sql("DELETE FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+            elif had181 != "__unset__":
+                db.sql("UPDATE notification_preferences SET matrix = '%s' WHERE user_id = '%s'"
+                       % (str(had181).replace("'", "''"), fx.realtor))
+        except Exception:
+            pass
