@@ -304,13 +304,16 @@ export async function setDeadlineDone(db: D1Database, id: string, done: boolean,
        AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
   ).bind(done ? 1 : 0, id, realtorId).run()
   const ok = (res.meta?.changes ?? 0) > 0
-  if (ok && done) {
-    // A finished deadline finishes its linked checklist steps too.
+  if (ok) {
+    // The link runs both ways (#206): finishing a deadline finishes
+    // its linked checklist steps, and un-finishing reopens them —
+    // before this, un-marking reopened nothing and the two lists
+    // disagreed forever.
     const dl = await db.prepare('SELECT transaction_id, kind FROM deadlines WHERE id = ?')
       .bind(id).first<any>()
     if (dl?.kind) {
-      await db.prepare('UPDATE checklist_items SET is_complete = 1 WHERE transaction_id = ? AND kind = ? AND is_complete = 0')
-        .bind(dl.transaction_id, dl.kind).run()
+      await db.prepare('UPDATE checklist_items SET is_complete = ? WHERE transaction_id = ? AND kind = ? AND is_complete = ?')
+        .bind(done ? 1 : 0, dl.transaction_id, dl.kind, done ? 0 : 1).run()
     }
   }
   return ok
@@ -2857,7 +2860,7 @@ export async function updateRealtorProfile(db: D1Database, userId: string, field
     } catch { return false }
   }
   const beforeRow = fields.visibility === undefined
-    ? await db.prepare('SELECT brokerage, areas_served, visibility FROM realtor_profiles WHERE user_id = ?')
+    ? await db.prepare('SELECT brokerage, areas_served, visibility, visibility_chosen_at FROM realtor_profiles WHERE user_id = ?')
       .bind(userId).first<any>()
     : null
   const allowed = ['headline', 'bio', 'brokerage', 'areas_served', 'years_experience',
@@ -2874,9 +2877,14 @@ export async function updateRealtorProfile(db: D1Database, userId: string, field
     else args.push(fields[k])
   }
   if (!sets.length) return
+  // #189: an explicit visibility write is a CHOICE — stamp it so the
+  // completion flip below never overrides it on a later save.
+  if (fields.visibility !== undefined) {
+    sets.push('visibility_chosen_at = ?'); args.push(nowIso())
+  }
   sets.push('updated_at = ?'); args.push(nowIso(), userId)
   await db.prepare(`UPDATE realtor_profiles SET ${sets.join(', ')} WHERE user_id = ?`).bind(...args).run()
-  if (beforeRow && beforeRow.visibility === 'hidden' && !completeRow(beforeRow)) {
+  if (beforeRow && beforeRow.visibility === 'hidden' && !completeRow(beforeRow) && !beforeRow.visibility_chosen_at) {
     const afterRow = await db.prepare('SELECT brokerage, areas_served FROM realtor_profiles WHERE user_id = ?')
       .bind(userId).first<any>()
     if (completeRow(afterRow)) {
@@ -4442,13 +4450,13 @@ export async function setChecklistItemDoneForRealtor(
        AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
   ).bind(done ? 1 : 0, id, realtorId).run()
   const ok = (res.meta?.changes ?? 0) > 0
-  if (ok && done) {
-    // A checklist step linked to a deadline kind finishes that deadline too.
+  if (ok) {
+    // Same two-way link as setDeadlineDone (#206).
     const item = await db.prepare('SELECT transaction_id, kind FROM checklist_items WHERE id = ?')
       .bind(id).first<any>()
     if (item?.kind) {
-      await db.prepare('UPDATE deadlines SET is_done = 1 WHERE transaction_id = ? AND kind = ? AND is_done = 0')
-        .bind(item.transaction_id, item.kind).run()
+      await db.prepare('UPDATE deadlines SET is_done = ? WHERE transaction_id = ? AND kind = ? AND is_done = ?')
+        .bind(done ? 1 : 0, item.transaction_id, item.kind, done ? 0 : 1).run()
     }
   }
   return ok
@@ -4487,6 +4495,28 @@ export async function addInspectionItem(
 export async function linkInspectionToProject(db: D1Database, itemId: string, projectId: string): Promise<void> {
   await db.prepare("UPDATE inspection_items SET converted_project_id = ?, status = 'routed' WHERE id = ?")
     .bind(projectId, itemId).run()
+}
+
+export async function updateInspectionItem(
+  db: D1Database, itemId: string, txId: string,
+  fields: { finding?: string; severity?: string | null; status?: string },
+): Promise<boolean> {
+  const sets: string[] = []; const args: unknown[] = []
+  if (fields.finding !== undefined) { sets.push('finding = ?'); args.push(fields.finding) }
+  if (fields.severity !== undefined) { sets.push('severity = ?'); args.push(fields.severity) }
+  if (fields.status !== undefined) { sets.push('status = ?'); args.push(fields.status) }
+  if (!sets.length) return true
+  args.push(itemId, txId)
+  const res = await db.prepare(
+    `UPDATE inspection_items SET ${sets.join(', ')} WHERE id = ? AND transaction_id = ?`,
+  ).bind(...args).run()
+  return (res.meta?.changes ?? 0) > 0
+}
+
+export async function deleteInspectionItem(db: D1Database, itemId: string, txId: string): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM inspection_items WHERE id = ? AND transaction_id = ?')
+    .bind(itemId, txId).run()
+  return (res.meta?.changes ?? 0) > 0
 }
 
 export async function createPortalToken(db: D1Database, txId: string, tokenHash: string): Promise<void> {
@@ -4531,6 +4561,19 @@ export async function getActivePortalToken(db: D1Database, txId: string) {
 
 export async function revokePortalTokensForTransaction(db: D1Database, txId: string): Promise<void> {
   await db.prepare('DELETE FROM portal_tokens WHERE transaction_id = ?').bind(txId).run()
+}
+
+/**
+ * #187: the Client Progress access window — while the deal is active,
+ * and for 30 days after it closes or is cancelled. This is the same
+ * rule getTransactionByPortalToken enforces at the public door; the
+ * mint path and the preview must agree with it, or a realtor can be
+ * handed a brand-new link that is already dead.
+ */
+export function portalAccessEnded(tx: { status?: string | null; status_changed_at?: string | null; updated_at?: string | null }): boolean {
+  if (!tx || tx.status === 'active') return false
+  const changed = tx.status_changed_at || tx.updated_at || ''
+  return changed <= new Date(Date.now() - 30 * 86400_000).toISOString()
 }
 
 export async function getTransactionByPortalToken(db: D1Database, tokenHash: string) {

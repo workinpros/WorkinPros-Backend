@@ -229,13 +229,23 @@ reviewsRouter.post('/realtor-requests/:id/review', sessionGuard, async (c) => {
     return c.json({ error: 'Rating must be 1-5' }, 400)
   }
   const comment = b.comment ? String(b.comment).trim().slice(0, 2000) : ''
-  const id = await createRealtorReview(c.env.DB, {
-    request_id: state.request_id,
-    realtor_id: state.realtor_id,
-    homeowner_id: me,
-    rating,
-    comment: comment || null,
-  })
+  let id: string
+  try {
+    id = await createRealtorReview(c.env.DB, {
+      request_id: state.request_id,
+      realtor_id: state.realtor_id,
+      homeowner_id: me,
+      rating,
+      comment: comment || null,
+    })
+  } catch (e) {
+    // #207: two submits racing — the check above passed for both and
+    // the loser's insert hits the one-review-per-Request unique key.
+    // That is the friendly already-reviewed answer, not a 500.
+    const again = await getRealtorReviewState(c.env.DB, state.request_id)
+    if (again?.review_id) return c.json({ error: 'You already reviewed this Realtor' }, 409)
+    throw e
+  }
   return c.json({ ok: true, id }, 201)
 })
 

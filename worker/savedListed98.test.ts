@@ -107,7 +107,7 @@ function openDb() {
       public_email TEXT, show_phone INTEGER, public_phone TEXT, contact TEXT,
       languages TEXT, verified_status TEXT NOT NULL DEFAULT 'none',
       created_at TEXT, updated_at TEXT
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE realtor_photos (
       id TEXT PRIMARY KEY, realtor_id TEXT NOT NULL, key TEXT NOT NULL,
       caption TEXT, sort INTEGER NOT NULL DEFAULT 0, created_at TEXT

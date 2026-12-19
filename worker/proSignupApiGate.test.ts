@@ -121,7 +121,7 @@ function openDb() {
     );
     CREATE TABLE realtor_profiles (
       user_id TEXT PRIMARY KEY, photo_key TEXT, verified_status TEXT
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE pro_availability (
       pro_id TEXT PRIMARY KEY, slots TEXT, updated_at TEXT
     );

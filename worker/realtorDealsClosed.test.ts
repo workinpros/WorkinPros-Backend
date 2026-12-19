@@ -85,7 +85,7 @@ function openDb() {
       languages TEXT, verified_status TEXT NOT NULL DEFAULT 'none',
       deals_closed_before INTEGER,
       created_at TEXT, updated_at TEXT
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE realtor_listings (
       id TEXT PRIMARY KEY, realtor_id TEXT NOT NULL, title TEXT NOT NULL,
       subtitle TEXT, price_label TEXT, beds REAL, baths REAL, sqft INTEGER,

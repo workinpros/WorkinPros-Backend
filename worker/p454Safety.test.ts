@@ -66,7 +66,7 @@ CREATE TABLE notification_preferences (user_id TEXT PRIMARY KEY, matrix TEXT, up
 CREATE TABLE payment_links (user_id TEXT NOT NULL, method TEXT NOT NULL, handle TEXT NOT NULL, updated_at TEXT, PRIMARY KEY (user_id, method));
 CREATE TABLE chat_payments (id TEXT PRIMARY KEY, conversation_id TEXT, from_user_id TEXT NOT NULL, to_user_id TEXT NOT NULL, amount_cents INTEGER, method TEXT, status TEXT, stripe_payment_intent_id TEXT, kind TEXT DEFAULT 'send', created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00.000Z');
 CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, business_name TEXT, categories TEXT, service_area_zip TEXT, visibility TEXT, bio TEXT, verified_status TEXT, logo_key TEXT);
-CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, brokerage TEXT, areas_served TEXT, visibility TEXT, verified_status TEXT, photo_key TEXT, headline TEXT);
+CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, brokerage TEXT, areas_served TEXT, visibility TEXT, verified_status TEXT, photo_key TEXT, headline TEXT, visibility_chosen_at TEXT);
 CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT, stripe_customer_id TEXT, stripe_subscription_id TEXT);
 CREATE TABLE realtor_consult_requests (id TEXT PRIMARY KEY, realtor_id TEXT NOT NULL, homeowner_id TEXT NOT NULL, requested_at TEXT NOT NULL, note TEXT, interest TEXT, listing_id TEXT, status TEXT NOT NULL DEFAULT 'pending', reminder_sent_at TEXT, created_at TEXT NOT NULL DEFAULT '2026-01-01T00:00:00.000Z', updated_at TEXT);
 CREATE TABLE realtor_listings (id TEXT PRIMARY KEY, realtor_id TEXT, title TEXT, cover_key TEXT, price_label TEXT);

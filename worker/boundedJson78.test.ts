@@ -52,7 +52,7 @@ test('#78: profile writes slice long text and bound JSON lists', async () => {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(`
     CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, business_name TEXT, categories TEXT, service_area_zip TEXT, service_radius_mi REAL, bio TEXT, license_no TEXT, years_in_business INTEGER, logo_key TEXT, banner_key TEXT, contact TEXT, visibility TEXT, certifications TEXT, updated_at TEXT);
-    CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, headline TEXT, bio TEXT, brokerage TEXT, areas_served TEXT, years_experience INTEGER, languages TEXT, photo_key TEXT, contact TEXT, visibility TEXT, banner_key TEXT, website TEXT, public_email TEXT, public_phone TEXT, show_phone INTEGER, areas_geo TEXT, deals_closed_before INTEGER, updated_at TEXT);
+    CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, headline TEXT, bio TEXT, brokerage TEXT, areas_served TEXT, years_experience INTEGER, languages TEXT, photo_key TEXT, contact TEXT, visibility TEXT, banner_key TEXT, website TEXT, public_email TEXT, public_phone TEXT, show_phone INTEGER, areas_geo TEXT, deals_closed_before INTEGER, updated_at TEXT, visibility_chosen_at TEXT);
     INSERT INTO pro_profiles (user_id) VALUES ('p1');
     INSERT INTO realtor_profiles (user_id, brokerage, areas_served, visibility) VALUES ('r1', '', '[]', 'hidden');
   `)

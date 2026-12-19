@@ -2267,3 +2267,85 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (uidCC, uidCC + "-pro"))
         except Exception:
             pass
+
+    # ── Deals cluster: portal window (#187), sticky visibility
+    # (#189), validate-before-write (#204), two-way deadline link
+    # (#206), double review (#207), inspection doors (#210).
+    txD = "smokedeals-tx-" + fx.run
+    txOld = "smokedeals-old-" + fx.run
+    uidD = "smokedeals-" + fx.run
+    reqD = "smokedeals-req-" + fx.run
+    try:
+        import datetime as _dt
+        old = (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=40)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        rsess = _mint(db, fx, fx.realtor, "deals-realtor")
+        db.sql("INSERT INTO transactions (id, realtor_id, property_address, status, status_changed_at) "
+               "VALUES ('%s','%s','1 Deals Way','closed','%s')" % (txOld, fx.realtor, old))
+        db.sql("INSERT INTO portal_tokens (id, transaction_id, token_hash, expires_at) "
+               "VALUES ('smokedeals-pt-%s','%s','smokedeals-hash','2099-01-01T00:00:00.000Z')" % (fx.run, txOld))
+        s, _, b, _ = api("POST", "/transactions/" + txOld + "/portal-link", sess=rsess, body={})
+        check("#187 guard: no new link for a deal ended over 30 days ago", s == 409, "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("GET", "/transactions/" + txOld + "/portal-preview", sess=rsess)
+        check("#187 guard: preview stops claiming an active link for it",
+              s == 200 and b.get("has_active_link") is False, "got %d %s" % (s, str(b)[:120]))
+        db.sql("INSERT INTO transactions (id, realtor_id, property_address, status) "
+               "VALUES ('%s','%s','2 Deals Way','active')" % (txD, fx.realtor))
+        s, _, b, _ = api("PATCH", "/transactions/" + txD, sess=rsess, body={"property_address": "99 Changed St", "status": "bogus"})
+        rows = db.sql("SELECT property_address FROM transactions WHERE id='%s'" % txD)
+        check("#204 guard: a bad status refuses the whole deal save",
+              s == 400 and rows and rows[0]["property_address"] == "2 Deals Way", "got %d %s" % (s, rows))
+        db.sql("INSERT INTO deadlines (id, transaction_id, kind, due_at) VALUES ('smokedeals-dl-%s','%s','inspection','2027-02-01')" % (fx.run, txD))
+        db.sql("INSERT INTO checklist_items (id, transaction_id, label, kind) VALUES ('smokedeals-ci-%s','%s','Book inspection','inspection')" % (fx.run, txD))
+        s, _, b, _ = api("POST", "/transactions/" + txD + "/deadlines", sess=rsess, body={"toggle_id": "smokedeals-dl-" + fx.run, "done": True})
+        rows = db.sql("SELECT is_complete FROM checklist_items WHERE id='smokedeals-ci-%s'" % fx.run)
+        done_val = rows[0]["is_complete"] if rows else -1
+        s2, _, b2, _ = api("POST", "/transactions/" + txD + "/deadlines", sess=rsess, body={"toggle_id": "smokedeals-dl-" + fx.run, "done": False})
+        rows = db.sql("SELECT is_complete FROM checklist_items WHERE id='smokedeals-ci-%s'" % fx.run)
+        open_val = rows[0]["is_complete"] if rows else -1
+        check("#206 guard: deadline toggle completes AND reopens its checklist steps",
+              s == 200 and done_val == 1 and s2 == 200 and open_val == 0,
+              "done->%s reopen->%s" % (done_val, open_val))
+        s, _, b, _ = api("POST", "/transactions/" + txD + "/inspection-items", sess=rsess, body={"finding": "Smoke crack", "severity": "minor"})
+        item_id = b.get("id") if s == 201 else None
+        s2, _, b2, _ = api("PATCH", "/transactions/" + txD + "/inspection-items/" + str(item_id), sess=rsess, body={"status": "resolved"}) if item_id else (0, None, {}, None)
+        s3, _, b3, _ = api("DELETE", "/transactions/" + txD + "/inspection-items/" + str(item_id), sess=rsess) if item_id else (0, None, {}, None)
+        check("#210 guard: inspection finding can be marked fixed and deleted",
+              bool(item_id) and s2 == 200 and s3 == 200, "create=%d patch=%d delete=%d" % (s, s2, s3))
+        hsess = _mint(db, fx, fx.home, "deals-home")
+        db.sql("INSERT INTO realtor_consult_requests (id, realtor_id, homeowner_id, status, homeowner_confirmed_at, realtor_confirmed_at) "
+               "VALUES ('%s','%s','%s','accepted','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z')" % (reqD, fx.realtor, fx.home))
+        s, _, b, _ = api("POST", "/realtor-requests/" + reqD + "/review", sess=hsess, body={"rating": 5, "comment": "Smoke great"})
+        s2, _, b2, _ = api("POST", "/realtor-requests/" + reqD + "/review", sess=hsess, body={"rating": 5, "comment": "Smoke again"})
+        check("#207 guard: a second review is the friendly refusal, not a 500",
+              s == 201 and s2 == 409, "got %d then %d" % (s, s2))
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','realtor','%s','x','y','Smoke Deals Realtor','active','2026-01-01T00:00:00.000Z')"
+               % (uidD, uidD + "@example.com"))
+        db.sql("INSERT INTO realtor_profiles (user_id, brokerage, areas_served, visibility) VALUES ('%s','','[]','hidden')" % uidD)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smokedeals-sub-%s','%s','realtor_monthly','sub_1Deals189','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, uidD))
+        dsess = _mint(db, fx, uidD, "deals-189")
+        s, _, b, _ = api("PUT", "/me/realtor-profile/visibility", sess=dsess, body={"visibility": "hidden"})
+        s2, _, b2, _ = api("PATCH", "/me/realtor-profile", sess=dsess, body={"brokerage": "Smoke Realty", "areas_served": ["Providence, RI"]})
+        rows = db.sql("SELECT visibility FROM realtor_profiles WHERE user_id='%s'" % uidD)
+        check("#189 guard: an explicit Hidden choice survives the completing save",
+              s == 200 and s2 == 200 and rows and rows[0]["visibility"] == "hidden",
+              "put=%d patch=%d vis=%s" % (s, s2, rows))
+    except Exception as e:
+        check("deals cluster guards", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM realtor_reviews WHERE request_id='%s'" % reqD)
+            db.sql("DELETE FROM realtor_consult_requests WHERE id='%s'" % reqD)
+            db.sql("DELETE FROM inspection_items WHERE transaction_id IN ('%s','%s')" % (txD, txOld))
+            db.sql("DELETE FROM checklist_items WHERE transaction_id IN ('%s','%s')" % (txD, txOld))
+            db.sql("DELETE FROM deadlines WHERE transaction_id IN ('%s','%s')" % (txD, txOld))
+            db.sql("DELETE FROM portal_tokens WHERE transaction_id IN ('%s','%s')" % (txD, txOld))
+            db.sql("DELETE FROM transactions WHERE id IN ('%s','%s')" % (txD, txOld))
+            db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uidD)
+            db.sql("DELETE FROM realtor_profiles WHERE user_id='%s'" % uidD)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uidD)
+            db.sql("DELETE FROM users WHERE id='%s'" % uidD)
+        except Exception:
+            pass

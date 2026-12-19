@@ -73,7 +73,7 @@ function openDb() {
       website TEXT, public_email TEXT, public_phone TEXT, show_phone INTEGER,
       areas_geo TEXT, deals_closed_before INTEGER,
       view_count INTEGER NOT NULL DEFAULT 0, created_at TEXT, updated_at TEXT
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE pro_profiles (
       user_id TEXT PRIMARY KEY, business_name TEXT, categories TEXT,
       service_area_zip TEXT, service_radius_mi INTEGER, bio TEXT,

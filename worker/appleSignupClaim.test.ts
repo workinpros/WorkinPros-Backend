@@ -61,7 +61,7 @@ CREATE TABLE users (
   updated_at TEXT
 );
 CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY);
-CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, visibility TEXT);
+CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, visibility_chosen_at TEXT);
 CREATE TABLE representatives (
   user_id TEXT PRIMARY KEY, referral_code TEXT NOT NULL UNIQUE,
   status TEXT NOT NULL DEFAULT 'active',

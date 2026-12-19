@@ -17,7 +17,7 @@ import {
   updateTransactionStatus, getInspectionItems, addInspectionItem,
   updateTransactionDetails, deleteTransaction, updateChecklistItemLabel,
   deleteChecklistItem, updateDeadlineDetails, deleteDeadline,
-  getActivePortalToken, insertPortalTokenIfNoActive, linkInspectionToProject, replacePortalToken, revokePortalTokensForTransaction,
+  getActivePortalToken, insertPortalTokenIfNoActive, portalAccessEnded, linkInspectionToProject, updateInspectionItem, deleteInspectionItem, replacePortalToken, revokePortalTokensForTransaction,
   seedChecklistTemplate, listRealtorListings, setChecklistOrder,
   getTransactionByPortalToken, createProject, nowIso, getRealtorProfile, getSessionByTokenHash,
   listTransactionPhotos, addTransactionPhoto, deleteTransactionPhoto,
@@ -194,7 +194,7 @@ transactionsRouter.get('/transactions/:id/portal-preview', async (c) => {
   const link = await c.env.DB.prepare(
     'SELECT 1 FROM portal_tokens WHERE transaction_id = ? AND expires_at > ?',
   ).bind(tx.id, nowIso()).first()
-  return c.json({ ...payload, has_active_link: !!link })
+  return c.json({ ...payload, has_active_link: !!link && !portalAccessEnded(tx) })
 })
 
 // Checklist
@@ -264,6 +264,12 @@ transactionsRouter.patch('/transactions/:id', async (c) => {
     if (!(listings ?? []).some((l: any) => l.id === String(b.listing_id))) {
       return c.json({ error: 'Invalid listing' }, 400)
     }
+  }
+  // #204: validate the status half BEFORE writing the details half —
+  // a bad status used to error after the details had already saved,
+  // reporting failure for a save that partly happened.
+  if (b.status && !['active', 'closed', 'cancelled'].includes(String(b.status))) {
+    return c.json({ error: 'Invalid status' }, 400)
   }
   if (hasDetails) {
     const ok = await updateTransactionDetails(c.env.DB, tx.id, c.get('userId'), {
@@ -384,6 +390,34 @@ transactionsRouter.post('/transactions/:id/inspection-items', async (c) => {
 })
 
 
+// #210: inspection findings can be edited, marked fixed (or reopened),
+// and deleted — before this, a typo was permanent and a fixed finding
+// showed "Open" to the client forever.
+transactionsRouter.patch('/transactions/:id/inspection-items/:itemId', async (c) => {
+  const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
+  const b = await c.req.json().catch(() => ({})) as any
+  if (b.finding !== undefined && !String(b.finding ?? '').trim()) {
+    return c.json({ error: 'Finding required' }, 400)
+  }
+  if (b.status !== undefined && !['open', 'resolved'].includes(String(b.status))) {
+    return c.json({ error: 'Invalid status' }, 400)
+  }
+  const ok = await updateInspectionItem(c.env.DB, c.req.param('itemId'), tx.id, {
+    finding: b.finding !== undefined ? String(b.finding).trim() : undefined,
+    severity: b.severity !== undefined ? (b.severity ? String(b.severity) : null) : undefined,
+    status: b.status !== undefined ? String(b.status) : undefined,
+  })
+  if (!ok) return c.json({ error: 'Not found' }, 404)
+  return c.json({ ok: true })
+})
+
+transactionsRouter.delete('/transactions/:id/inspection-items/:itemId', async (c) => {
+  const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
+  const ok = await deleteInspectionItem(c.env.DB, c.req.param('itemId'), tx.id)
+  if (!ok) return c.json({ error: 'Not found' }, 404)
+  return c.json({ ok: true })
+})
+
 // Client Progress link tokens are looked up by SHA-256 hash (unchanged). So
 // the SAME link can be handed back to its realtor for sharing/previewing, the
 // token is also stored encrypted under a server-side key (AES-GCM,
@@ -499,6 +533,11 @@ transactionsRouter.delete('/transactions/:id/photos/:photoId', async (c) => {
 
 transactionsRouter.post('/transactions/:id/portal-link', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
+  // #187: never mint (or hand back) a link the public door will refuse
+  // on sight — the deal's 30-day post-close window has already ended.
+  if (portalAccessEnded(tx)) {
+    return c.json({ error: 'This deal ended over 30 days ago, so its Client Progress link has closed. A new link cannot be created for it.' }, 409)
+  }
   const origin = String(c.env.PUBLIC_ORIGIN || '').replace(/\/$/, '')
     || (() => { const u = new URL(c.req.url); return u.protocol + '//' + u.host })()
   const body = (await c.req.json().catch(() => ({}))) as { replace?: boolean }

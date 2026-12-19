@@ -85,7 +85,7 @@ function openDb() {
     CREATE TABLE realtor_profiles (
       user_id TEXT PRIMARY KEY, brokerage TEXT, areas_served TEXT,
       visibility TEXT NOT NULL DEFAULT 'hidden'
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE subscriptions (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, plan TEXT,
       status TEXT, current_period_end TEXT, stripe_subscription_id TEXT,

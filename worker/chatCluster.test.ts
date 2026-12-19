@@ -34,7 +34,7 @@ const hash = (t: string) => createHash('sha256').update(t).digest('hex')
 const SCHEMA = `CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT, email TEXT, password_hash TEXT, password_salt TEXT, full_name TEXT, phone TEXT, address TEXT, status TEXT DEFAULT 'active', email_verified_at TEXT, created_at TEXT DEFAULT '2026-01-01T00:00:00.000Z', updated_at TEXT, deleted_at TEXT, avatar_key TEXT);
 CREATE TABLE sessions (id TEXT PRIMARY KEY, user_id TEXT, token_hash TEXT, expires_at TEXT, revoked_at TEXT, created_at TEXT DEFAULT '2026-01-01T00:00:00.000Z');
 CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, business_name TEXT, logo_key TEXT, verified_status TEXT DEFAULT 'none', verified_tier INTEGER DEFAULT 0);
-CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, photo_key TEXT, brokerage TEXT, areas_served TEXT DEFAULT '[]', verified_status TEXT DEFAULT 'none');
+CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, photo_key TEXT, brokerage TEXT, areas_served TEXT DEFAULT '[]', verified_status TEXT DEFAULT 'none', visibility_chosen_at TEXT);
 CREATE TABLE projects (id TEXT PRIMARY KEY, owner_id TEXT, title TEXT, description TEXT, category TEXT, status TEXT, address TEXT, budget_min_cents INTEGER, budget_max_cents INTEGER, photo_keys TEXT DEFAULT '[]', lat REAL, lng REAL, timeline TEXT, created_at TEXT DEFAULT '2026-01-01T00:00:00.000Z', updated_at TEXT DEFAULT '2026-01-01T00:00:00.000Z');
 CREATE TABLE quotes (id TEXT PRIMARY KEY, project_id TEXT, pro_id TEXT, status TEXT DEFAULT 'sent');
 CREATE TABLE bookings (id TEXT PRIMARY KEY, homeowner_id TEXT, pro_id TEXT, status TEXT, project_id TEXT, quick_job_id TEXT, created_at TEXT DEFAULT '2026-01-01T00:00:00.000Z');

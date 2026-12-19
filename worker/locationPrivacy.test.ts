@@ -77,7 +77,7 @@ function openDb() {
       view_count INTEGER NOT NULL DEFAULT 0, banner_key TEXT, website TEXT,
       public_email TEXT, show_phone INTEGER, public_phone TEXT, contact TEXT,
       languages TEXT, created_at TEXT, updated_at TEXT
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE subscriptions (
       id TEXT PRIMARY KEY, user_id TEXT, status TEXT, current_period_end TEXT,
       source TEXT, external_id TEXT, stripe_subscription_id TEXT

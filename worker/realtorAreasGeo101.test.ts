@@ -94,7 +94,7 @@ function openDb() {
     );
     CREATE TABLE realtor_profiles (
       user_id TEXT PRIMARY KEY, areas_served TEXT, areas_geo TEXT, updated_at TEXT
-    );
+    , visibility_chosen_at TEXT);
   `)
   const add = (id: string, areas: string, geo: string | null) => {
     sqlite.prepare("INSERT INTO users (id, role) VALUES (?, 'realtor')").run(id)
@@ -131,7 +131,7 @@ test('backfill: oldest-tried first, so unresolvable profiles cannot hog every ru
     );
     CREATE TABLE realtor_profiles (
       user_id TEXT PRIMARY KEY, areas_served TEXT, areas_geo TEXT, updated_at TEXT
-    );
+    , visibility_chosen_at TEXT);
   `)
   const add = (id: string, updatedAt: string) => {
     sqlite.prepare("INSERT INTO users (id, role) VALUES (?, 'realtor')").run(id)

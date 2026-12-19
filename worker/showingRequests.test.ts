@@ -82,7 +82,7 @@ function openDb() {
       user_id TEXT PRIMARY KEY, headline TEXT, brokerage TEXT, specialties TEXT,
       areas_served TEXT, years_experience REAL, photo_key TEXT,
       visibility TEXT NOT NULL DEFAULT 'live', bio TEXT
-    );
+    , visibility_chosen_at TEXT);
     CREATE TABLE realtor_listings (
       id TEXT PRIMARY KEY, realtor_id TEXT NOT NULL, title TEXT NOT NULL,
       subtitle TEXT, price_label TEXT, beds REAL, baths REAL, sqft INTEGER,

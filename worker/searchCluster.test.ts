@@ -135,7 +135,7 @@ function realtorDb() {
     CREATE TABLE users (id TEXT PRIMARY KEY, full_name TEXT, email TEXT, status TEXT);
     CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, headline TEXT, brokerage TEXT, specialties TEXT,
       areas_served TEXT, areas_geo TEXT, years_experience INTEGER, photo_key TEXT, view_count INTEGER,
-      visibility TEXT, created_at TEXT);
+      visibility TEXT, created_at TEXT, visibility_chosen_at TEXT);
     CREATE TABLE subscriptions (user_id TEXT, status TEXT, current_period_end TEXT, stripe_subscription_id TEXT, source TEXT, external_id TEXT);
   `)
   sqlite.prepare(`INSERT INTO users (id, full_name, email, status) VALUES ('r1', 'Rita Realtor', 'rita@gmail.com', 'active')`).run()

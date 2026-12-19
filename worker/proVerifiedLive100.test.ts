@@ -136,7 +136,7 @@ function openDb() {
     CREATE TABLE realtor_profiles (
       user_id TEXT PRIMARY KEY, brokerage TEXT, areas_served TEXT,
       photo_key TEXT, verified_status TEXT, visibility TEXT
-    );
+    , visibility_chosen_at TEXT);
   `)
   return { sqlite, db: d1(sqlite) as any }
 }
