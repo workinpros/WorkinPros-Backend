@@ -2377,3 +2377,40 @@ def run(check, api, http, db, fx, ORIGIN):
               "header=%s" % h3.get("x-directory-cache"))
     except Exception as e:
         check("#105 guard: directory cache", False, str(e)[:200])
+
+    # ── #77 stage-2 guard: style-src carries no 'unsafe-inline' (the
+    # site build externalizes every inline <style> block into
+    # /_astro/inline-*.css files), the style-src-attr carve-out for
+    # React style attributes is present, no served page still carries
+    # a <style> element, and a linked inline stylesheet really loads.
+    try:
+        problems77b = []
+        csp77b = ""
+        first_css77b = None
+        for path77b in ("/", "/pricing", "/about"):
+            s77b, h77b, raw77b, _ = http("GET", ORIGIN + path77b, follow=True)
+            if s77b != 200:
+                problems77b.append("%s status %d" % (path77b, s77b))
+                continue
+            csp77b = h77b.get("content-security-policy") or csp77b
+            html77b = raw77b.decode("utf-8", "replace")
+            if "<style" in html77b:
+                problems77b.append("%s still serves a <style> element" % path77b)
+            m77b = re.search(r'href="(/_astro/inline-[0-9a-f]+\.css)"', html77b)
+            if m77b and first_css77b is None:
+                first_css77b = m77b.group(1)
+        style_part77b = csp77b.split("style-src ", 1)[1].split(";", 1)[0] if "style-src " in csp77b else ""
+        check("#77 stage-2 guard: style-src has no unsafe-inline, attr carve-out present",
+              "'unsafe-inline'" not in style_part77b
+              and "style-src-attr 'unsafe-inline'" in csp77b,
+              "style-src=%s" % style_part77b[:80])
+        check("#77 stage-2 guard: no <style> elements on key pages",
+              not problems77b, "; ".join(problems77b)[:200])
+        if first_css77b:
+            sc77b, _, rawc77b, _ = http("GET", ORIGIN + first_css77b, follow=True)
+            check("#77 stage-2 guard: externalized stylesheet loads",
+                  sc77b == 200 and b"{" in rawc77b, "%s -> %d" % (first_css77b, sc77b))
+        else:
+            check("#77 stage-2 guard: externalized stylesheet loads", False, "no inline-*.css link found")
+    except Exception as e:
+        check("#77 stage-2 guard: style externalization", False, str(e)[:200])
