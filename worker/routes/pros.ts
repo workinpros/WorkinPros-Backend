@@ -11,6 +11,7 @@ import { distanceMiles, geocode, lookupZipPlace, publicZipCenter, reverseGeocode
 import { isLive } from '../services/stripe'
 import { isListedDirectoryProRow, isProDirectoryListed, liveProVerifiedStatus } from '../services/proVisibility'
 import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
+import { directoryCacheGet, directoryCacheKey, directoryCacheSet } from '../services/directoryCache'
 import { alertAdmins, createNotification } from '../services/notify'
 import { sendEmail } from '../services/email'
 import { mergeCategoryLists, parseCategoryList } from '../services/leadCategories'
@@ -202,6 +203,17 @@ prosRouter.post('/me/services', sessionGuard, requireRole('pro'), async (c) => {
 
 // GET /api/directory/pros?category= — public Find a Pro listing.
 prosRouter.get('/directory/pros', rateLimit({ max: 600, windowMs: 60_000, key: 'directory-pros', backgroundWrite: true }), async (c) => {
+  // #105: anonymous-only response cache (services/directoryCache) — a
+  // request presenting any session token never reads or fills it, so
+  // the Realtor preferred-Pro marks below are never shared across viewers.
+  const cacheKey = readSessionToken(c) ? null : directoryCacheKey('pros', c.req.url)
+  if (cacheKey) {
+    const hit = directoryCacheGet(c.env.DB, cacheKey)
+    if (hit) {
+      c.header('X-Directory-Cache', 'hit')
+      return c.json(hit as any)
+    }
+  }
   const realtorId = await optionalRealtorId(c)
   const preferredIds = realtorId
     ? await listPreferredProIdsForRealtor(c.env.DB, realtorId)
@@ -334,7 +346,12 @@ prosRouter.get('/directory/pros', rateLimit({ max: 600, windowMs: 60_000, key: '
     nextOffset = pageOffset + pageLimit < total ? pageOffset + pageLimit : null
   }
   if (realtorId && !hasCenter) page.sort((a, b) => (a.is_preferred === b.is_preferred ? 0 : a.is_preferred ? -1 : 1))
-  return c.json({ pros: page, total, next_offset: nextOffset })
+  const payload = { pros: page, total, next_offset: nextOffset }
+  if (cacheKey) {
+    directoryCacheSet(c.env.DB, cacheKey, payload)
+    c.header('X-Directory-Cache', 'miss')
+  }
+  return c.json(payload)
 })
 
 // ── Saved pros (property owners and realtors) ──

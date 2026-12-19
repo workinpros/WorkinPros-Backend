@@ -2349,3 +2349,25 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uidD)
         except Exception:
             pass
+
+    # ── #105: anonymous directory answers are cached for 60s in the
+    # isolate (launch-prep caching); a request presenting a session
+    # token never reads or fills the cache. The smoke105 query param
+    # makes the cache key unique to this run.
+    try:
+        q105 = "/directory/realtors?limit=1&offset=0&smoke105=" + fx.run
+        s1, h1, b1, _ = api("GET", q105)
+        s2, h2, b2, _ = api("GET", q105)
+        check("#105 guard: repeat anonymous directory read is a cache hit",
+              s1 == 200 and s2 == 200
+              and h1.get("x-directory-cache") == "miss"
+              and h2.get("x-directory-cache") == "hit"
+              and b1 == b2,
+              "first=%s second=%s" % (h1.get("x-directory-cache"), h2.get("x-directory-cache")))
+        sess105 = _mint(db, fx, fx.home, "item105-home")
+        s3, h3, b3, _ = api("GET", q105, sess=sess105)
+        check("#105 guard: a signed-in directory read skips the cache",
+              s3 == 200 and "x-directory-cache" not in h3,
+              "header=%s" % h3.get("x-directory-cache"))
+    except Exception as e:
+        check("#105 guard: directory cache", False, str(e)[:200])

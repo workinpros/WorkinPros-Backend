@@ -9,6 +9,7 @@ import { requireActiveSubscription } from '../middleware/requireSubscription'
 import { createNotification } from '../services/notify'
 import { isQaFixtureListing } from '../services/qaFixtures'
 import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
+import { directoryCacheGet, directoryCacheKey, directoryCacheSet } from '../services/directoryCache'
 import { resolveArea, validAreas } from '../services/areas'
 import { listedRealtorProfile, realtorSetupComplete } from '../services/listedGates'
 import { isLive, isProductionEnv } from '../services/stripe'
@@ -96,6 +97,16 @@ function publicAreaPoints(areas: string[], raw: unknown): { name: string; lat: n
 
 // GET /api/directory/realtors — public Find a Pro (realtors).
 realtorsRouter.get('/directory/realtors', rateLimit({ max: 600, windowMs: 60_000, key: 'directory-realtors', backgroundWrite: true }), async (c) => {
+  // #105: anonymous-only response cache (services/directoryCache) —
+  // same rule as the Pro directory: any session token skips the cache.
+  const cacheKey = readSessionToken(c) ? null : directoryCacheKey('realtors', c.req.url)
+  if (cacheKey) {
+    const hit = directoryCacheGet(c.env.DB, cacheKey)
+    if (hit) {
+      c.header('X-Directory-Cache', 'hit')
+      return c.json(hit as any)
+    }
+  }
   const pageLimit = Math.min(100, Math.max(1, Math.floor(Number(c.req.query('limit'))) || 100))
   const pageOffset = Math.max(0, Math.floor(Number(c.req.query('offset'))) || 0)
   const centerLat = Number(c.req.query('lat')); const centerLng = Number(c.req.query('lng'))
@@ -139,7 +150,12 @@ realtorsRouter.get('/directory/realtors', rateLimit({ max: 600, windowMs: 60_000
     listDirectoryRealtors(c.env.DB, { limit, offset })
   if (!hasCenter) {
     const scan = await scanDirectoryPage(fetchDirectoryChunk, selectDirectoryRealtor, pageOffset, pageLimit)
-    return c.json({ realtors: scan.rows, total: null, next_offset: scan.nextOffset })
+    const payload = { realtors: scan.rows, total: null, next_offset: scan.nextOffset }
+    if (cacheKey) {
+      directoryCacheSet(c.env.DB, cacheKey, payload)
+      c.header('X-Directory-Cache', 'miss')
+    }
+    return c.json(payload)
   }
   const shaped = await scanDirectoryPool(fetchDirectoryChunk, selectDirectoryRealtor)
   // #104: the radius gate compares the RAW nearest distance (25.04 mi
@@ -156,11 +172,16 @@ realtorsRouter.get('/directory/realtors', rateLimit({ max: 600, windowMs: 60_000
     ...w.r,
     distance_mi: w.raw === null ? null : Math.round(w.raw * 10) / 10,
   }))
-  return c.json({
+  const payload = {
     realtors: withDistance.slice(pageOffset, pageOffset + pageLimit),
     total: withDistance.length,
     next_offset: pageOffset + pageLimit < withDistance.length ? pageOffset + pageLimit : null,
-  })
+  }
+  if (cacheKey) {
+    directoryCacheSet(c.env.DB, cacheKey, payload)
+    c.header('X-Directory-Cache', 'miss')
+  }
+  return c.json(payload)
 })
 
 // GET /api/me/realtor-profile — own editable profile (self-heals a missing profile row).
