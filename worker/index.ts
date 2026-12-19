@@ -34,11 +34,9 @@ import { documentsRouter } from './routes/documents'
 import { representativeRouter } from './routes/representative'
 import { devMarketplaceSimRouter } from './routes/devMarketplaceSim'
 import {
-  deleteExpiredSessions, deletePushDevicesWithoutLiveSession, releaseDueReviews, listDeadlinesForReminder, markDeadlineReminderStage, listConsultsForReminder, markConsultReminded,
+  deleteExpiredSessions, deletePushDevicesWithoutLiveSession, releaseDueReviews, listConsultsForReminder, markConsultReminded,
   deleteExpiredPortalTokens, pruneInsightsDedupe,
-  listProjectsNeedingQuoteReminder, markProjectNoQuoteNotified,
   purgeExpiredTempLogins, deactivateBlockedDemoAccounts,
-  listBookingsForJobReminder, markBookingJobReminder,
   listFanoutNeedingResponseReminder, claimLeadResponseReminder, pruneSecurityEvents, pruneAnalyticsEvents,
   listBookingsForAutoClose, listBookingsForAutoCloseWarning, markBookingAutoCloseWarned, completeBookingAutomatically,
   getAppConfig, deleteAppConfig, expireDueJunkItRequests,
@@ -49,6 +47,7 @@ import { checkPushReceipts } from './services/push'
 import { releaseDueCommissions } from './services/repCommission'
 import { runMonthlyAffiliatePayouts } from './services/affiliateWithdraw'
 import { createNotification } from './services/notify'
+import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
 import { CALENDAR_REMINDER_CRON, runCalendarEmailReminders } from './services/calendarReminders'
 import { mergeSecretOverrides, secretsHmacConfigured } from './services/secrets'
 import { log } from './services/log'
@@ -415,21 +414,9 @@ export default {
       await job('portal-tokens', () => deleteExpiredPortalTokens(env.DB))
       await job('insights-dedupe', () => pruneInsightsDedupe(env.DB))
       await job('push-receipts', () => checkPushReceipts(env))
-      // Multi-tier realtor deadline reminders (7d / 3d / 1d / day-of). Mark BEFORE notify:
-      // a failed mark after a sent notification would double-send next hour, while the
-      // reverse just skips one reminder — the better failure mode.
-      await job('deadline-reminders', async () => {
-        for (const d of await listDeadlinesForReminder(env.DB)) {
-          try {
-            await markDeadlineReminderStage(env.DB, d.id, d.reminder_tier)
-            await createNotification(e, d.realtor_id, 'deadline_reminder', {
-              deadline_kind: d.kind, label: d.label, due_at: d.due_at,
-              transaction_id: d.transaction_id, reminder_label: d.reminder_label,
-              property_address: d.property_address,
-            })
-          } catch (err) { console.error('[scheduled] deadline reminder failed', d.id, err) }
-        }
-      })
+      // Multi-tier realtor deadline reminders (7d / 3d / 1d / day-of).
+      // #256: bounded scan + conditional claim before send (hourlyJobs.ts).
+      await job('deadline-reminders', () => runDeadlineReminders(e))
       // Accepted-consult reminders: one reminder to BOTH parties inside the
       // last 24 hours before the consult. Mark BEFORE notify (same rule as
       // deadline reminders) so an hourly run can never double-send.
@@ -458,16 +445,8 @@ export default {
       // released by the hourly job above). Same withdraw path as a manual tap.
       if (day === 1 && hour < 2) await job('affiliate-auto-payout', () => runMonthlyAffiliatePayouts(e))
       // Job escrow payouts and chat card transfers retired — Stripe is subscriptions only.
-      await job('no-quote-reminders', async () => {
-        for (const p of await listProjectsNeedingQuoteReminder(env.DB)) {
-          try {
-            await markProjectNoQuoteNotified(env.DB, p.id)
-            await createNotification(e, p.owner_id, 'no_quotes_reminder', {
-              project_id: p.id, title: p.title, category: p.category,
-            })
-          } catch (err) { console.error('[scheduled] no-quote reminder failed', p.id, err) }
-        }
-      })
+      // #256: claim before send (hourlyJobs.ts).
+      await job('no-quote-reminders', () => runNoQuoteReminders(e))
       // Pros who were fanout-notified but never quoted — one reminder between 4h–48h.
       await job('lead-response-reminders', async () => {
         for (const row of await listFanoutNeedingResponseReminder(env.DB)) {
@@ -484,25 +463,9 @@ export default {
           }
         }
       })
-      // Job schedule reminders for pros (day-before + day-of). Mark BEFORE notify to avoid double-send.
-      await job('job-reminders', async () => {
-        for (const kind of ['day_before', 'day_of'] as const) {
-          const due = await listBookingsForJobReminder(env.DB, kind)
-          if (due.length) log.info('cron.job_reminders', { kind, count: due.length })
-          for (const b of due) {
-            try {
-              await markBookingJobReminder(env.DB, b.id, kind)
-              await createNotification(e, b.pro_id, 'job_reminder', {
-                booking_id: b.id,
-                scheduled_at: b.scheduled_at,
-                reason: kind === 'day_before' ? 'day_before_reminder' : 'day_of_reminder',
-                title: (b as any).title,
-                category: (b as any).category,
-              })
-            } catch (err) { console.error('[scheduled] job reminder failed', b.id, kind, err) }
-          }
-        }
-      })
+      // Job schedule reminders for pros (day-before + day-of).
+      // #256: claim before send (hourlyJobs.ts).
+      await job('job-reminders', () => runJobReminders(e))
       // p449 (audit C1/110, Gabriel's rule): warn first, then close.
       // A booking NOBODY marked done never auto-closes. Warning goes
       // out once the mark is 7 days old; the close lands at 14 days

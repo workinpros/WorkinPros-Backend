@@ -476,6 +476,40 @@ def run(check, api, http, db, fx, ORIGIN):
           s == 400 and "photo_key" in str(b.get("error", "")),
           "got %d %s" % (s, str(b)[:120]))
 
+    # ── #100: the Pro "Profile verified" badge is computed live.
+    # A guard-made listed Pro with an approved grant and all basics
+    # shows verified_status 'approved'; blanking the phone (one of
+    # the basics that earned it) must drop the badge to 'none' on the
+    # very next read, with the stored grant untouched.
+    gid100 = "smoke100pro-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, phone, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Badge Guard Pro','401-555-0199','active','2026-01-01T00:00:00.000Z')"
+               % (gid100, "smoke100-" + fx.run + "@example.invalid"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, visibility, verified_status, verified_tier) "
+               "VALUES ('%s','Badge Guard Co','[\"Roofing\"]','02908','live','approved',1)" % gid100)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke100sub-%s','%s','pro_monthly','sub_stub_100_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, gid100, fx.run))
+        s, _, b, _ = api("GET", "/pros/" + gid100)
+        check("#100 guard: approved Pro with basics shows the badge",
+              s == 200 and b.get("pro", {}).get("verified_status") == "approved",
+              "got %d %s" % (s, str(b.get("pro", {}).get("verified_status"))))
+        db.sql("UPDATE users SET phone = NULL WHERE id = '%s'" % gid100)
+        s, _, b, _ = api("GET", "/pros/" + gid100)
+        check("#100 guard: phone removed -> badge drops live",
+              s == 200 and b.get("pro", {}).get("verified_status") == "none",
+              "got %d %s" % (s, str(b.get("pro", {}).get("verified_status"))))
+    except Exception as e:
+        check("#100 guard: pro badge computed live", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM subscriptions WHERE user_id = '%s'" % gid100)
+            db.sql("DELETE FROM pro_profiles WHERE user_id = '%s'" % gid100)
+            db.sql("DELETE FROM users WHERE id = '%s'" % gid100)
+        except Exception:
+            pass
+
     # ── Guard: audit #1 (Apple WEB role chooser, shipped Dec 18 2026) ──
     # A multi-account Apple web sign-in issues the shared role ticket
     # (provider='apple'); POST /auth/apple/choose-role spends it once and
@@ -533,3 +567,83 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (g_home1, g_pro1))
         except Exception:
             pass
+
+    # ── #195 + #196: stored photos are reference-counted (Dec 18 2026) ──
+    # A photo used in two places survives deleting one use (#196: a
+    # portfolio photo that is also a listing cover; a photo on two
+    # listings), and deleting a listing releases its own photos (#195).
+    # Synthetic media rows only, under a run-specific prefix that names
+    # no real file: the live delete routes run, and the media rows show
+    # which keys were released (an R2 delete of a key that holds no
+    # object is a no-op). Every row is removed again in the finally.
+    p195 = "smoke195-" + fx.run + "/"
+    k_port, k_cover, k_only, k_shared = (p195 + n for n in ("port.jpg", "cover.jpg", "only.jpg", "shared.jpg"))
+    l1, l2, rp195 = "smoke195l1-" + fx.run, "smoke195l2-" + fx.run, "smoke195rp-" + fx.run
+
+    def _media195(key):
+        return bool(db.sql("SELECT key FROM media WHERE key='%s'" % key))
+    try:
+        sess195 = _mint(db, fx, fx.realtor, "item195-realtor")
+        for i, k in enumerate((k_port, k_cover, k_only, k_shared)):
+            db.sql("INSERT INTO media (id, key, owner_id, mime, size, purpose) VALUES ('smoke195m%d-%s','%s','%s','image/jpeg',1,'portfolio')"
+                   % (i, fx.run, k, fx.realtor))
+        db.sql("INSERT INTO realtor_photos (id, realtor_id, key) VALUES ('%s','%s','%s')" % (rp195, fx.realtor, k_port))
+        db.sql("INSERT INTO realtor_listings (id, realtor_id, title, status, cover_key) VALUES "
+               "('%s','%s','Smoke A','hidden','%s'), ('%s','%s','Smoke B','hidden','%s')"
+               % (l1, fx.realtor, k_cover, l2, fx.realtor, k_port))
+        db.sql("INSERT INTO realtor_listing_photos (id, listing_id, key, sort) VALUES "
+               "('smoke195a1-%s','%s','%s',0), ('smoke195a2-%s','%s','%s',1), ('smoke195a3-%s','%s','%s',2), "
+               "('smoke195b1-%s','%s','%s',0)"
+               % (fx.run, l1, k_cover, fx.run, l1, k_only, fx.run, l1, k_shared, fx.run, l2, k_shared))
+        s, _, b, _ = api("DELETE", "/me/realtor-profile/photos/" + rp195, sess=sess195)
+        check("#196 guard: deleting a portfolio photo that is also a listing cover keeps it",
+              s == 200 and _media195(k_port), "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("DELETE", "/me/realtor-listings/" + l1, sess=sess195)
+        check("#195 guard: deleting a listing releases its own photos",
+              s == 200 and not _media195(k_cover) and not _media195(k_only),
+              "got %d cover=%s only=%s" % (s, _media195(k_cover), _media195(k_only)))
+        check("#196 guard: a photo still on another listing survives the listing delete",
+              s == 200 and _media195(k_shared), "shared=%s" % _media195(k_shared))
+    except Exception as e:
+        check("#195/#196 guard: photo reference counting", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM realtor_listing_photos WHERE listing_id IN ('%s','%s')" % (l1, l2))
+            db.sql("DELETE FROM realtor_listings WHERE id IN ('%s','%s')" % (l1, l2))
+            db.sql("DELETE FROM realtor_photos WHERE id='%s'" % rp195)
+            db.sql("DELETE FROM media WHERE key LIKE '%s%%'" % p195)
+        except Exception:
+            pass
+
+    # ── #256: hourly jobs claim before they send (Dec 18 2026) ─────────
+    # Read-only, against live notifications: no reminder covered by #256
+    # may reach the same person twice within 10 minutes (the signature of
+    # two overlapping cron runs — legitimate repeats such as a re-armed
+    # deadline reminder are hours or days apart). Only notifications
+    # created after SINCE_256 count, so duplicates sent by the old code
+    # before the fix shipped never fail this guard.
+    # SINCE_256: set to the #256 production deploy time when deploying.
+    SINCE_256 = "2026-12-18T22:45:00.000Z"
+    keys256 = {
+        "deadline_reminder": "json_extract(payload,'$.transaction_id') || '|' || json_extract(payload,'$.label') || '|' || json_extract(payload,'$.reminder_label')",
+        "no_quotes_reminder": "json_extract(payload,'$.project_id')",
+        "job_reminder": "json_extract(payload,'$.booking_id') || '|' || json_extract(payload,'$.reason')",
+        "review_received": "json_extract(payload,'$.booking_id')",
+        "junk_it_expired": "json_extract(payload,'$.junk_it_id')",
+    }
+    try:
+        dups256 = {}
+        for ntype, kexpr in keys256.items():
+            rows = db.sql(
+                "SELECT COUNT(*) AS n FROM notifications a JOIN notifications b "
+                "ON b.user_id = a.user_id AND b.type = a.type AND b.id > a.id "
+                "AND (%s) = (%s) "
+                "AND abs(julianday(b.created_at) - julianday(a.created_at)) < (10.0 / 1440) "
+                "WHERE a.type = '%s' AND a.created_at >= '%s' AND b.created_at >= '%s'"
+                % (kexpr.replace("payload", "a.payload"), kexpr.replace("payload", "b.payload"),
+                   ntype, SINCE_256, SINCE_256))
+            dups256[ntype] = int((rows or [{}])[0].get("n") or 0)
+        check("#256 guard: no hourly reminder sent twice within 10 minutes (since the fix)",
+              sum(dups256.values()) == 0, str(dups256))
+    except Exception as e:
+        check("#256 guard: hourly reminder duplicates", False, str(e)[:200])

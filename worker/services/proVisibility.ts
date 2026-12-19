@@ -79,3 +79,41 @@ export function isListedDirectoryProRow(row: DirectoryProRow, stripeLive: boolea
     bio: row.bio,
   })
 }
+
+// ── #100: the Pro "Profile verified" badge, computed live ──────────
+// The badge is granted by autoApproveProBadge (db/queries.ts) when
+// the profile basics — name + business name + phone — are all
+// filled, and pro_profiles.verified_status stores that grant. The
+// stored value used to be trusted forever: remove the phone or the
+// business name later and the badge stayed. Like the Realtor side
+// (realtorSetupComplete), the badge is now DERIVED at payload time:
+// an 'approved' grant only shows while the basics that earned it are
+// still present. The stored row is untouched (admin history keeps
+// the grant); a payload can never show a stale badge.
+export function proBadgeMissing(input: {
+  full_name?: unknown; business_name?: unknown; phone?: unknown
+}): string[] {
+  const missing: string[] = []
+  if (!String(input.full_name ?? '').trim()) missing.push('name')
+  if (!String(input.business_name ?? '').trim()) missing.push('business name')
+  if (!String(input.phone ?? '').trim()) missing.push('phone')
+  return missing
+}
+
+export function proBadgeBasicsComplete(input: {
+  full_name?: unknown; business_name?: unknown; phone?: unknown
+}): boolean {
+  return proBadgeMissing(input).length === 0
+}
+
+export function liveProVerifiedStatus(row: {
+  verified_status?: unknown; verified_tier?: unknown
+  full_name?: unknown; business_name?: unknown; phone?: unknown
+}): { verified_status: string; verified_tier: number } {
+  const status = String(row.verified_status || 'none')
+  const tier = Number(row.verified_tier || 0)
+  if (status !== 'approved') return { verified_status: status, verified_tier: tier }
+  return proBadgeBasicsComplete(row)
+    ? { verified_status: 'approved', verified_tier: tier }
+    : { verified_status: 'none', verified_tier: 0 }
+}
