@@ -1691,3 +1691,34 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uid74)
         except Exception:
             pass
+
+    # ── #78: the two whole-JSON stores (notification preferences,
+    # realtor availability) and profile text are bounded now. A
+    # normal matrix/slots save works; an oversized blob is a clean
+    # 400 and nothing is stored.
+    try:
+        home_sess78 = _mint(db, fx, fx.home, "item78-home")
+        real_sess78 = _mint(db, fx, fx.realtor, "item78-realtor")
+        s, _, b, _ = api("PUT", "/notification-preferences", sess=home_sess78,
+                         body={"preferences": {"jobs": {"email": True, "in_app": False}}})
+        check("#78 guard: a normal preference matrix saves", s == 200, "got %d" % s)
+        s, _, b, _ = api("PUT", "/notification-preferences", sess=home_sess78,
+                         body={"preferences": {"blob": "x" * 500}})
+        check("#78 guard: an oversized preference blob is refused", s == 400, "got %d" % s)
+        rows78 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id='%s'" % fx.home)
+        check("#78 guard: the refused blob was not stored",
+              bool(rows78) and "blob" not in (rows78[0].get("matrix") or ""), str(rows78)[:120])
+        s, _, b, _ = api("PUT", "/realtor/availability", sess=real_sess78,
+                         body={"slots": {"mon": [{"start": "09:00", "end": "12:00"}]}})
+        check("#78 guard: a normal availability save works", s == 200, "got %d" % s)
+        s, _, b, _ = api("PUT", "/realtor/availability", sess=real_sess78,
+                         body={"slots": {"blob": "x" * 500}})
+        check("#78 guard: an oversized availability blob is refused", s == 400, "got %d" % s)
+    except Exception as e:
+        check("#78 guard: JSON stores are bounded", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM notification_preferences WHERE user_id='%s'" % fx.home)
+            db.sql("DELETE FROM realtor_availability WHERE realtor_id='%s'" % fx.realtor)
+        except Exception:
+            pass

@@ -11,6 +11,7 @@ import {
 import {
   summaryFor, titleFor, senderNameForConversation, senderPhotoForConversation, enrichQuoteAcceptedPayload,
 } from '../services/notify'
+import { isBoundedJson } from '../services/boundedJson'
 
 export const notificationsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 notificationsRouter.use('/notifications', sessionGuard)
@@ -133,6 +134,12 @@ notificationsRouter.get('/notification-preferences', async (c) => {
 // PUT /api/notification-preferences — update matrix.
 notificationsRouter.put('/notification-preferences', async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
-  await saveNotificationPreferences(c.env.DB, c.get('userId'), b.preferences ?? b ?? {})
+  const matrix = b.preferences ?? b ?? {}
+  // #78: the matrix used to be stored as arbitrary JSON — bound it to
+  // the small, shallow shape every real client sends.
+  if (!isBoundedJson(matrix, { maxDepth: 3 })) {
+    return c.json({ error: 'Notification preferences are too large or malformed.' }, 400)
+  }
+  await saveNotificationPreferences(c.env.DB, c.get('userId'), matrix)
   return c.json({ ok: true })
 })

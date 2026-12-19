@@ -3,6 +3,7 @@
 import { Hono } from 'hono'
 import type { Env, Vars } from '../types'
 import { sessionGuard } from '../middleware/sessionGuard'
+import { rateLimit } from '../middleware/rateLimit'
 import { getUserById } from '../db/queries'
 import { geocode } from '../services/geocode'
 import { fetchWithTimeout } from '../services/fetchTimeout'
@@ -27,9 +28,12 @@ const WEATHER_ICON: Record<number, string> = {
 }
 
 // GET /api/weather/week — 5-day forecast for the signed-in user's ZIP (or ?zip= override).
-weatherRouter.get('/weather/week', sessionGuard, async (c) => {
+weatherRouter.get('/weather/week', sessionGuard, rateLimit({ max: 60, windowMs: 60_000, key: 'weather-week' }), async (c) => {
   const zipParam = c.req.query('zip')
-  let zip = zipParam ? String(zipParam).trim() : null
+  // #78: the override used to go to the geocoder as raw text — only a
+  // real 5-digit ZIP (or ZIP+4) is accepted from it now.
+  let zip = zipParam ? zipFromAddress(String(zipParam)) : null
+  if (zipParam && !zip) return c.json({ error: 'That ZIP code does not look right.' }, 400)
   if (!zip) {
     const user = await getUserById(c.env.DB, c.get('userId'))
     zip = zipFromAddress(user?.address) || zipFromAddress(user?.full_name ? null : null)

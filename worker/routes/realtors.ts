@@ -11,6 +11,7 @@ import { isQaFixtureListing } from '../services/qaFixtures'
 import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
 import { resolveArea, validAreas } from '../services/areas'
 import { listedRealtorProfile, realtorSetupComplete } from '../services/listedGates'
+import { isBoundedJson } from '../services/boundedJson'
 import { distanceMiles, geocode } from '../services/geocode'
 import { fillMissingAreaGeo, missingGeoAreas, parseAreasGeo } from '../services/realtorAreasGeo'
 import { releaseMediaKeys } from '../services/orphanMedia'
@@ -547,7 +548,13 @@ realtorsRouter.get('/realtor/availability', sessionGuard, requireRole('realtor')
 
 realtorsRouter.put('/realtor/availability', sessionGuard, requireRole('realtor'), requireActiveSubscription, async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
-  await setRealtorAvailability(c.env.DB, c.get('userId'), b.slots ?? b ?? {})
+  const slots = b.slots ?? b ?? {}
+  // #78: availability was stored as arbitrary JSON — bound it like
+  // the notification-preference matrix.
+  if (!isBoundedJson(slots)) {
+    return c.json({ error: 'Availability is too large or malformed.' }, 400)
+  }
+  await setRealtorAvailability(c.env.DB, c.get('userId'), slots)
   return c.json({ ok: true })
 })
 

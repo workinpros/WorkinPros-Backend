@@ -2193,6 +2193,27 @@ export async function getProProfile(db: D1Database, userId: string) {
   ).bind(userId).first<any>()
 }
 
+// #78: profile text fields get the same bounded treatment as the
+// rest of the API — generous caps, sliced at this one write door so
+// every caller (app, site, admin) is bounded identically.
+const PRO_PROFILE_STRING_CAPS: Record<string, number> = {
+  business_name: 200, service_area_zip: 10, bio: 2000, license_no: 100,
+  logo_key: 300, banner_key: 300, contact: 500, visibility: 10,
+}
+const REALTOR_PROFILE_STRING_CAPS: Record<string, number> = {
+  headline: 200, bio: 2000, brokerage: 200, photo_key: 300, banner_key: 300,
+  contact: 500, website: 500, public_email: 200, public_phone: 50, visibility: 10,
+}
+
+function capProfileJson(value: unknown): string {
+  // JSON profile lists (categories, certifications, languages, areas):
+  // at most 100 entries, each a short string.
+  if (Array.isArray(value)) {
+    return JSON.stringify(value.slice(0, 100).map((v) => (typeof v === 'string' ? v.slice(0, 200) : v)))
+  }
+  return JSON.stringify(value)
+}
+
 export async function updateProProfile(db: D1Database, userId: string, fields: Record<string, unknown>): Promise<void> {
   const allowed = ['business_name', 'categories', 'service_area_zip', 'service_radius_mi', 'bio',
     'license_no', 'years_in_business', 'logo_key', 'banner_key', 'contact', 'visibility',
@@ -2201,7 +2222,10 @@ export async function updateProProfile(db: D1Database, userId: string, fields: R
   const sets: string[] = []; const args: unknown[] = []
   for (const k of allowed) {
     if (fields[k] === undefined) continue
-    sets.push(`${k} = ?`); args.push(jsonFields.has(k) ? JSON.stringify(fields[k]) : fields[k])
+    sets.push(`${k} = ?`)
+    if (jsonFields.has(k)) args.push(capProfileJson(fields[k]))
+    else if (typeof fields[k] === 'string' && PRO_PROFILE_STRING_CAPS[k]) args.push((fields[k] as string).slice(0, PRO_PROFILE_STRING_CAPS[k]))
+    else args.push(fields[k])
   }
   if (!sets.length) return
   sets.push('updated_at = ?'); args.push(nowIso(), userId)
@@ -2760,7 +2784,10 @@ export async function updateRealtorProfile(db: D1Database, userId: string, field
   for (const k of allowed) {
     if (fields[k] === undefined) continue
     sets.push(`${k} = ?`)
-    args.push(k === 'show_phone' ? (fields[k] ? 1 : 0) : jsonFields.includes(k) ? JSON.stringify(fields[k]) : fields[k])
+    if (k === 'show_phone') args.push(fields[k] ? 1 : 0)
+    else if (jsonFields.includes(k)) args.push(capProfileJson(fields[k]))
+    else if (typeof fields[k] === 'string' && REALTOR_PROFILE_STRING_CAPS[k]) args.push((fields[k] as string).slice(0, REALTOR_PROFILE_STRING_CAPS[k]))
+    else args.push(fields[k])
   }
   if (!sets.length) return
   sets.push('updated_at = ?'); args.push(nowIso(), userId)
