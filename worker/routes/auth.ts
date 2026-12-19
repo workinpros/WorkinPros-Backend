@@ -31,6 +31,7 @@ import {
   googleConfigured, nativeGoogleConfigured, buildAuthUrl, exchangeCode, fetchProfile, verifyGoogleIdToken,
 } from '../auth/google'
 import { readGoogleState, signGoogleState } from '../auth/googleState'
+import { agePromiseError } from '../auth/agePromise'
 import {
   appleNativeConfigured, appleWebConfigured, buildAppleAuthUrl, parseAppleFullName, parseAppleUserForm,
   readAppleState, signAppleState, verifyAppleIdentityToken,
@@ -217,7 +218,10 @@ authRouter.post('/register', rateLimit({ max: 5, windowMs: 60_000, key: 'registe
   }
   // The signup checkbox is "I am 18+ and accept…"; an explicit age_18
   // false can never ride along with it.
-  if (body.age_18 === false) return c.json({ error: 'You must be 18 or older to use WorkinPros.' }, 400)
+  // #71: the promise must be sent explicitly (combined checkbox or
+  // age_18 itself); an explicit false never rides along.
+  const ageErr71 = agePromiseError(body)
+  if (ageErr71) return c.json({ error: ageErr71 }, 400)
   if (role === 'realtor' && body.attest_authorized !== true) {
     return c.json({ error: 'Please confirm you are legally authorized to provide real estate services in your service areas.' }, 400)
   }
@@ -1742,6 +1746,8 @@ authRouter.post('/google/native', rateLimit({ max: 20, windowMs: 60_000, key: 'g
     if (body.accept_terms !== true || !legalVersion) {
       return c.json({ error: 'You must accept the current Terms of Service and Privacy Policy before signing up.' }, 400)
     }
+    const ageErr71n = agePromiseError(body)
+    if (ageErr71n) return c.json({ error: ageErr71n }, 400)
     const forced = await signupRoleForAffiliateReferral(c.env.DB, role, [
       body.representative_code, body.referral_code,
     ], readRepCookie(c.req.header('Cookie')))
@@ -2312,6 +2318,11 @@ authRouter.post('/apple/native', rateLimit({ max: 20, windowMs: 60_000, key: 'ap
   }
   const extraName = parseAppleFullName(body.full_name)
   if (extraName && !profile.name) profile = { ...profile, name: extraName }
+
+  if (mode === 'signup') {
+    const ageErr71a = agePromiseError(body)
+    if (ageErr71a) return c.json({ error: ageErr71a }, 400)
+  }
 
   const resolved = await resolveAppleAccount({
     env: c.env,

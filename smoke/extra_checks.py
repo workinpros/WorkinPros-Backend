@@ -1251,3 +1251,33 @@ def run(check, api, http, db, fx, ORIGIN):
               "status=%r loc=%r" % (st70b, loc70b[:160]))
     except Exception as e:
         check("#70 guard: sealed Google state", False, str(e)[:200])
+
+    # ── #71: the 18+ promise is required explicitly at signup. A
+    # register body with accept_terms but age_18:false is refused with
+    # the 18+ error, and one with neither field is refused outright;
+    # neither creates an account. (/auth/register is rate-limited
+    # 5/min per IP — this guard makes exactly 2 calls.)
+    em71a = "smoke71-false-" + fx.run + "@example.invalid"
+    em71b = "smoke71-none-" + fx.run + "@example.invalid"
+    try:
+        legal71 = read_live_legal_version() or "2026-12-14"
+        s71, _, b71, _ = api("POST", "/auth/register", body={
+            "role": "homeowner", "full_name": "Smoke 71", "email": em71a,
+            "password": "Str0ng!Passw0rd", "phone": "4015551234",
+            "legal_version": legal71, "accept_terms": True, "age_18": False})
+        check("#71 guard: explicit age_18 false refused at signup",
+              s71 == 400 and "18 or older" in str((b71 or {}).get("error") or ""),
+              "got %d %s" % (s71, str(b71)[:140]))
+        s71, _, b71, _ = api("POST", "/auth/register", body={
+            "role": "homeowner", "full_name": "Smoke 71", "email": em71b,
+            "password": "Str0ng!Passw0rd", "phone": "4015551234",
+            "legal_version": legal71})
+        check("#71 guard: missing 18+ promise refused at signup",
+              s71 == 400,
+              "got %d %s" % (s71, str(b71)[:140]))
+        rows71 = db.sql("SELECT COUNT(*) AS n FROM users WHERE email IN ('%s','%s')" % (em71a, em71b))
+        check("#71 guard: refused signups created no accounts",
+              bool(rows71) and int(rows71[0].get("n") or 0) == 0,
+              "n=%s" % (rows71[0].get("n") if rows71 else None))
+    except Exception as e:
+        check("#71 guard: 18+ promise required", False, str(e)[:200])
