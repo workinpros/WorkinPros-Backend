@@ -455,20 +455,6 @@ def run(check, api, http, db, fx, ORIGIN):
           s == 400 and "photo_key" in str(b.get("error", "")),
           "got %d %s" % (s, str(b)[:120]))
 
-    # ── #258: the Junk It detect route — whose unit tests the old
-    # hand-listed runner silently skipped for its whole life — stays
-    # mounted and validated: anonymous -> 401, a signed-in call with
-    # no photo_key -> 400. (The durable in-repo half of #258 is the
-    # glob-based runner + worker/testRunnerCoverage.test.ts.)
-    s, _, b, _ = api("POST", "/junk-it/detect", body={})
-    check("#258 guard: junk-it detect rejects anonymous calls",
-          s == 401, "got %d" % s)
-    sess258 = _mint(db, fx, fx.home, "item258-home")
-    s, _, b, _ = api("POST", "/junk-it/detect", sess=sess258, body={})
-    check("#258 guard: junk-it detect requires photo_key",
-          s == 400 and "photo_key" in str(b.get("error", "")),
-          "got %d %s" % (s, str(b)[:120]))
-
     # ── Guard: audit #1 (Apple WEB role chooser, shipped Dec 18 2026) ──
     # A multi-account Apple web sign-in issues the shared role ticket
     # (provider='apple'); POST /auth/apple/choose-role spends it once and
