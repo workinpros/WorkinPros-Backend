@@ -8,6 +8,7 @@ import { rateLimit } from '../middleware/rateLimit'
 import { requireActiveSubscription } from '../middleware/requireSubscription'
 import { createNotification } from '../services/notify'
 import { isQaFixtureListing } from '../services/qaFixtures'
+import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
 import { resolveArea, validAreas } from '../services/areas'
 import { distanceMiles, geocode } from '../services/geocode'
 import { fillMissingAreaGeo, missingGeoAreas, parseAreasGeo } from '../services/realtorAreasGeo'
@@ -114,17 +115,16 @@ realtorsRouter.get('/directory/realtors', async (c) => {
   const hasCenter = c.req.query('lat') !== undefined && c.req.query('lng') !== undefined
     && Number.isFinite(centerLat) && Number.isFinite(centerLng)
   const radiusMi = Number(c.req.query('radius_mi'))
-  const fetched = await listDirectoryRealtors(c.env.DB, {
-    limit: hasCenter ? 2000 : pageLimit + 1, offset: hasCenter ? 0 : pageOffset,
-  })
-  const sqlCount = fetched.length
-  const rows = (hasCenter ? fetched : fetched.slice(0, pageLimit))
-    .filter((r: any) => !isQaFixtureListing(`${r.full_name || ''} ${r.brokerage || ''}`, r.headline, r.account_email))
-  // Only real "City, ST" areas count (Gabriel, Nov 24): a realtor whose
-  // stored areas are all junk is not complete and drops out; invalid areas
-  // are stripped, and each valid area carries its geocoded point so the
-  // app can match homeowners searching that city.
-  const shaped = rows.map((r: any) => {
+  // #202: chunked scan (services/directoryScan) — the QA-fixture
+  // filter and the valid-areas shaping are the listing rule, applied
+  // while scanning, so a plain page fills with real Realtors and a
+  // center search considers up to 20,000 raw rows instead of 2,000.
+  const selectDirectoryRealtor = (r: any) => {
+    if (isQaFixtureListing(`${r.full_name || ''} ${r.brokerage || ''}`, r.headline, r.account_email)) return null
+    // Only real "City, ST" areas count (Gabriel, Nov 24): a realtor whose
+    // stored areas are all junk is not complete and drops out; invalid areas
+    // are stripped, and each valid area carries its geocoded point so the
+    // app can match homeowners searching that city.
     const areas = validAreas(jsonArr(r.areas_served))
     if (!areas.length) return null
     const geoAll = publicAreaPoints(areas, jsonArr(r.areas_geo))
@@ -139,10 +139,14 @@ realtorsRouter.get('/directory/realtors', async (c) => {
       // city has a stored center — never the home point.
       lat: geoAll[0]?.lat ?? null, lng: geoAll[0]?.lng ?? null,
     }
-  }).filter(Boolean)
-  if (!hasCenter) {
-    return c.json({ realtors: shaped, total: null, next_offset: sqlCount > pageLimit ? pageOffset + pageLimit : null })
   }
+  const fetchDirectoryChunk = (offset: number, limit: number) =>
+    listDirectoryRealtors(c.env.DB, { limit, offset })
+  if (!hasCenter) {
+    const scan = await scanDirectoryPage(fetchDirectoryChunk, selectDirectoryRealtor, pageOffset, pageLimit)
+    return c.json({ realtors: scan.rows, total: null, next_offset: scan.nextOffset })
+  }
+  const shaped = await scanDirectoryPool(fetchDirectoryChunk, selectDirectoryRealtor)
   const withDistance = (shaped as any[]).map((r) => ({
     ...r,
     distance_mi: r.areas_geo?.length

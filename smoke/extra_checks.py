@@ -997,3 +997,84 @@ def run(check, api, http, db, fx, ORIGIN):
                 db.sql("DELETE FROM notifications WHERE id = '%s'" % notif6)
         except Exception:
             pass
+
+    # ── Section E (#93/#94/#202): chunked directory scanning. ──────
+    # Plain pages and center (distance) pages are walked anonymously
+    # at limit=2: the walk must terminate, never repeat a person, and
+    # agree with a one-shot fetch — the exact next_offset bookkeeping
+    # the chunked scan promises. Read-only; nothing to clean up.
+    def _walk_e(path, key):
+        seen = []
+        offset = None
+        for _ in range(200):
+            q = path + ("&" if "?" in path else "?") + "limit=2"
+            if offset is not None:
+                q += "&offset=%d" % offset
+            s, _, b, _ = api("GET", q)
+            if s != 200:
+                return None, "status=%d" % s
+            seen += [r.get("id") for r in ((b or {}).get(key) or [])]
+            offset = (b or {}).get("next_offset")
+            if offset is None:
+                return seen, None
+        return None, "walk did not terminate"
+
+    def _oneshot_e(path, key):
+        s, _, b, _ = api("GET", path + ("&" if "?" in path else "?") + "limit=100")
+        if s != 200:
+            return None
+        return [r.get("id") for r in ((b or {}).get(key) or [])]
+
+    try:
+        walked_p, err_p = _walk_e("/directory/pros", "pros")
+        one_p = _oneshot_e("/directory/pros", "pros")
+        ok_p = (err_p is None and walked_p is not None and one_p is not None
+                and len(walked_p) == len(set(walked_p))
+                and (len(one_p) >= 100 or set(walked_p) == set(one_p)))
+        check("#93 guard: pro directory pages walk exactly (no repeats, no drops)",
+              ok_p, "err=%r walked=%r oneshot=%r" % (err_p, None if walked_p is None else len(walked_p),
+                                                    None if one_p is None else len(one_p)))
+    except Exception as e:
+        check("#93 guard: pro directory paging", False, str(e)[:200])
+
+    try:
+        walked_r, err_r = _walk_e("/directory/realtors", "realtors")
+        one_r = _oneshot_e("/directory/realtors", "realtors")
+        ok_r = (err_r is None and walked_r is not None and one_r is not None
+                and len(walked_r) == len(set(walked_r))
+                and (len(one_r) >= 100 or set(walked_r) == set(one_r)))
+        check("#202 guard: realtor directory pages walk exactly (no repeats, no drops)",
+              ok_r, "err=%r walked=%r oneshot=%r" % (err_r, None if walked_r is None else len(walked_r),
+                                                     None if one_r is None else len(one_r)))
+    except Exception as e:
+        check("#202 guard: realtor directory paging", False, str(e)[:200])
+
+    try:
+        walked_c, err_c = _walk_e("/directory/pros?lat=41.824&lng=-71.413", "pros")
+        one_c = _oneshot_e("/directory/pros?lat=41.824&lng=-71.413", "pros")
+        ok_c = (err_c is None and walked_c is not None and one_c is not None
+                and len(walked_c) == len(set(walked_c))
+                and (len(one_c) >= 100 or set(walked_c) == set(one_c)))
+        check("#94 guard: pro center search pages walk exactly (pool past the old cut)",
+              ok_c, "err=%r walked=%r oneshot=%r" % (err_c, None if walked_c is None else len(walked_c),
+                                                     None if one_c is None else len(one_c)))
+    except Exception as e:
+        check("#94 guard: pro center search paging", False, str(e)[:200])
+
+    # ── #259: the ID-column indexes exist in the live schema, ───────
+    # including the two the audit named (bookings→project, chat→booking).
+    try:
+        named259 = ("idx_bookings_project_id", "idx_conversations_booking_id",
+                    "idx_messages_sender_id", "idx_transactions_client_id",
+                    "idx_saved_pros_pro_id")
+        rows259 = db.sql("SELECT name FROM sqlite_master WHERE type = 'index' "
+                         "AND name IN (%s)" % ",".join("'%s'" % n for n in named259))
+        have259 = {r["name"] for r in rows259}
+        cnt259 = db.sql("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'index' "
+                        "AND substr(name, 1, 4) = 'idx_'")
+        n259 = cnt259[0]["n"] if cnt259 else 0
+        check("#259 guard: ID-column indexes are in the live schema",
+              have259 == set(named259) and n259 >= 71,
+              "named=%r idx_count=%r" % (sorted(have259), n259))
+    except Exception as e:
+        check("#259 guard: ID-column indexes", False, str(e)[:200])

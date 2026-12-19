@@ -9,6 +9,7 @@ import { readSessionToken, hashToken } from '../auth/session'
 import { distanceMiles, geocode, lookupZipPlace, publicZipCenter, reverseGeocode, suggestAddresses } from '../services/geocode'
 import { isLive } from '../services/stripe'
 import { isListedDirectoryProRow, isProDirectoryListed, liveProVerifiedStatus } from '../services/proVisibility'
+import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
 import { alertAdmins, createNotification } from '../services/notify'
 import { sendEmail } from '../services/email'
 import { mergeCategoryLists, parseCategoryList } from '../services/leadCategories'
@@ -257,18 +258,30 @@ prosRouter.get('/directory/pros', async (c) => {
   // lookup failed) still gets the wide net, filtered to that ZIP in SQL.
   const zipParam = String(c.req.query('zip') || '').trim()
   const zipOnly = !hasCenter && /^\d{5}$/.test(zipParam)
-  let rows = await listDirectoryPros(
+  // #93/#94: scan the raw pool in chunks (services/directoryScan),
+  // applying the one JS listing rule as we go. A plain page fills with
+  // listed Pros — next_offset is the raw offset of the first listed row
+  // that did not fit — and a center search considers up to 20,000 raw
+  // rows instead of the old 2,000 cut.
+  const fetchDirectoryChunk = (offset: number, limit: number) => listDirectoryPros(
     c.env.DB, c.req.query('category') || undefined, c.req.query('q') || undefined,
     {
       stripeLive,
-      limit: hasCenter || zipOnly ? 2000 : pageLimit + 1,
-      offset: hasCenter || zipOnly ? 0 : pageOffset,
+      limit,
+      offset,
       ...(zipOnly ? { zip: zipParam } : {}),
     },
   )
-  const sqlCount = rows.length
-  if (!hasCenter) rows = rows.slice(0, pageLimit)
-  rows = rows.filter((p: any) => isListedDirectoryProRow(p, stripeLive))
+  const selectListedPro = (p: any) => (isListedDirectoryProRow(p, stripeLive) ? p : null)
+  let rows: any[]
+  let plainNextOffset: number | null = null
+  if (hasCenter) {
+    rows = await scanDirectoryPool(fetchDirectoryChunk, selectListedPro)
+  } else {
+    const scan = await scanDirectoryPage(fetchDirectoryChunk, selectListedPro, pageOffset, pageLimit)
+    rows = scan.rows
+    plainNextOffset = scan.nextOffset
+  }
   // Self-healing geocode: do not block the listing response on external geocode latency.
   // Persist coords in the background so the next request benefits.
   const needGeo = (rows as any[])
@@ -332,7 +345,7 @@ prosRouter.get('/directory/pros', async (c) => {
   }
   let page = mapped
   let total: number | null = null
-  let nextOffset: number | null = sqlCount > pageLimit ? pageOffset + pageLimit : null
+  let nextOffset: number | null = plainNextOffset
   if (hasCenter) {
     const withDistance = mapped.map((p: any) => ({
       ...p,
