@@ -10,7 +10,7 @@ import {
   PLANS, type PlanKey, isLive, createCheckout, createPortal,
   isProductionEnv, stripeProductionBlockReason, stripeMode,
   cancelSubscription, verifyWebhook, webhookEventLivemodeAllowed, ensurePriceId, ensureCustomer,
-  createSubscriptionForElements, getSubscriptionState, createSetupIntent, setDefaultPaymentMethod,
+  createSubscriptionForElements, getSubscriptionState, resolvePlanForPriceId, createSetupIntent, setDefaultPaymentMethod,
   getPlanPricing, planPriceCents,
   listPaymentMethods, getSubscriptionDefaultPm, detachPaymentMethod, getPaymentMethodCustomer,
   resumeSubscription, createSubscriptionWithCard, cancelSubscriptionNow,
@@ -558,18 +558,30 @@ billingRouter.get('/billing/summary', async (c) => {
     try {
       const state = await getSubscriptionState(c.env, sub!.stripe_subscription_id)
       const cancelFlag = state.cancelAtPeriodEnd ? 1 : 0
+      // #232: the plan itself resyncs too — a missed webhook used to
+      // leave the wrong plan on the summary forever. The Stripe
+      // price is the truth; resolve it to one of our plans and heal
+      // the row (a pending switch that has now landed is cleared).
+      const resyncedPlan = state.priceId
+        ? await resolvePlanForPriceId(c.env, c.env.DB, state.priceId).catch(() => null)
+        : null
+      const planChanged = !!resyncedPlan && resyncedPlan !== sub!.plan
       if (
         state.status !== sub!.status
         || state.currentPeriodEnd !== sub!.current_period_end
         || cancelFlag !== (sub!.cancel_at_period_end ? 1 : 0)
+        || planChanged
       ) {
         await upsertSubscription(c.env.DB, {
-          user_id: c.get('userId'), plan: sub!.plan, status: state.status,
+          user_id: c.get('userId'), plan: planChanged ? resyncedPlan! : sub!.plan, status: state.status,
           stripe_customer_id: state.customerId ?? sub!.stripe_customer_id,
           stripe_subscription_id: sub!.stripe_subscription_id,
           current_period_end: state.currentPeriodEnd,
           cancel_at_period_end: cancelFlag,
         })
+        if (planChanged && sub!.pending_plan && sub!.pending_plan === resyncedPlan) {
+          await clearPendingPlanChange(c.env.DB, c.get('userId'))
+        }
         sub = await getSubscription(c.env.DB, c.get('userId'))
       }
     } catch (e) { console.error('[billing summary sync]', e) }

@@ -1908,3 +1908,17 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM transactions WHERE id IN ('%s','%s')" % (txa188, txc188))
         except Exception:
             pass
+
+    # ── #232: the billing summary resyncs the plan from Stripe on
+    # read (unit-tested against stubbed Stripe responses — a live
+    # guard cannot fake Stripe). Live half: the summary still
+    # answers cleanly for a current member after the change.
+    try:
+        pro_sess232 = _mint(db, fx, fx.pro, "item232-pro")
+        s, _, b, _ = api("GET", "/billing/summary", sess=pro_sess232)
+        sub232 = b.get("subscription") or {}
+        check("#232 guard: billing summary answers with the member plan",
+              s == 200 and sub232.get("plan") == "pro_monthly" and sub232.get("status") == "active",
+              "got %d plan=%s status=%s" % (s, sub232.get("plan"), sub232.get("status")))
+    except Exception as e:
+        check("#232 guard: billing summary healthy", False, str(e)[:200])

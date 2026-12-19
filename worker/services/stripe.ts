@@ -573,6 +573,20 @@ export function subPeriodEnd(sub: any): string | null {
   return ts ? new Date(ts * 1000).toISOString() : null
 }
 
+/** #232: which of our plans a Stripe Price belongs to, by amount +
+ *  recurring interval against each plan's CURRENT effective price
+ *  (the same comparison stripePriceMatchesPlan makes). Null when the
+ *  price matches no plan we sell — the caller then keeps its local
+ *  plan rather than guessing. */
+export async function resolvePlanForPriceId(
+  env: Env, db: D1Database, priceId: string,
+): Promise<PlanKey | null> {
+  for (const key of Object.keys(PLANS) as PlanKey[]) {
+    if (await stripePriceMatchesPlan(env, db, priceId, key)) return key
+  }
+  return null
+}
+
 // Fetch a subscription's current state (status + period end) after the client confirms payment.
 export async function getSubscriptionState(
   env: Env, subscriptionId: string,
@@ -584,6 +598,7 @@ export async function getSubscriptionState(
   clientSecret: string | null
   latestInvoiceId: string | null
   latestInvoiceAmountPaid: number | null
+  priceId: string | null
 }> {
   const res = await stripeFetch(
     `https://api.stripe.com/v1/subscriptions/${subscriptionId}` +
@@ -604,6 +619,10 @@ export async function getSubscriptionState(
     clientSecret,
     latestInvoiceId: typeof inv?.id === 'string' ? inv.id : null,
     latestInvoiceAmountPaid: typeof inv?.amount_paid === 'number' ? inv.amount_paid : null,
+    priceId: (() => {
+      const p = sub?.items?.data?.[0]?.price
+      return typeof p === 'string' ? p : (typeof p?.id === 'string' ? p.id : null)
+    })(),
   }
 }
 
