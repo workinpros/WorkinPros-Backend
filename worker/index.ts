@@ -215,15 +215,25 @@ app.use('*', async (c, next) => {
   if (c.env.WORKER_ENV !== 'local') {
     h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
   }
-  // Astro islands + theme/auth bootstrap in index.astro use small inline <script> tags.
-  // Bundles stay same-origin; Stripe Checkout loads from js.stripe.com.
-  // Styles need unsafe-inline for React style={{ }} until a nonce pipeline lands.
+  // #77 staged CSP tightening (Dec 19 2026). script-src: arbitrary
+  // inline scripts are no longer allowed — only the six inline
+  // blocks the built shells actually carry (theme bootstrap, Astro
+  // runtime, Meta pixel bootstrap, homepage redirect), pinned by
+  // sha256. The standing smoke guard re-verifies these hashes
+  // against the served pages on every run; if a site change alters
+  // an inline block, regenerate the hashes from the built dist in
+  // the same ship. img-src: no longer images-from-anywhere — same-
+  // origin media/assets, data:/blob: previews, and the Meta pixel
+  // beacon host only. style-src keeps 'unsafe-inline' for now
+  // (next stage): React style={{ }} attributes need it, and the
+  // shells' per-page <style> blocks change with every CSS edit, so
+  // that half waits for a hash/nonce pipeline in the site build.
   h.set('Content-Security-Policy',
     "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' https://js.stripe.com https://connect-js.stripe.com https://connect.facebook.net https://static.cloudflareinsights.com; " +
+    "script-src 'self' 'sha256-1f3U0QytbGwIl4vlZRzwJdTrN6I7qlAvDvNMqk48Y18=' 'sha256-eIXWvAmxkr251LJZkjniEK5LcPF3NkapbJepohwYRIc=' 'sha256-Ya0pUYrC7nM5Cn/056TyVuEiz6dFGrzmkWzgON0pF0U=' 'sha256-wBC0RF6I65vDnKkQBPGp04EOPnU0dbSGN6S8tHJ1s6o=' 'sha256-rINQs+tvnYYFDwu6nmH40dNmogv7IEcmYbatjxkHGhE=' 'sha256-9ocVIv9wES6Dp/FRHiv8Zo0dvyTY5+5aowhFH3uCaeI=' https://js.stripe.com https://connect-js.stripe.com https://connect.facebook.net https://static.cloudflareinsights.com; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
     "font-src 'self' https://fonts.gstatic.com; " +
-    "img-src 'self' data: blob: https:; " +
+    "img-src 'self' data: blob: https://www.facebook.com; " +
     "connect-src 'self' https://api.stripe.com https://m.stripe.network https://errors.stripe.com https://r.stripe.com https://connect-js.stripe.com https://api.open-meteo.com https://connect.facebook.net https://www.facebook.com https://facebook.com https://graph.facebook.com https://cloudflareinsights.com https://*.cloudflareinsights.com; " +
     "frame-src https://js.stripe.com https://hooks.stripe.com https://m.stripe.network https://connect-js.stripe.com https://www.facebook.com https://web.facebook.com https://business.facebook.com https://*.facebook.com; " +
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; " +
