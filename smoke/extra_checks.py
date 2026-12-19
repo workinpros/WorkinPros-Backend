@@ -438,7 +438,7 @@ def run(check, api, http, db, fx, ORIGIN):
         db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, bio, logo_key, visibility) "
                "VALUES ('%s','Harbor Roofing','[\"Roofing\"]','02908','Real bio','lg98.png','live')" % gid98)
         db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
-               "VALUES ('smoke98sub-%s','%s','pro_monthly','sub_stub_98_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               "VALUES ('smoke98sub-%s','%s','pro_monthly','sub_guard_98_%s','active','2099-01-01T00:00:00.000Z','stripe')"
                % (fx.run, gid98, fx.run))
         db.sql("INSERT INTO saved_pros (homeowner_id, pro_id) VALUES ('%s','%s')" % (fx.home, gid98))
         s, _, b, _ = api("GET", "/saved-pros", sess=home_sess)
@@ -1648,7 +1648,7 @@ def run(check, api, http, db, fx, ORIGIN):
         db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, bio, visibility) "
                "VALUES ('%s','Smoke74 Co','[\"Plumbing\"]','02903','Real bio','live')" % uid74)
         db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
-               "VALUES ('smoke74sub-%s','%s','pro_monthly','sub_stub_74_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               "VALUES ('smoke74sub-%s','%s','pro_monthly','sub_guard_74_%s','active','2099-01-01T00:00:00.000Z','stripe')"
                % (fx.run, uid74, fx.run))
         sess74 = _mint(db, fx, uid74, "item74-pro")
         png74 = _b64_74.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -1737,7 +1737,7 @@ def run(check, api, http, db, fx, ORIGIN):
         db.sql("INSERT INTO realtor_profiles (user_id, brokerage, areas_served, headline, visibility) "
                "VALUES ('%s','Smoke88 Brokerage','[\"Providence, RI\"]','Retired headline','live')" % uid88)
         db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
-               "VALUES ('smoke88sub-%s','%s','realtor_monthly','sub_stub_88_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               "VALUES ('smoke88sub-%s','%s','realtor_monthly','sub_guard_88_%s','active','2099-01-01T00:00:00.000Z','stripe')"
                % (fx.run, uid88, fx.run))
         s, _, b, _ = api("GET", "/directory/realtors?limit=100")
         cards = {r.get("id"): r for r in b.get("realtors", [])} if s == 200 else {}
