@@ -21,6 +21,7 @@ import {
 } from '../services/documents'
 import { readDocumentPdfLink, signDocumentPdfLink } from '../services/documentPdfLink'
 import { isBlockedEitherDirection } from '../services/blocks'
+import { docSendRecipientAllowed, recordDocSendRecipient } from '../services/docSendCap'
 
 export const documentsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 
@@ -532,6 +533,17 @@ documentsRouter.post('/documents/:id/send', requireRole('pro'), requireActiveSub
     return c.json({ error: 'Add a customer (or an outside email/phone) before sending.' }, 400)
   }
 
+  // #69: one Pro can send branded documents to at most 50 DIFFERENT outside
+  // email addresses per day (the 20/min send limiter above still applies).
+  const outsideEmail = !doc.customer_user_id && doc.customer_email
+    ? String(doc.customer_email).trim().toLowerCase() : null
+  if (outsideEmail && !(await docSendRecipientAllowed(c.env.DB, doc.pro_id, outsideEmail, todayUtc()))) {
+    return c.json({
+      error: "You've reached today's limit of 50 different outside email addresses for document sends. You can send to new customers again tomorrow.",
+      code: 'doc_send_daily_cap',
+    }, 429)
+  }
+
   const number = await assignNumber(c.env.DB, doc.pro_id, doc.kind)
   const sentDate = todayUtc()
   const dueDate = doc.kind === 'invoice' ? (doc.due_date || addDays(sentDate, doc.due_days ?? 7)) : doc.due_date
@@ -553,6 +565,9 @@ documentsRouter.post('/documents/:id/send', requireRole('pro'), requireActiveSub
     .bind(number, dueDate, tokenHash, tokenHash ? publicTokenExpiry() : null, token, doc.id)
     .run()
   if ((sentClaim.meta?.changes ?? 0) !== 1) return c.json({ error: 'This document was already sent.' }, 409)
+
+  // #69: the send went out — remember this outside address for today's cap.
+  if (outsideEmail) await recordDocSendRecipient(c.env.DB, doc.pro_id, outsideEmail, todayUtc()).catch(() => {})
 
   // Remember the tax rate for next time.
   await c.env.DB
