@@ -38,6 +38,15 @@ export const AASA_PATHS = [
   '/realtor-schedule',
   '/realtor-listings',
   '/post-project',
+  // p478 (#5): email-linked pages the app already routes — claim
+  // them so those links open the app instead of the website.
+  // '/pricing' and '/signup/complete' stay website-only on purpose.
+  '/realtor-clients',
+  '/realtor-transactions',
+  '/property-owner-dashboard',
+  '/dashboard',
+  '/realtor-dashboard',
+  '/notification-preferences',
 ] as const
 
 export function isAppAssociationPath(pathname: string): boolean {

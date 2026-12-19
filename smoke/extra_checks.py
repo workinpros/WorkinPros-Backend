@@ -919,3 +919,22 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM messages WHERE id = '%s'" % msg159)
         except Exception:
             pass
+
+    # ── #5: the association file claims the email-linked pages the
+    # app already routes, so those links open the app instead of the
+    # website. /pricing and /signup/complete stay website-only.
+    try:
+        st5, _, raw5, _ = http("GET", ORIGIN + "/.well-known/apple-app-site-association", follow=True)
+        doc5 = json.loads(raw5.decode("utf-8", "replace"))
+        details5 = ((doc5.get("applinks") or {}).get("details") or [])
+        paths5 = details5[0].get("paths") if details5 else []
+        want5 = ["/realtor-clients", "/realtor-transactions", "/property-owner-dashboard",
+                 "/dashboard", "/realtor-dashboard", "/notification-preferences"]
+        check("#5 guard: association file claims the email-linked app pages",
+              st5 == 200 and all(p in paths5 for p in want5),
+              "status=%d missing=%r" % (st5, [p for p in want5 if p not in paths5]))
+        check("#5 guard: pricing and signup-complete stay website-only",
+              "/pricing" not in paths5 and "/signup/complete" not in paths5,
+              "claimed=%r" % ([p for p in ("/pricing", "/signup/complete") if p in paths5],))
+    except Exception as e:
+        check("#5 guard: app association paths", False, str(e)[:200])

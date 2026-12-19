@@ -48,6 +48,15 @@ test('association JSON uses a real Team ID and SHA-256, never a placeholder', as
   assert.ok(ready.applinks.details[0].paths.includes('/signup'))
   assert.equal(ready.applinks.details[0].paths.some((p) => p.startsWith('/signup/')), false)
   assert.ok(ready.applinks.details[0].paths.includes('/login'))
+  // p478 (#5): the email-linked pages the app already routes are
+  // claimed, so their links open the app instead of the website.
+  const claimed: readonly string[] = ready.applinks.details[0].paths
+  for (const p of ['/realtor-clients', '/realtor-transactions', '/property-owner-dashboard', '/dashboard', '/realtor-dashboard', '/notification-preferences']) {
+    assert.ok(claimed.includes(p), p)
+  }
+  // /pricing and /signup/complete stay website-only on purpose.
+  assert.equal(claimed.includes('/pricing'), false)
+  assert.equal(claimed.includes('/signup/complete'), false)
 
   const apple = associationJson(ready)
   assert.equal(apple.headers.get('content-type'), 'application/json')
