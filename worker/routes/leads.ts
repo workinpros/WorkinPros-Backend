@@ -9,7 +9,7 @@ import { boundingBox, distanceMiles, geocode } from '../services/geocode'
 import { shapeLeadForPro } from '../services/leadPrivacy'
 import { categoryMatchKey, mergeCategoryLists, parseCategoryList, renamedServiceName, resolveMatchCategories } from '../services/leadCategories'
 import {
-  listOpenProjects, getProjectById, getUserById, getLeadPreferences, saveLeadPreferences,
+  listAllOpenProjects, getProjectById, getUserById, getLeadPreferences, saveLeadPreferences,
   getProProfile, updateUserProfile,
   listSavedLeadIds, listSavedLeads, saveLeadBookmark, unsaveLeadBookmark, updateSavedLeadNote,
   listRealtorIdsPreferringPro, quoteStatsForProjects, userRolesByIds, listQuotesForProject,
@@ -210,18 +210,19 @@ leadsRouter.get('/', requireActiveSubscription, async (c) => {
   if (radiusActive && center) bbox = boundingBox(center, distanceMi!)
 
   const [openRows, blockedIds, savedIdList, serviceRows] = await Promise.all([
-    listOpenProjects(c.env.DB, {
+    // p449 (audit C12/122): the old default cut the feed to the 200
+    // newest box rows BEFORE trade/distance filtering, so older
+    // matching jobs vanished; the Dec widening raised the cap to
+    // 5,000. #122 (Dec 19): the cap is gone — listAllOpenProjects
+    // walks the whole candidate pool in keyset chunks, so trade
+    // matching and true distance refine over EVERY matching job
+    // and the total below counts them all.
+    listAllOpenProjects(c.env.DB, {
       category,
       minBudgetCents: minBudget,
       hasPhotos: q.has_photos === '1',
       postedToday: q.posted === 'today',
       bbox,
-      // p449 (audit C12/122): the old default cut the feed to the 200
-      // newest box rows BEFORE trade/distance filtering, so older
-      // matching jobs vanished. The net is far wider now and the
-      // category/budget/photo filters run in SQL; trade matching and
-      // true distance still refine in memory over that wider net.
-      limit: 5000,
     }),
     listBlockedCounterpartIds(c.env.DB, proId),
     listSavedLeadIds(c.env.DB, proId),

@@ -869,6 +869,9 @@ export interface LeadFilters {
   /** Candidate cap (default 200). Text search passes a wider net so its
    *  total reflects every match, not just the newest 200. */
   limit?: number
+  /** Keyset cursor (#122): the (created_at, id) of the last row of the
+   *  previous chunk — the next chunk is strictly older. */
+  cursor?: { createdAt: string; id: string }
 }
 
 export async function listOpenProjects(db: D1Database, f: LeadFilters): Promise<ProjectRow[]> {
@@ -889,9 +892,34 @@ export async function listOpenProjects(db: D1Database, f: LeadFilters): Promise<
     where.push('projects.lat BETWEEN ? AND ? AND projects.lng BETWEEN ? AND ?')
     args.push(f.bbox.minLat, f.bbox.maxLat, f.bbox.minLng, f.bbox.maxLng)
   }
-  const sql = `SELECT projects.* FROM projects WHERE ${where.join(' AND ')} ORDER BY projects.created_at DESC LIMIT ?`
+  if (f.cursor) {
+    where.push('(projects.created_at < ? OR (projects.created_at = ? AND projects.id < ?))')
+    args.push(f.cursor.createdAt, f.cursor.createdAt, f.cursor.id)
+  }
+  const sql = `SELECT projects.* FROM projects WHERE ${where.join(' AND ')} ORDER BY projects.created_at DESC, projects.id DESC LIMIT ?`
   const { results } = await db.prepare(sql).bind(...args, f.limit ?? 200).all<ProjectRow>()
   return results ?? []
+}
+
+/** #122: EVERY open project matching the SQL-side filters, walked in
+ *  keyset chunks of 1,000 — the feed's in-memory trade/distance
+ *  filtering then sees the whole pool, so no matching job is cut by
+ *  an arbitrary newest-N cap and the feed's total is honest. The
+ *  50,000-row stop is a runaway guard, far past any real market. */
+export async function listAllOpenProjects(
+  db: D1Database, f: Omit<LeadFilters, 'limit' | 'cursor'>,
+): Promise<ProjectRow[]> {
+  const PAGE = 1000
+  const CAP = 50_000
+  const out: ProjectRow[] = []
+  let cursor: { createdAt: string; id: string } | undefined
+  for (;;) {
+    const page = await listOpenProjects(db, { ...f, limit: PAGE, cursor })
+    out.push(...page)
+    if (page.length < PAGE || out.length >= CAP) return out
+    const last = page[page.length - 1]
+    cursor = { createdAt: last.created_at, id: last.id }
+  }
 }
 
 function startOfTodayIso(): string {

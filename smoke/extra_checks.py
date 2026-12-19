@@ -1803,3 +1803,38 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uid115)
         except Exception:
             pass
+
+    # ── #122: the Leads feed walks the WHOLE candidate pool —
+    # 1,005 planted jobs at the fixture point (past the old 1,000
+    # chunk and the feed's former caps) must all count in `total`,
+    # and the oldest one must be reachable on the last page.
+    try:
+        from datetime import datetime as _dt122, timedelta as _td122
+        base122 = _dt122(2025, 6, 1)
+        ids122 = []
+        for chunk122 in range(0, 1005, 100):
+            vals122 = []
+            for i122 in range(chunk122, min(chunk122 + 100, 1005)):
+                pid122 = "smoke122-p%04d-%s" % (i122, fx.run)
+                ids122.append(pid122)
+                ts122 = (base122 + _td122(seconds=i122)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+                vals122.append("('%s','%s','Smoke122 job %d','x','Plumbing',64.8378,-147.7164,'[]','open','%s')"
+                               % (pid122, fx.home, i122, ts122))
+            db.sql("INSERT INTO projects (id, owner_id, title, description, category, lat, lng, photo_keys, status, created_at) VALUES "
+                   + ",".join(vals122))
+        pro_sess122 = _mint(db, fx, fx.pro, "item122-pro")
+        s, _, b, _ = api("GET", "/leads?limit=1", sess=pro_sess122)
+        total122 = b.get("total", 0) if s == 200 else 0
+        check("#122 guard: feed total counts past the old caps",
+              s == 200 and total122 >= 1005, "total=%s" % total122)
+        s, _, b, _ = api("GET", "/leads?limit=200&offset=%d" % max(0, total122 - 200), sess=pro_sess122)
+        page_ids122 = [r.get("id") for r in b.get("leads", [])] if s == 200 else []
+        check("#122 guard: the oldest planted job is reachable on the last page",
+              ids122[0] in page_ids122, "page tail=%s" % (page_ids122[-3:],))
+    except Exception as e:
+        check("#122 guard: leads pool walk", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM projects WHERE id LIKE 'smoke122-%%-%s'" % fx.run)
+        except Exception:
+            pass
