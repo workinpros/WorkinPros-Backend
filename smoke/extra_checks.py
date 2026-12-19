@@ -2125,12 +2125,12 @@ def run(check, api, http, db, fx, ORIGIN):
         s, _, b, _ = api("GET", "/directory/pros?q=jose+nunez")
         check("#91 guard: unaccented search finds José Núñez",
               s == 200 and any(pp.get("id") == uidSC for pp in b.get("pros", [])), "got %d" % s)
-        db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status) "
-               "VALUES ('smokesearch-bk-%s','quote','smokesearch-src','%s','%s','completed')" % (fx.run, fx.home, uidSC))
         for i in (1, 2, 3):
+            db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status) "
+                   "VALUES ('smokesearch-bk%d-%s','quote','smokesearch-src','%s','%s','completed')" % (i, fx.run, fx.home, uidSC))
             db.sql("INSERT INTO reviews (id, booking_id, author_id, target_id, direction, rating, comment, is_published, published_at) "
-                   "VALUES ('smokesearch-rv%d-%s','smokesearch-bk-%s','%s','%s','hw_to_pro',5,'Great',1,'2026-12-0%dT00:00:00.000Z')"
-                   % (i, fx.run, fx.run, fx.home, uidSC, i))
+                   "VALUES ('smokesearch-rv%d-%s','smokesearch-bk%d-%s','%s','%s','hw_to_pro',5,'Great',1,'2026-12-0%dT00:00:00.000Z')"
+                   % (i, fx.run, i, fx.run, fx.home, uidSC, i))
         s, _, b, _ = api("GET", "/pros/" + uidSC)
         check("#99 guard: profile carries the true reviews_total",
               s == 200 and b.get("reviews_total") == 3 and len(b.get("reviews", [])) == 3,
