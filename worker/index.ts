@@ -226,14 +226,19 @@ app.use('*', async (c, next) => {
   // an inline block, regenerate the hashes from the built dist in
   // the same ship. img-src: no longer images-from-anywhere — same-
   // origin media/assets, data:/blob: previews, and the Meta pixel
-  // beacon host only. style-src keeps 'unsafe-inline' for now
-  // (next stage): React style={{ }} attributes need it, and the
-  // shells' per-page <style> blocks change with every CSS edit, so
-  // that half waits for a hash/nonce pipeline in the site build.
+  // beacon host only. Stage 2 (Dec 19 2026): style-src also drops
+  // 'unsafe-inline' — the site build externalizes every inline
+  // <style> block into content-named files under /_astro/ (see
+  // scripts/externalize-inline-styles.mjs in the website repo) and
+  // the five React runtime <style> blocks became imported .css
+  // files, so elements need only 'self' + the fonts host. React
+  // style={{ }} ATTRIBUTES cannot be hashed or filed; they are
+  // covered by the deliberate style-src-attr 'unsafe-inline'
+  // carve-out (attributes only — elements stay locked).
   h.set('Content-Security-Policy',
     "default-src 'self'; " +
     "script-src 'self' 'sha256-1f3U0QytbGwIl4vlZRzwJdTrN6I7qlAvDvNMqk48Y18=' 'sha256-eIXWvAmxkr251LJZkjniEK5LcPF3NkapbJepohwYRIc=' 'sha256-Ya0pUYrC7nM5Cn/056TyVuEiz6dFGrzmkWzgON0pF0U=' 'sha256-wBC0RF6I65vDnKkQBPGp04EOPnU0dbSGN6S8tHJ1s6o=' 'sha256-rINQs+tvnYYFDwu6nmH40dNmogv7IEcmYbatjxkHGhE=' 'sha256-9ocVIv9wES6Dp/FRHiv8Zo0dvyTY5+5aowhFH3uCaeI=' https://js.stripe.com https://connect-js.stripe.com https://connect.facebook.net https://static.cloudflareinsights.com; " +
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; " +
     "font-src 'self' https://fonts.gstatic.com; " +
     "img-src 'self' data: blob: https://www.facebook.com; " +
     "connect-src 'self' https://api.stripe.com https://m.stripe.network https://errors.stripe.com https://r.stripe.com https://connect-js.stripe.com https://api.open-meteo.com https://connect.facebook.net https://www.facebook.com https://facebook.com https://graph.facebook.com https://cloudflareinsights.com https://*.cloudflareinsights.com; " +
