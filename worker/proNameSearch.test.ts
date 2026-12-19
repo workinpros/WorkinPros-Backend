@@ -45,12 +45,13 @@ interface SeedOpts {
   ratingCount?: number
   subscription?: string
   bio?: string
+  email?: string
 }
 
 function makeDb() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY, full_name TEXT, phone TEXT, status TEXT, lat REAL, lng REAL);
+    CREATE TABLE users (id TEXT PRIMARY KEY, full_name TEXT, email TEXT, phone TEXT, status TEXT, lat REAL, lng REAL);
     CREATE TABLE pro_profiles (
       user_id TEXT PRIMARY KEY, business_name TEXT, categories TEXT,
       service_area_zip TEXT, bio TEXT, avg_rating REAL, rating_count INTEGER,
@@ -66,8 +67,8 @@ function makeDb() {
     id: string, fullName: string, business: string,
     cats: string[] = ['General handyman'], opts: SeedOpts = {},
   ) => {
-    sqlite.prepare('INSERT INTO users (id, full_name, status) VALUES (?, ?, ?)')
-      .run(id, fullName, opts.status ?? 'active')
+    sqlite.prepare('INSERT INTO users (id, full_name, email, status) VALUES (?, ?, ?, ?)')
+      .run(id, fullName, opts.email ?? id + '@gmail.com', opts.status ?? 'active')
     sqlite.prepare(
       `INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip,
          avg_rating, rating_count, visibility, bio, created_at)
@@ -255,7 +256,7 @@ test('an exact filler name the route will drop does not suppress the fallback', 
   {
     // QA fixture carrying the filler as a whole word.
     const { db, seed } = makeDb()
-    seed('smoke', 'Paula Reed', 'Smoke Pro Plumbing', ['Plumbing'])
+    seed('smoke', 'Paula Reed', 'Smoke Pro Plumbing', ['Plumbing'], { email: 'smoke@example.invalid' })
     seed('professional', 'Pat Lee', 'Professional Plumbing', ['Plumbing'])
     assert.deepEqual(await listedIds(db, 'Pro Plumbing', false), ['professional'])
   }

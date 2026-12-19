@@ -115,7 +115,7 @@ realtorsRouter.get('/directory/realtors', async (c) => {
   })
   const sqlCount = fetched.length
   const rows = (hasCenter ? fetched : fetched.slice(0, pageLimit))
-    .filter((r: any) => !isQaFixtureListing(`${r.full_name || ''} ${r.brokerage || ''}`, r.headline))
+    .filter((r: any) => !isQaFixtureListing(`${r.full_name || ''} ${r.brokerage || ''}`, r.headline, r.account_email))
   // Only real "City, ST" areas count (Gabriel, Nov 24): a realtor whose
   // stored areas are all junk is not complete and drops out; invalid areas
   // are stripped, and each valid area carries its geocoded point so the

@@ -57,6 +57,7 @@ async function directoryListedForPro(env: Env, userId: string, categories?: unkn
     fullName: user.full_name,
     serviceAreaZip: prof.service_area_zip,
     accountStatus: user.status,
+    email: user.email,
     stripeLive: isLive(env),
     subscriptionStatus: sub?.status,
     subscriptionPeriodEnd: sub?.current_period_end,

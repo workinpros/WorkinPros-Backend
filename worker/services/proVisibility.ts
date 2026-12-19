@@ -24,6 +24,8 @@ export type ProDirectoryInput = {
   subscriptionStatus?: string | null
   subscriptionPeriodEnd?: string | null
   bio?: string | null
+  /** #102: the account email — fixture detection keys on it, never the name. */
+  email?: string | null
 }
 
 /**
@@ -36,7 +38,7 @@ export function isProDirectoryListed(input: ProDirectoryInput): boolean {
   if (String(input.accountStatus || 'active') !== 'active') return false
   if (input.visibility !== 'live') return false
   const name = String(input.businessName || input.fullName || '').trim()
-  if (isQaFixtureListing(name, input.bio)) return false
+  if (isQaFixtureListing(name, input.bio, input.email)) return false
   const cats = proCategoryList(input.categories)
   const zip = String(input.serviceAreaZip || '').trim()
   if (!cats.length || !name || zip.length < 5) return false
@@ -57,6 +59,7 @@ export interface DirectoryProRow {
   service_area_zip?: string | null
   sub_status?: string | null
   bio?: string | null
+  account_email?: string | null
 }
 
 /**
@@ -77,6 +80,7 @@ export function isListedDirectoryProRow(row: DirectoryProRow, stripeLive: boolea
     stripeLive,
     subscriptionStatus: row.sub_status,
     bio: row.bio,
+    email: row.account_email,
   })
 }
 

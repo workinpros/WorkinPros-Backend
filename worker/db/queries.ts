@@ -2615,7 +2615,7 @@ export async function listDirectoryPros(
                 ORDER BY ph.sort, ph.created_at LIMIT 1) AS cover_key,
               (SELECT COUNT(*) FROM profile_photos ph2 WHERE ph2.pro_id = pp.user_id) AS photo_count,
               (SELECT COUNT(*) FROM bookings bk WHERE bk.pro_id = pp.user_id AND bk.status = 'completed') AS jobs_completed,
-              ${person}.full_name, ${person}.lat, ${person}.lng, ${person}.phone AS badge_phone,
+              ${person}.full_name, ${person}.lat, ${person}.lng, ${person}.phone AS badge_phone, ${person}.email AS account_email,
               ${subStatus} AS sub_status`
     const from = `FROM pro_profiles pp
        JOIN users u ON u.id = pp.user_id
@@ -2638,7 +2638,7 @@ export async function listDirectoryPros(
            SELECT pp.user_id, pp.business_name, pp.categories, pp.service_area_zip, pp.bio,
                   pp.avg_rating, pp.rating_count, pp.logo_key, pp.banner_key, pp.verified_status,
                   pp.verified_tier, pp.years_in_business, pp.created_at,
-                  u.full_name, u.lat, u.lng, u.phone, CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END AS sub_status,
+                  u.full_name, u.lat, u.lng, u.phone, u.email, CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END AS sub_status,
                   ${rawProNameSql()} AS pro_flat_name_0,
                   ${rawProSearchSql()} AS pro_flat_search_0
            ${from}
@@ -2810,7 +2810,7 @@ export async function listDirectoryRealtors(db: D1Database, opts: { limit?: numb
   const { results } = await db.prepare(
     `SELECT rp.user_id, rp.headline, rp.brokerage, rp.specialties, rp.areas_served, rp.areas_geo,
             rp.years_experience, rp.photo_key, rp.view_count,
-            u.full_name
+            u.full_name, u.email AS account_email
      FROM realtor_profiles rp
      JOIN users u ON u.id = rp.user_id
      JOIN subscriptions sub ON sub.user_id = rp.user_id

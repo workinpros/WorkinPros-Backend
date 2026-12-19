@@ -56,9 +56,17 @@ test('incomplete profiles stay out of the public directory', () => {
 
 test('obvious QA fixture names are not public listings', () => {
   assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Pay Plumbing' }), false)
-  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Verify Plumbing' }), false)
   assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'gjhgjh' }), false)
-  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Smoke Plumbing' }), false)
+})
+
+test('#102: fixture detection keys on the account email, not name words', () => {
+  // A test-domain account is a fixture whatever its business is called.
+  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Verify Plumbing', email: 'qa@example.invalid' }), false)
+  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Smoke Plumbing', email: 'smoke@workinpros.demo' }), false)
+  // A real business whose name contains verify / smoke stays listed.
+  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Verify Plumbing', email: 'owner@verifyplumbing.com' }), true)
+  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Smoke Plumbing', email: 'smokeplumbing@gmail.com' }), true)
+  assert.equal(isProDirectoryListed({ ...LISTED, businessName: 'Verify Plumbing' }), true)
 })
 
 test('add-role mints a representative account and still rejects admin', () => {

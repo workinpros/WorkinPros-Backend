@@ -647,3 +647,42 @@ def run(check, api, http, db, fx, ORIGIN):
               sum(dups256.values()) == 0, str(dups256))
     except Exception as e:
         check("#256 guard: hourly reminder duplicates", False, str(e)[:200])
+
+    # ── #102: test accounts are detected by email domain, not by
+    # words in the business name. A guard-made listed Pro named
+    # "Verify Home Services" on a normal email must open; a Pro on a
+    # test-domain email must not, whatever it is called.
+    gid102a = "smoke102pro-" + fx.run
+    gid102b = "smoke102test-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, phone, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Verify Owner','401-555-0111','active','2026-01-01T00:00:00.000Z')"
+               % (gid102a, "smoke102-" + fx.run + "@guard.checks.dev"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, visibility) "
+               "VALUES ('%s','Verify Home Services','[\"Roofing\"]','02908','live')" % gid102a)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke102sub-%s','%s','pro_monthly','sub_stub_102_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, gid102a, fx.run))
+        s, _, b, _ = api("GET", "/pros/" + gid102a)
+        check("#102 guard: real business named Verify Home Services stays listed",
+              s == 200, "got %d" % s)
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, phone, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Regular Owner','401-555-0112','active','2026-01-01T00:00:00.000Z')"
+               % (gid102b, "smoke102t-" + fx.run + "@example.invalid"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, visibility) "
+               "VALUES ('%s','Regular Plumbing Co','[\"Plumbing\"]','02908','live')" % gid102b)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke102tsub-%s','%s','pro_monthly','sub_stub_102t_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, gid102b, fx.run))
+        s, _, b, _ = api("GET", "/pros/" + gid102b)
+        check("#102 guard: test-domain account stays hidden despite a normal name",
+              s == 404, "got %d" % s)
+    except Exception as e:
+        check("#102 guard: test-account detection by email", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM subscriptions WHERE user_id IN ('%s','%s')" % (gid102a, gid102b))
+            db.sql("DELETE FROM pro_profiles WHERE user_id IN ('%s','%s')" % (gid102a, gid102b))
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (gid102a, gid102b))
+        except Exception:
+            pass

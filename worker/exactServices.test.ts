@@ -158,7 +158,7 @@ function d1(sqlite: DatabaseSync) {
 function directoryDb() {
   const sqlite = new DatabaseSync(':memory:')
   sqlite.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY, full_name TEXT, phone TEXT, status TEXT, lat REAL, lng REAL);
+    CREATE TABLE users (id TEXT PRIMARY KEY, full_name TEXT, email TEXT, phone TEXT, status TEXT, lat REAL, lng REAL);
     CREATE TABLE pro_profiles (
       user_id TEXT PRIMARY KEY, business_name TEXT, categories TEXT,
       service_area_zip TEXT, bio TEXT, avg_rating REAL, rating_count INTEGER,
