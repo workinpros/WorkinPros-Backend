@@ -856,3 +856,36 @@ def run(check, api, http, db, fx, ORIGIN):
                 db.sql("DELETE FROM realtor_listings WHERE id = '%s'" % lid203)
         except Exception:
             pass
+
+    # ── #172: the language plumbing. A person's language rides in
+    # their notification preferences; saving it persists, and a
+    # later partial save (the #182 merge) does not wipe it. The
+    # original prefs row is restored exactly in the finally.
+    sess172 = None
+    orig172 = "no-row"
+    try:
+        sess172 = _mint(db, fx, fx.realtor, "item172-realtor")
+        row172 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+        orig172 = row172[0][0] if row172 else "no-row"
+        s1, _, b1, _ = api("PUT", "/notification-preferences", sess=sess172, body={"language": "es"})
+        g1 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+        m1 = json.loads(g1[0][0]) if g1 else {}
+        check("#172 guard: a saved language persists in the preferences",
+              s1 == 200 and m1.get("language") == "es", "status=%d lang=%r" % (s1, m1.get("language")))
+        s2, _, b2, _ = api("PUT", "/notification-preferences", sess=sess172,
+                           body={"toggles": {"t_messages": True}})
+        g2 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+        m2 = json.loads(g2[0][0]) if g2 else {}
+        check("#172 guard: a partial save does not wipe the language",
+              s2 == 200 and m2.get("language") == "es", "status=%d lang=%r" % (s2, m2.get("language")))
+    except Exception as e:
+        check("#172 guard: language preference plumbing", False, str(e)[:200])
+    finally:
+        try:
+            if orig172 == "no-row":
+                db.sql("DELETE FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+            else:
+                db.sql("UPDATE notification_preferences SET matrix = '%s' WHERE user_id = '%s'"
+                       % (orig172.replace("'", "''"), fx.realtor))
+        except Exception:
+            pass

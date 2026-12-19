@@ -10,6 +10,7 @@ import {
   getConversation, getProProfile,
 } from '../db/queries'
 import { sendEmail, actionEmail } from './email'
+import { languageOfPrefs, localizedText, type KnownLang } from './messageCatalog'
 import { sendExpoPush } from './push'
 import { log } from './log'
 import { expirationEmailCopy } from './junkIt'
@@ -161,7 +162,7 @@ const SUMMARY: Record<string, string> = {
   junk_it_not_chosen: 'The homeowner chose another pro for a Junk It job.',
 }
 
-export function summaryFor(type: string, payload: Record<string, unknown> = {}): string {
+export function summaryFor(type: string, payload: Record<string, unknown> = {}, lang: KnownLang = 'en'): string {
   if (type === 'job_reminder') {
     // p449 (audit C16/126): a reminder must read like a reminder on
     // email, SMS, and push alike -- never 'Booking confirmed'.
@@ -266,7 +267,8 @@ export function summaryFor(type: string, payload: Record<string, unknown> = {}):
       ? `${amount} in affiliate commissions is now available to withdraw.`
       : SUMMARY.affiliate_commission_available
   }
-  return SUMMARY[type] ?? 'You have a new WorkinPros notification.'
+  // #172: a translated summary wins; English is the fallback.
+  return localizedText('summary', type, lang) ?? SUMMARY[type] ?? 'You have a new WorkinPros notification.'
 }
 
 const TITLE: Record<string, string> = {
@@ -339,7 +341,7 @@ const TITLE: Record<string, string> = {
   estimate_declined: 'Estimate declined',
 }
 
-export function titleFor(type: string, payload: Record<string, unknown> = {}): string {
+export function titleFor(type: string, payload: Record<string, unknown> = {}, lang: KnownLang = 'en'): string {
   if (type === 'message_received') {
     const sender = typeof payload.sender_name === 'string' ? payload.sender_name.trim() : ''
     return sender ? `New message from ${sender}` : 'New message'
@@ -349,7 +351,8 @@ export function titleFor(type: string, payload: Record<string, unknown> = {}): s
     const owner = typeof payload.owner_name === 'string' ? payload.owner_name.trim() : ''
     return owner ? `${owner} accepted your quote` : TITLE.quote_accepted
   }
-  return TITLE[type] ?? 'Update'
+  // #172: a translated title wins; English is the fallback.
+  return localizedText('title', type, lang) ?? TITLE[type] ?? 'Update'
 }
 
 /** Fill homeowner name + conversation thread for quote_accepted notifications. */
@@ -618,8 +621,8 @@ function pageUrl(env: Env, kind: string, role: string): string {
 // #178: an email's subject names the thing that happened — the same
 // specific title the notification itself carries — never a bare
 // 'WorkinPros'. titleFor's last-resort 'Update' gets words too.
-export function emailSubjectFor(type: string, payload: Record<string, unknown> = {}): string {
-  const t = titleFor(type, payload)
+export function emailSubjectFor(type: string, payload: Record<string, unknown> = {}, lang: KnownLang = 'en'): string {
+  const t = titleFor(type, payload, lang)
   return t === 'Update' ? 'Your WorkinPros update' : t
 }
 
@@ -1119,6 +1122,8 @@ export async function createNotification(
 ): Promise<void> {
   const prefs = await getNotificationPreferences(env.DB, userId)
   const channels = channelsFor(prefs, type)
+  // #172: the recipient's language, resolved once for every channel.
+  const lang = languageOfPrefs(prefs)
 
   // Persist display names and deep-link ids so the Notifications tab is actionable.
   let enrichedPayload: Record<string, unknown> = { ...payload }
@@ -1208,7 +1213,7 @@ export async function createNotification(
       // its iOS badge, and the notification id so the push_log rows
       // (Step 12) tie back to the notification they delivered.
       const badge = await countUnreadNotifications(env.DB, userId).catch(() => undefined)
-      await sendExpoPush(env, userId, titleFor(type, enrichedPayload), summaryFor(type, enrichedPayload), deep, {
+      await sendExpoPush(env, userId, titleFor(type, enrichedPayload, lang), summaryFor(type, enrichedPayload, lang), deep, {
         notificationId: channels.in_app ? notifId : undefined,
         badge,
       })
@@ -1234,7 +1239,7 @@ export async function createNotification(
     await sendEmail(env, {
       to: user.email,
       subject: 'Your WorkinPros subscription price is changing',
-      text: summaryFor(type, enrichedPayload),
+      text: summaryFor(type, enrichedPayload, lang),
     })
     return
   }
@@ -1253,7 +1258,7 @@ export async function createNotification(
         ? pageUrl(env, 'quickjobs', user.role)
         : pageUrl(env, 'dashboard', user.role)
     const ctaLabel = focusId ? 'View lead & quote' : 'Open WorkinPros'
-    await sendEmail(env, actionEmail(user.email, emailSubjectFor(type, enrichedPayload), titleFor(type, enrichedPayload), summaryFor(type, enrichedPayload),
+    await sendEmail(env, actionEmail(user.email, emailSubjectFor(type, enrichedPayload, lang), titleFor(type, enrichedPayload, lang), summaryFor(type, enrichedPayload, lang),
       ctaLabel, ctaUrl))
     return
   }
@@ -1266,7 +1271,7 @@ export async function createNotification(
     await sendEmail(env, actionEmail(user.email, content.subject, content.heading, content.body,
       content.ctaLabel, content.ctaUrl))
   } else {
-    await sendEmail(env, actionEmail(user.email, emailSubjectFor(type, enrichedPayload), '', summaryFor(type, enrichedPayload),
+    await sendEmail(env, actionEmail(user.email, emailSubjectFor(type, enrichedPayload, lang), '', summaryFor(type, enrichedPayload, lang),
       'Open WorkinPros', pageUrl(env, 'dashboard', user.role)))
   }
 }
