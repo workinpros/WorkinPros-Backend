@@ -4661,7 +4661,7 @@ export async function adminOpsSnapshot(db: D1Database) {
        JOIN subscriptions s ON s.user_id = rr.referred_user_id
        WHERE s.status IN ('active', 'trialing')`),
     db.prepare(
-      `SELECT status, amount_cents, release_at, payment_at, created_at, hold_days
+      `SELECT status, amount_cents, release_at, payment_at, created_at, hold_days, billing_period_start
        FROM representative_commissions`,
     ).all<{
       status: string
@@ -4670,6 +4670,7 @@ export async function adminOpsSnapshot(db: D1Database) {
       payment_at: string | null
       created_at: string | null
       hold_days: number | null
+      billing_period_start: string | null
     }>(),
     db.prepare(
       `SELECT 'signup' AS kind,
@@ -8260,10 +8261,11 @@ export async function representativeCommissionTotals(db: D1Database, representat
         COALESCE(SUM(CASE WHEN status = 'failed' THEN amount_cents ELSE 0 END), 0) AS failed_cents,
         COALESCE(SUM(CASE WHEN status IN ('reversed','canceled') THEN amount_cents ELSE 0 END), 0) AS reversed_cents,
         COALESCE(SUM(CASE WHEN status = 'processing' THEN amount_cents ELSE 0 END), 0) AS processing_cents,
-        COALESCE(SUM(CASE WHEN status NOT IN ('reversed','canceled') THEN amount_cents ELSE 0 END), 0) AS earned_cents
+        COALESCE(SUM(CASE WHEN status NOT IN ('reversed','canceled')
+            AND (billing_period_start IS NULL OR billing_period_start <= ?) THEN amount_cents ELSE 0 END), 0) AS earned_cents
      FROM representative_commissions
      WHERE representative_id = ?`,
-  ).bind(nowIsoValue, nowIsoValue, monthStartIso(), representativeId).first<any>()
+  ).bind(nowIsoValue, nowIsoValue, monthStartIso(), nowIsoValue, representativeId).first<any>()
   return {
     pending_cents: Number(row?.pending_cents || 0),
     available_cents: Number(row?.available_cents || 0),

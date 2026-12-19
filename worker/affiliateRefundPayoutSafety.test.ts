@@ -58,6 +58,8 @@ function openDb() {
       platform_amount_cents INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL,
       payout_id TEXT,
+      billing_period_start TEXT,
+      billing_period_end TEXT,
       failed_reason TEXT,
       paid_at TEXT,
       reversed_at TEXT,

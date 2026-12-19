@@ -87,6 +87,7 @@ export function walletBalances(
     payment_at?: string | null
     created_at?: string | null
     hold_days?: number | null
+    billing_period_start?: string | null
   }>,
   nowMs: number,
 ) {
@@ -102,7 +103,12 @@ export function walletBalances(
     else if (bucket === 'available') available += amount
     else if (bucket === 'paid') paid += amount
     else if (bucket === 'reversed') reversed += amount
-    if (bucket !== 'reversed') earned += amount
+    // #242: 'earned' counts only slices whose billing period has
+    // begun — a yearly payment's future monthly slices exist as
+    // rows on day one but are not earnings yet.
+    const periodStart = row.billing_period_start ? Date.parse(row.billing_period_start) : NaN
+    const begun = !Number.isFinite(periodStart) || periodStart <= nowMs
+    if (bucket !== 'reversed' && begun) earned += amount
   }
   return {
     pending_cents: pending,

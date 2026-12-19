@@ -1953,3 +1953,38 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uid235)
         except Exception:
             pass
+
+    # ── #242: affiliate "earned" counts only slices whose billing
+    # period has begun — a yearly plan's future monthly slices are
+    # rows on day one but are not earnings yet. One paid commission
+    # whose period began (10000) and one whose period starts in
+    # 2099 (30000): lifetime earned must read 10000, not 40000.
+    uid242 = "smoke242-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','representative','%s','x','y','Smoke242 Rep','active','2026-01-01T00:00:00.000Z')"
+               % (uid242, uid242 + "@guard.checks.dev"))
+        db.sql("INSERT INTO representatives (user_id, referral_code, status) "
+               "VALUES ('%s','SMK242%s','active')" % (uid242, fx.run))
+        db.sql("INSERT INTO representative_commissions (id, representative_id, service_provider_id, stripe_invoice_id, amount_cents, platform_amount_cents, status, billing_period_start, billing_period_end, paid_at) "
+               "VALUES ('smoke242-c1-%s','%s','%s','in_smoke242a%s',10000,0,'paid','2020-01-01T00:00:00.000Z','2020-02-01T00:00:00.000Z','2020-01-02T00:00:00.000Z')"
+               % (fx.run, uid242, fx.pro, fx.run))
+        db.sql("INSERT INTO representative_commissions (id, representative_id, service_provider_id, stripe_invoice_id, amount_cents, platform_amount_cents, status, billing_period_start, billing_period_end, paid_at) "
+               "VALUES ('smoke242-c2-%s','%s','%s','in_smoke242b%s',30000,0,'paid','2099-01-01T00:00:00.000Z','2099-02-01T00:00:00.000Z','2020-01-02T00:00:00.000Z')"
+               % (fx.run, uid242, fx.pro, fx.run))
+        sess242 = _mint(db, fx, uid242, "item242-rep")
+        s, _, b, _ = api("GET", "/representative/me", sess=sess242)
+        ov242 = b.get("overview", {}) if s == 200 else {}
+        check("#242 guard: earned counts only begun billing periods",
+              s == 200 and ov242.get("lifetime_earned_cents") == 10000,
+              "got %d earned=%s" % (s, ov242.get("lifetime_earned_cents")))
+    except Exception as e:
+        check("#242 guard: affiliate earned by period", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM representative_commissions WHERE representative_id='%s'" % uid242)
+            db.sql("DELETE FROM representatives WHERE user_id='%s'" % uid242)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid242)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid242)
+        except Exception:
+            pass
