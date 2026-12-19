@@ -965,7 +965,7 @@ def run(check, api, http, db, fx, ORIGIN):
             if s0 == 200:
                 break
             time.sleep(3)
-        db.sql("UPDATE notifications SET read_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') "
+        db.sql("UPDATE notifications SET read_at = strftime('%%Y-%%m-%%dT%%H:%%M:%%fZ','now') "
                "WHERE user_id = '%s' AND type = 'message_received' AND read_at IS NULL "
                "AND json_extract(payload, '$.conversation_id') = '%s'" % (fx.pro, fx.convo))
         s2, _, b2, _ = api("POST", "/conversations/%s/messages" % fx.convo, sess=sess6h,
