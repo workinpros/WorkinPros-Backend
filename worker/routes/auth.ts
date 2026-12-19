@@ -30,6 +30,7 @@ import { readRepCookie } from './representative'
 import {
   googleConfigured, nativeGoogleConfigured, buildAuthUrl, exchangeCode, fetchProfile, verifyGoogleIdToken,
 } from '../auth/google'
+import { readGoogleState, signGoogleState } from '../auth/googleState'
 import {
   appleNativeConfigured, appleWebConfigured, buildAppleAuthUrl, parseAppleFullName, parseAppleUserForm,
   readAppleState, signAppleState, verifyAppleIdentityToken,
@@ -1869,7 +1870,7 @@ authRouter.get('/google', async (c) => {
   }
   const nonce = generateToken()
   // Use "none" when login has no role so the callback can detect multi-account emails.
-  const state = `${nonce}.${safeRole || 'none'}.${mode}`
+  const state = await signGoogleState(c.env, { n: nonce, r: safeRole || 'none', m: mode })
   // CSRF: store the nonce in a short-lived cookie and compare on callback.
   const secure = cookieSecure(c)
   c.header('Set-Cookie',
@@ -1909,7 +1910,15 @@ authRouter.get('/google', async (c) => {
 authRouter.get('/google/callback', async (c) => {
   const code = c.req.query('code')
   const state = c.req.query('state') ?? ''
-  const [nonce, roleRaw, modeRaw] = state.split('.')
+  // #70: the state is HMAC-sealed (auth/googleState) — role/mode are
+  // trusted only after the signature verifies, exactly like Apple's.
+  const sealed = await readGoogleState(c.env, state)
+  if (!sealed) {
+    return c.redirect('/login?error=' + encodeURIComponent('Sign-in could not be verified. Please try again.'))
+  }
+  const nonce = sealed.n
+  const roleRaw = sealed.r
+  const modeRaw = sealed.m
   let hasExplicitRole = isPublicRegisterRole(roleRaw)
   let role = (hasExplicitRole ? roleRaw : 'homeowner') as Role
   const mode = modeRaw === 'signup' ? 'signup' : 'login'

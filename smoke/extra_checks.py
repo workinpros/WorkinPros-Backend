@@ -1207,3 +1207,47 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (u63pw, u63soc))
         except Exception:
             pass
+
+    # ── #70: Google web sign-in state is HMAC-sealed. A forged state
+    # (valid shape, wrong signature) whose nonce MATCHES the CSRF
+    # cookie must still be refused with the verification error — under
+    # the old unsigned format it would have passed the cookie check
+    # and ridden its tampered role/mode into the callback.
+    try:
+        import urllib.request as _ur70
+        import urllib.error as _ue70
+        import base64 as _b64_70
+
+        class _NoRedirect70(_ur70.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
+        payload70 = json.dumps({"n": "smoke70nonce", "r": "realtor", "m": "signup",
+                                "t": int(time.time() * 1000)}).encode()
+        data70 = _b64_70.urlsafe_b64encode(payload70).decode().rstrip("=")
+        forged70 = data70 + "." + ("a" * 64)
+        opener70 = _ur70.build_opener(_NoRedirect70)
+
+        def _callback70(state):
+            req = _ur70.Request(
+                ORIGIN + "/api/auth/google/callback?code=fake&state=" + urllib.parse.quote(state, safe=""),
+                headers={"User-Agent": "Mozilla/5.0 WorkinProsSmoke",
+                         "Cookie": "pp_oauth_state=smoke70nonce"})
+            try:
+                with opener70.open(req, timeout=20) as resp:
+                    return resp.status, resp.headers.get("Location") or ""
+            except _ue70.HTTPError as e:
+                return e.code, e.headers.get("Location") or ""
+
+        st70, loc70 = _callback70(forged70)
+        check("#70 guard: forged sealed state refused at verification",
+              st70 in (301, 302, 303, 307, 308)
+              and "Sign-in%20could%20not%20be%20verified" in loc70.replace("+", "%20"),
+              "status=%r loc=%r" % (st70, loc70[:160]))
+        st70b, loc70b = _callback70("smoke70nonce.realtor.signup")
+        check("#70 guard: old unsigned state format refused",
+              st70b in (301, 302, 303, 307, 308)
+              and "Sign-in%20could%20not%20be%20verified" in loc70b.replace("+", "%20"),
+              "status=%r loc=%r" % (st70b, loc70b[:160]))
+    except Exception as e:
+        check("#70 guard: sealed Google state", False, str(e)[:200])
