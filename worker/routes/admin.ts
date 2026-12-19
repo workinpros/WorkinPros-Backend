@@ -239,7 +239,7 @@ adminRouter.get('/site-health', requireAnyAdminPerm, async (c) => {
 // ── Plan pricing (admin-set, applies platform-wide) ──
 const EDITABLE_PLANS: PlanKey[] = ['pro_monthly', 'realtor_monthly']
 
-// GET /admin/site-settings — owner-facing knobs (support contact, trials, maintenance, signups).
+// GET /admin/site-settings — owner-facing knobs (support contact, maintenance, signups).
 adminRouter.get('/site-settings', requireAdminPerm('site_settings'), async (c) => {
   const settings = await getSiteSettings(c.env.DB)
   return c.json({ settings, stripe_live: isLive(c.env) })
@@ -252,28 +252,12 @@ adminRouter.put('/site-settings', requireAdminPerm('site_settings'), async (c) =
     const patch: Parameters<typeof updateSiteSettings>[1] = {}
     if ('support_email' in b) patch.support_email = b.support_email
     if ('support_phone' in b) patch.support_phone = b.support_phone
-    if ('trial_days_pro_monthly' in b) patch.trial_days_pro_monthly = Number(b.trial_days_pro_monthly)
-    if ('trial_days_realtor_monthly' in b) patch.trial_days_realtor_monthly = Number(b.trial_days_realtor_monthly)
-    if ('trial_until_pro_monthly' in b) {
-      patch.trial_until_pro_monthly = b.trial_until_pro_monthly == null || b.trial_until_pro_monthly === ''
-        ? null
-        : String(b.trial_until_pro_monthly)
-    }
-    if ('trial_until_realtor_monthly' in b) {
-      patch.trial_until_realtor_monthly = b.trial_until_realtor_monthly == null || b.trial_until_realtor_monthly === ''
-        ? null
-        : String(b.trial_until_realtor_monthly)
-    }
     if ('signups_enabled' in b) patch.signups_enabled = !!b.signups_enabled
     if ('maintenance_mode' in b) patch.maintenance_mode = !!b.maintenance_mode
     if ('maintenance_message' in b) patch.maintenance_message = b.maintenance_message
     const settings = await updateSiteSettings(c.env.DB, patch)
     await logAdminAction(c.env.DB, c.get('userId'), 'update_site_settings', 'site', 'settings',
       JSON.stringify({
-        trial_pro: settings.trial_days_pro_monthly,
-        trial_until_pro: settings.trial_until_pro_monthly,
-        trial_realtor: settings.trial_days_realtor_monthly,
-        trial_until_realtor: settings.trial_until_realtor_monthly,
         signups: settings.signups_enabled,
         maintenance: settings.maintenance_mode,
       }))

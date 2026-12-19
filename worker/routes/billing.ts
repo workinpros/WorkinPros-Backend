@@ -25,7 +25,6 @@ import { getPaymentPeriodByExternalPaymentId } from '../db/queries'
 import { chargeRefundReversesCommission, resolveRefundCommissionLink } from '../services/representative'
 import { syncRepresentativeConnectFromAccountUpdated } from '../services/affiliateConnect'
 import { syncAffiliatePayoutFromTransfer } from '../services/affiliateWithdraw'
-import { getPlanTrial, trialPeriodEndIso } from '../services/siteSettings'
 import { releaseProSignupPaymentForStripeStatus, releaseProSignupPaymentIfEntitled } from '../services/proSignupPayment'
 import { publicOrigin } from '../services/origin'
 import {
@@ -132,7 +131,6 @@ billingRouter.get('/billing/config', async (c) => {
     error: block,
     plans: Object.fromEntries(Object.entries(pricing).map(([k, v]) => [k, {
       price_cents: v.price_cents, interval: v.interval, label: v.label,
-      trial_days: v.trial_days, trial_until: v.trial_until, trial_mode: v.trial_mode,
     }])),
   })
 })
@@ -162,22 +160,16 @@ billingRouter.post('/billing/create-subscription', requireRole('pro', 'realtor')
         await releaseProSignupPaymentIfEntitled(c.env, user.id)
         return c.json({ error: 'You already have an active subscription. Use Billing to manage it.' }, 409)
       }
-      const trial = await getPlanTrial(c.env.DB, plan)
-      const days = trial.active ? trial.days : (PLANS[plan].interval === 'year' ? 365 : 30)
-      const periodEnd = trialPeriodEndIso(trial, days)
+      const days = PLANS[plan].interval === 'year' ? 365 : 30
+      const periodEnd = new Date(Date.now() + days * 86_400_000).toISOString()
       await upsertSubscription(c.env.DB, {
-        user_id: user.id, plan, status: trial.active ? 'trialing' : 'active',
+        user_id: user.id, plan, status: 'active',
         stripe_customer_id: 'cus_stub',
         stripe_subscription_id: 'sub_stub_' + user.id.slice(0, 8), current_period_end: periodEnd,
       })
       await recordBillingEvent(c.env.DB, { user_id: user.id, type: 'stub.activated', amount_cents: await planPriceCents(c.env.DB, plan) })
       await releaseProSignupPaymentIfEntitled(c.env, user.id)
-      return c.json({
-        live: false, activated: true,
-        trial_days: trial.active ? trial.days : 0,
-        trial_until: trial.until,
-        trial_mode: trial.mode,
-      })
+      return c.json({ live: false, activated: true })
     }
 
     const existing = await getSubscription(c.env.DB, user.id)
@@ -250,9 +242,8 @@ billingRouter.post('/billing/create-subscription', requireRole('pro', 'realtor')
         email: user.email, name: user.full_name, customerId: existing?.stripe_customer_id,
       })
       const priceId = await ensurePriceId(c.env, c.env.DB, plan)
-      const trial = await getPlanTrial(c.env.DB, plan)
       const { subscriptionId, clientSecret, status, payment_kind } = await createSubscriptionForElements(
-        c.env, { customerId, priceId, trial,
+        c.env, { customerId, priceId,
           idempotencyKey: `wp-elements-${user.id}-${plan}-${priceId}-${existing?.stripe_subscription_id || 'none'}` },
       )
       if (!clientSecret) {
@@ -269,9 +260,6 @@ billingRouter.post('/billing/create-subscription', requireRole('pro', 'realtor')
         client_secret: clientSecret,
         publishable_key: c.env.STRIPE_PUBLISHABLE_KEY,
         payment_kind,
-        trial_days: trial.active ? trial.days : 0,
-        trial_until: trial.until,
-        trial_mode: trial.mode,
       })
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Stripe billing failed'
@@ -416,7 +404,6 @@ billingRouter.post('/billing/subscribe', requireRole('pro', 'realtor'),
           email: user.email, name: user.full_name, customerId: sub?.stripe_customer_id,
         })
         : sub?.stripe_customer_id
-      const trial = await getPlanTrial(c.env.DB, plan)
       const signupPayment = user.role === 'pro' && !!user.pro_signup_payment_required
       // Dec 16, inside the claim and BEFORE Checkout: a returning
       // customer old cancelled Stripe id is cleared, so the new
@@ -446,7 +433,6 @@ billingRouter.post('/billing/subscribe', requireRole('pro', 'realtor'),
         cancelUrl: signupPayment
           ? `${baseUrl(c)}/billing?canceled=1`
           : `${baseUrl(c)}/pricing?canceled=1`,
-        trial,
         idempotencyKey: `wp-checkout-${user.id}-${plan}-${priceId || 'stub'}-${sub?.stripe_subscription_id || 'none'}`,
       })
       // Pre-create a pending subscription row so summary reflects intent.
@@ -478,17 +464,16 @@ billingRouter.post('/billing/stub-activate', requireRole('pro', 'realtor'), asyn
   const existingSub = await getSubscription(c.env.DB, user.id)
   const plan: PlanKey = chosen ?? ((existingSub?.plan && PLANS[existingSub.plan as PlanKey])
     ? existingSub.plan as PlanKey : planForRole(user.role))
-  const trial = await getPlanTrial(c.env.DB, plan)
-  const days = trial.active ? trial.days : (PLANS[plan].interval === 'year' ? 365 : 30)
-  const periodEnd = trialPeriodEndIso(trial, days)
+  const days = PLANS[plan].interval === 'year' ? 365 : 30
+  const periodEnd = new Date(Date.now() + days * 86_400_000).toISOString()
   await upsertSubscription(c.env.DB, {
-    user_id: user.id, plan, status: trial.active ? 'trialing' : 'active',
+    user_id: user.id, plan, status: 'active',
     stripe_customer_id: 'cus_stub',
     stripe_subscription_id: 'sub_stub_' + user.id.slice(0, 8), current_period_end: periodEnd,
   })
   await recordBillingEvent(c.env.DB, { user_id: user.id, type: 'stub.activated', amount_cents: await planPriceCents(c.env.DB, plan) })
   await releaseProSignupPaymentIfEntitled(c.env, user.id)
-  if (!trial.active) {
+  {
     const amount = await planPriceCents(c.env.DB, plan)
     await processPaidInvoiceForRepresentative(c.env, {
       id: `in_stub_${user.id.slice(0, 8)}`,
@@ -500,12 +485,7 @@ billingRouter.post('/billing/stub-activate', requireRole('pro', 'realtor'), asyn
       period_end: Math.floor(Date.parse(periodEnd) / 1000),
     })
   }
-  return c.json({
-    ok: true,
-    trial_days: trial.active ? trial.days : 0,
-    trial_until: trial.until,
-    trial_mode: trial.mode,
-  })
+  return c.json({ ok: true })
 })
 
 // POST /api/billing/apple-verify { apple_transaction_jws | apple_transaction }

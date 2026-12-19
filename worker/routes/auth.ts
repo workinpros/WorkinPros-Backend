@@ -70,7 +70,7 @@ import { getPaymentPeriodByExternalPaymentId } from '../db/queries'
 import { applyPaidPeriod, recordStripePaidPeriod } from '../services/subscriptionEvents'
 import { processPaidInvoiceForRepresentative } from '../services/repCommission'
 import { publicOrigin } from '../services/origin'
-import { assertSignupsOpen, getPlanTrial } from '../services/siteSettings'
+import { assertSignupsOpen } from '../services/siteSettings'
 import { log } from '../services/log'
 import { holdPaidSignup } from '../services/pendingSignup'
 import { deletePersonAccount } from '../services/accountDeletion'
@@ -394,7 +394,6 @@ authRouter.post('/signup-checkout', rateLimit({ max: 5, windowMs: 60_000, key: '
   const origin = publicOrigin(c.env, c.req.url)
   const successUrl = `${origin}/signup/complete?session_id={CHECKOUT_SESSION_ID}`
   const cancelUrl = `${origin}/signup?payment=canceled`
-  const trial = await getPlanTrial(c.env.DB, plan)
   if (!isLive(c.env)) {
     if (isProductionEnv(c.env)) {
       return c.json({ error: 'Billing is not configured for production.', live: false }, 503)
@@ -402,7 +401,7 @@ authRouter.post('/signup-checkout', rateLimit({ max: 5, windowMs: 60_000, key: '
     await c.env.DB.prepare('UPDATE pending_signups SET requested_plan = ? WHERE id = ?')
       .bind(plan, pending.id).run()
     const checkout = await createCheckout(c.env, {
-      plan, email: pending.email, successUrl, cancelUrl, trial,
+      plan, email: pending.email, successUrl, cancelUrl,
     })
     return c.json({ url: checkout.url, live: false })
   }
@@ -423,7 +422,7 @@ authRouter.post('/signup-checkout', rateLimit({ max: 5, windowMs: 60_000, key: '
     }
     const priceId = await ensurePriceId(c.env, c.env.DB, plan)
     const checkout = await createCheckout(c.env, {
-      plan, priceId, email: pending.email, successUrl, cancelUrl, trial,
+      plan, priceId, email: pending.email, successUrl, cancelUrl,
       metadata: { pending_signup_id: pending.id, kind: 'held_signup' },
       idempotencyKey: `wp-held-checkout-${pending.id}-${plan}-${priceId}`,
     })

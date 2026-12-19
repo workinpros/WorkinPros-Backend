@@ -5,7 +5,6 @@
 import type { Env } from '../types'
 import { getAppConfig, setAppConfig, deleteAppConfig } from '../db/queries'
 import { log } from './log'
-import { getPlanTrial, stripeSubscriptionTrialParams, type TrialOffer } from './siteSettings'
 import { affiliateTransferIdempotencyKey, hasRealConnectAccount, safeBankLast4 } from './affiliatePayoutAccount'
 import { invoiceIdFromInvoicePayments } from './representative'
 import { fetchWithTimeout } from './fetchTimeout'
@@ -186,21 +185,14 @@ export async function getPlanPricing(
   default_price_cents: number
   interval: string
   label: string
-  trial_days: number
-  trial_until: string | null
-  trial_mode: TrialOffer['mode']
 }>> {
   const out: any = {}
   for (const key of Object.keys(PLANS) as PlanKey[]) {
-    const trial = await getPlanTrial(db, key)
     out[key] = {
       price_cents: await planPriceCents(db, key),
       default_price_cents: PLANS[key].price_cents,
       interval: PLANS[key].interval,
       label: PLANS[key].label,
-      trial_days: trial.active ? trial.days : 0,
-      trial_until: trial.until,
-      trial_mode: trial.mode,
     }
   }
   return out
@@ -544,10 +536,9 @@ export async function deleteStripeCustomer(env: Env, customerId: string): Promis
 }
 
 // Create a subscription in `default_incomplete` state and return the client secret of
-// its first invoice's PaymentIntent (or SetupIntent when a free trial is active), so the
-// frontend can confirm the card with Elements.
+// its first invoice's PaymentIntent, so the frontend can confirm the card with Elements.
 export async function createSubscriptionForElements(
-  env: Env, opts: { customerId: string; priceId: string; trialDays?: number; trial?: TrialOffer; idempotencyKey?: string },
+  env: Env, opts: { customerId: string; priceId: string; idempotencyKey?: string },
 ): Promise<{ subscriptionId: string; clientSecret: string; status: string; payment_kind: 'payment' | 'setup' }> {
   const body: Record<string, string> = {
     customer: opts.customerId,
@@ -559,13 +550,6 @@ export async function createSubscriptionForElements(
     'expand[1]': 'latest_invoice.confirmation_secret',
     'expand[2]': 'pending_setup_intent',
   }
-  Object.assign(body, stripeSubscriptionTrialParams(opts.trial ?? {
-    mode: (opts.trialDays || 0) > 0 ? 'days' : 'off',
-    days: opts.trialDays || 0,
-    until: null,
-    endUnix: null,
-    active: (opts.trialDays || 0) > 0,
-  }))
   const sub = await stripeForm(env, 'subscriptions', body, { idempotencyKey: opts.idempotencyKey })
   const inv = sub?.latest_invoice
   const piSecret = inv?.payment_intent?.client_secret
@@ -665,7 +649,7 @@ async function stripeForm(
 export async function createCheckout(
   env: Env, opts: {
     plan: PlanKey; priceId?: string; email: string; customerId?: string;
-    successUrl: string; cancelUrl: string; trial?: TrialOffer;
+    successUrl: string; cancelUrl: string;
     metadata?: Record<string, string>;
     idempotencyKey?: string;
   },
@@ -683,9 +667,6 @@ export async function createCheckout(
     success_url: opts.successUrl,
     cancel_url: opts.cancelUrl,
     customer_email: opts.email,
-    ...stripeSubscriptionTrialParams(opts.trial ?? {
-      mode: 'off', days: 0, until: null, endUnix: null, active: false,
-    }, true),
   }
   if (opts.customerId) { delete params.customer_email; params.customer = opts.customerId }
   if (opts.metadata) {

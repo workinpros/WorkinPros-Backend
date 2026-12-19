@@ -1,74 +1,66 @@
+// #228: the free-trial tool is removed — site settings carry no
+// trial fields, plan pricing carries no trial fields, and the
+// remaining settings (support contact, signups pause, maintenance)
+// round-trip as before. Synthetic rows, full migrations.
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {
-  assertTrialUntilDate,
-  endOfZonedDayUnix,
-  parseIsoDate,
-  remainingTrialDays,
-  stripeSubscriptionTrialParams,
-  trialPeriodEndIso,
-  type TrialOffer,
-} from './services/siteSettings'
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { getSiteSettings, updateSiteSettings, assertSignupsOpen } from './services/siteSettings'
+import { getPlanPricing } from './services/stripe'
 
-test('parseIsoDate accepts real calendar days and rejects junk', () => {
-  assert.equal(parseIsoDate('2026-06-15'), '2026-06-15')
-  assert.equal(parseIsoDate(' 2026-06-15T12:00 '), '2026-06-15')
-  assert.equal(parseIsoDate('2026-02-31'), null)
-  assert.equal(parseIsoDate('06/15/2026'), null)
-  assert.equal(parseIsoDate(''), null)
-})
-
-test('end of June 15 2026 in New York is 03:59:59 UTC the next day (EDT)', () => {
-  const unix = endOfZonedDayUnix('2026-06-15')
-  assert.equal(unix, Date.parse('2026-06-16T03:59:59Z') / 1000)
-})
-
-test('end of January 15 2026 in New York is 04:59:59 UTC the next day (EST)', () => {
-  const unix = endOfZonedDayUnix('2026-01-15')
-  assert.equal(unix, Date.parse('2026-01-16T04:59:59Z') / 1000)
-})
-
-test('assertTrialUntilDate rejects past dates and far-future dates', () => {
-  const now = Date.parse('2026-06-01T12:00:00Z')
-  assert.equal(assertTrialUntilDate('2026-06-15', now), '2026-06-15')
-  assert.throws(() => assertTrialUntilDate('2026-05-01', now), /future|today/)
-  assert.throws(() => assertTrialUntilDate('2030-06-15', now), /2 years/)
-  assert.throws(() => assertTrialUntilDate('not-a-date', now), /valid/)
-})
-
-test('Stripe params use trial_end for a calendar date and trial_period_days for a duration', () => {
-  const until: TrialOffer = {
-    mode: 'until',
-    days: 14,
-    until: '2026-06-15',
-    endUnix: 1_782_000_000,
-    active: true,
+function d1(sqlite: DatabaseSync) {
+  return {
+    prepare(sql: string) {
+      const bound = (args: SQLInputValue[]) => ({
+        sql, args,
+        async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes ?? 0) } } },
+        async first<T>() { return (sqlite.prepare(sql).get(...args) as T | undefined) ?? null },
+        async all() { return { results: sqlite.prepare(sql).all(...args) } },
+      })
+      return { ...bound([]), bind: (...args: SQLInputValue[]) => bound(args) }
+    },
+    async batch(stmts: { sql: string; args: SQLInputValue[] }[]) {
+      sqlite.exec('BEGIN')
+      try {
+        const out = stmts.map((s) => ({ meta: { changes: Number(sqlite.prepare(s.sql).run(...s.args).changes ?? 0) } }))
+        sqlite.exec('COMMIT')
+        return out
+      } catch (e) { sqlite.exec('ROLLBACK'); throw e }
+    },
   }
-  assert.deepEqual(stripeSubscriptionTrialParams(until), { trial_end: '1782000000' })
-  assert.deepEqual(
-    stripeSubscriptionTrialParams(until, true),
-    { 'subscription_data[trial_end]': '1782000000' },
-  )
-  const days: TrialOffer = {
-    mode: 'days', days: 30, until: null, endUnix: null, active: true,
-  }
-  assert.deepEqual(stripeSubscriptionTrialParams(days), { trial_period_days: '30' })
-  assert.deepEqual(
-    stripeSubscriptionTrialParams({ ...days, active: false }),
-    {},
-  )
+}
+
+const sqlite = new DatabaseSync(':memory:')
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'db/migrations')
+for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
+  sqlite.exec(readFileSync(path.join(dir, f), 'utf8'))
+}
+const db = d1(sqlite) as any
+
+test('#228 site settings: no trial fields anywhere, the rest round-trips', async () => {
+  const s0 = await getSiteSettings(db)
+  assert.equal(s0.support_email, 'support@workinpros.com')
+  assert.equal(s0.signups_enabled, true)
+  assert.equal('trial_days_pro_monthly' in s0, false)
+  assert.equal('trial_until_pro_monthly' in s0, false)
+  assert.equal('trial_days_realtor_monthly' in s0, false)
+  assert.equal('trial_until_realtor_monthly' in s0, false)
+
+  const s1 = await updateSiteSettings(db, { support_email: 'help@workinpros.com', signups_enabled: false })
+  assert.equal(s1.support_email, 'help@workinpros.com')
+  assert.equal(s1.signups_enabled, false)
+  assert.match((await assertSignupsOpen(db)) || '', /paused/)
 })
 
-test('remaining days and period-end ISO follow the calendar timestamp', () => {
-  const endUnix = Date.parse('2026-06-16T03:59:59Z') / 1000
-  const now = Date.parse('2026-06-01T12:00:00Z')
-  assert.equal(remainingTrialDays(endUnix, now), 15)
-  const trial: TrialOffer = {
-    mode: 'until', days: 15, until: '2026-06-15', endUnix, active: true,
+test('#228 plan pricing: no trial fields on any plan', async () => {
+  const pricing = await getPlanPricing(db)
+  for (const [key, plan] of Object.entries(pricing)) {
+    assert.equal('trial_days' in plan, false, key)
+    assert.equal('trial_until' in plan, false, key)
+    assert.equal('trial_mode' in plan, false, key)
+    assert.ok(plan.price_cents > 0, key)
   }
-  assert.equal(trialPeriodEndIso(trial, 30, now), '2026-06-16T03:59:59.000Z')
-  assert.match(
-    trialPeriodEndIso({ mode: 'days', days: 7, until: null, endUnix: null, active: true }, 30, now),
-    /^2026-06-08T/,
-  )
 })

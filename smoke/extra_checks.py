@@ -1462,6 +1462,32 @@ def run(check, api, http, db, fx, ORIGIN):
               "finish %d, notices %s" % (s, rows[0].get("n") if rows else None))
     except Exception as e:
         check("#170 guard: per-kind notification switches", False, str(e)[:200])
+
+    # ── #228: free trials are gone — /plans carries no trial
+    # fields, the public site-settings payload has no trials block,
+    # and an admin settings save with trial fields stores nothing.
+    try:
+        s, _, b, _ = api("GET", "/plans")
+        plans228 = (b or {}).get("plans") or {}
+        bad228 = [k for k, v in plans228.items()
+                  if isinstance(v, dict) and any(tk in v for tk in ("trial_days", "trial_until", "trial_mode"))]
+        check("#228 guard: /plans carries no trial fields",
+              s == 200 and not bad228, "bad=%s" % bad228)
+        s, _, b, _ = api("GET", "/site-settings")
+        check("#228 guard: public site-settings has no trials block",
+              s == 200 and "trials" not in (b or {}), "keys=%s" % (list((b or {}).keys()) if isinstance(b, dict) else b))
+        admin228 = _mint(db, fx, fx.admin, "item228-admin")
+        s, _, b, _ = api("PUT", "/admin/site-settings", sess=admin228,
+                         body={"trial_days_pro_monthly": 30, "trial_until_pro_monthly": "2027-01-01"})
+        st228 = ((b or {}).get("settings") or {})
+        check("#228 guard: admin settings save drops trial fields",
+              s == 200 and "trial_days_pro_monthly" not in st228 and "trial_until_pro_monthly" not in st228,
+              "got %d keys=%s" % (s, [k for k in st228 if "trial" in k]))
+        rows = db.sql("SELECT COUNT(*) AS n FROM app_config WHERE key LIKE 'trial_%'")
+        check("#228 guard: no trial config rows remain",
+              int(rows[0].get("n") or 0) == 0, "n=%s" % (rows[0].get("n") if rows else None))
+    except Exception as e:
+        check("#228 guard: free trials removed", False, str(e)[:200])
     finally:
         try:
             db.sql("DELETE FROM notifications WHERE user_id='%s'" % h170)

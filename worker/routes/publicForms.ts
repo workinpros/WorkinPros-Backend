@@ -24,12 +24,6 @@ publicFormsRouter.get('/site-settings', async (c) => {
     signups_enabled: settings.signups_enabled,
     maintenance_mode: settings.maintenance_mode,
     maintenance_message: settings.maintenance_mode ? settings.maintenance_message : null,
-    trials: {
-      pro_monthly: plans.pro_monthly.trial_days,
-      realtor_monthly: plans.realtor_monthly.trial_days,
-      pro_monthly_until: plans.pro_monthly.trial_until,
-      realtor_monthly_until: plans.realtor_monthly.trial_until,
-    },
   })
 })
 
