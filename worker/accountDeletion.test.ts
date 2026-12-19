@@ -269,20 +269,23 @@ test('deletion: whole person erased, other party intact, ledger detached', async
 
 test('deletion route: confirm, 409 store shape, acknowledgement, session gone', async () => {
   await user('rt-p', 'pro')
-  // p458: Dec 16 contract — confirm only, no re-auth (see p458a note).
+  // #63: the gate is back (clients send the proof now) — rt-p gets a
+  // real password and the calls below carry it.
+  const rtPw = await hashPassword('route-pw')
+  run('UPDATE users SET password_hash=?, password_salt=? WHERE id=?', rtPw.hash, rtPw.salt, 'rt-p')
   sub('sub-rt', 'rt-p', 'pro_monthly', 'apple', future, 'external_id=orig-rt')
   assert.equal((await authRouter.request('http://x/me', req('rt-p', 'DELETE', {}), env)).status, 400)
-  const denied = await authRouter.request('http://x/me', req('rt-p', 'DELETE', { confirm: 'DELETE' }), env)
+  const denied = await authRouter.request('http://x/me', req('rt-p', 'DELETE', { confirm: 'DELETE', password: 'route-pw' }), env)
   assert.equal(denied.status, 409)
   const body = await denied.json() as any
   assert.equal(body.code, 'subscription_active')
   assert.equal(body.subscriptions[0].source, 'apple')
   assert.ok(/does not cancel/.test(body.error))
   const ok = await authRouter.request('http://x/me',
-    req('rt-p', 'DELETE', { confirm: 'DELETE', acknowledge_subscription: true }), env)
+    req('rt-p', 'DELETE', { confirm: 'DELETE', password: 'route-pw', acknowledge_subscription: true }), env)
   assert.equal(ok.status, 200)
   assert.equal((await authRouter.request('http://x/me',
-    req('rt-p', 'DELETE', { confirm: 'DELETE', acknowledge_subscription: true }), env)).status, 401)
+    req('rt-p', 'DELETE', { confirm: 'DELETE', password: 'route-pw', acknowledge_subscription: true }), env)).status, 401)
 })
 
 test('deletion route p460: affiliate balance + NO acknowledge field still deletes (no 409)', async () => {
@@ -291,13 +294,15 @@ test('deletion route p460: affiliate balance + NO acknowledge field still delete
   // no checkbox. A person with un-withdrawn affiliate money must still
   // be able to delete (Dec 16 behavior) until site + app collect it.
   await user('af-rep', 'representative', 'af@example.com', 'Aff Person')
+  const afPw = await hashPassword('route-pw')
+  run('UPDATE users SET password_hash=?, password_salt=? WHERE id=?', afPw.hash, afPw.salt, 'af-rep')
   await user('af-pro', 'pro')
   run(`INSERT INTO representatives (user_id,referral_code,status)
        VALUES ('af-rep','AFCODE','active')`)
   run(`INSERT INTO representative_commissions (id,representative_id,service_provider_id,stripe_invoice_id,amount_cents,platform_amount_cents,status)
        VALUES ('cm-af','af-rep','af-pro','in_af',300,999,'available')`)
   const res = await authRouter.request('http://x/me',
-    req('af-rep', 'DELETE', { confirm: 'DELETE' }), env)
+    req('af-rep', 'DELETE', { confirm: 'DELETE', password: 'route-pw' }), env)
   assert.equal(res.status, 200)
   const body = await res.json() as any
   assert.equal(body.ok, true)

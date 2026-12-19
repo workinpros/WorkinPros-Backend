@@ -1165,3 +1165,45 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM projects WHERE id='%s'" % proj62)
         except Exception:
             pass
+
+    # ── #63: account deletion asks for the password first. Two
+    # throwaway users (created and cleaned up by this guard) prove the
+    # refusals; the password happy path is the standing test_deletion
+    # check in smoke.py, and the code happy path is pinned by worker
+    # tests (a live code delete would need a real emailed code).
+    # DELETE /auth/me is rate-limited to 3/min per IP, so this guard
+    # makes exactly 2 calls.
+    u63pw = "smoke63-pw-" + fx.run
+    u63soc = "smoke63-soc-" + fx.run
+    try:
+        salt63 = secrets.token_hex(16)
+        hash63 = hashlib.pbkdf2_hmac("sha256", b"smoke63-pass", bytes.fromhex(salt63), 100000, dklen=32).hex()
+        now63 = datetime.now(timezone.utc).isoformat()
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','homeowner','%s','%s','%s','Smoke 63 Pw','active','%s')"
+               % (u63pw, "smoke63pw-" + fx.run + "@example.invalid", hash63, salt63, now63))
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at, auth_provider) "
+               "VALUES ('%s','homeowner','%s','%s','%s','Smoke 63 Soc','active','%s','google')"
+               % (u63soc, "smoke63soc-" + fx.run + "@example.invalid", hash63, salt63, now63))
+        sess63pw = _mint(db, fx, u63pw, "item63-pw")
+        s, _, b, _ = api("DELETE", "/auth/me", sess=sess63pw, body={"confirm": "DELETE"})
+        check("#63 guard: confirm-only deletion refused (password_required)",
+              s == 403 and b.get("code") == "password_required",
+              "got %d %s" % (s, str(b)[:120]))
+        sess63soc = _mint(db, fx, u63soc, "item63-soc")
+        s, _, b, _ = api("DELETE", "/auth/me", sess=sess63soc, body={"confirm": "DELETE"})
+        check("#63 guard: social-only deletion refused (code_required)",
+              s == 403 and b.get("code") == "code_required",
+              "got %d %s" % (s, str(b)[:120]))
+        rows = db.sql("SELECT COUNT(*) AS n FROM users WHERE id IN ('%s','%s') AND status='active'" % (u63pw, u63soc))
+        check("#63 guard: both refused accounts still active (nothing deleted)",
+              bool(rows) and int(rows[0].get("n") or 0) == 2,
+              "n=%s" % (rows[0].get("n") if rows else None))
+    except Exception as e:
+        check("#63 guard: deletion gate refusals", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM sessions WHERE user_id IN ('%s','%s')" % (u63pw, u63soc))
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (u63pw, u63soc))
+        except Exception:
+            pass

@@ -399,8 +399,8 @@ def test_messages(db, fx):
 
 def test_deletion(db, fx):
     sess = mint(db, fx, fx.victim, "victim")
-    s, _, b, _ = api("DELETE", "/auth/me", sess=sess, body={"confirm": "DELETE"})
-    check("account deletion with confirm-only body -> 200", s == 200 and b.get("ok") is True,
+    s, _, b, _ = api("DELETE", "/auth/me", sess=sess, body={"confirm": "DELETE", "password": fx.password})
+    check("account deletion with confirm + password -> 200", s == 200 and b.get("ok") is True,
           "got %d %s" % (s, json.dumps(b)[:120]))
     rows = db.sql("SELECT status FROM users WHERE id = " + q(fx.victim))
     check("deleted account tombstoned (status=deactivated)", bool(rows) and rows[0].get("status") == "deactivated",

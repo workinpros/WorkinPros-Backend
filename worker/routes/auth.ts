@@ -918,11 +918,38 @@ authRouter.delete('/me', sessionGuard, rateLimit({ max: 3, windowMs: 60_000, key
   const b = await c.req.json().catch(() => ({})) as any
   const confirm = String(b.confirm ?? '')
   if (confirm !== 'DELETE') return c.json({ error: 'Type DELETE to confirm deleting your account' }, 400)
-  // p458: Dec 16 contract restored. p454's re-auth gate (audit 63) was
-  // reverted after the Dec 17 production smoke: no app/site client
-  // sends a password or emailed code with this call, so the gate made
-  // EVERY deletion fail 403 and broke the whole Dec 16 flow. Re-auth
-  // returns only alongside client UI that collects the proof.
+  // #63 (Gabriel's Dec 18 ruling): deleting an account asks for the
+  // password first. p454's gate was reverted in p458 because no client
+  // sent the proof; that is no longer true — the app has collected and
+  // sent `password` since p479, and the site delete panel sends it too
+  // (same ship), so the gate cannot strand a real user. The contract:
+  //   password account + no password field -> 403 'password_required'
+  //   password account + wrong password    -> 403 'wrong_password'
+  //   social-only account (Google/Apple — the stored hash is a random
+  //     token, so there is no password to ask for) -> an emailed code:
+  //     no code field -> 403 'code_required'; POST
+  //     /auth/credentials/send-code sends it (the same code check
+  //     set-password uses); a wrong/expired code -> 403 'invalid_code'.
+  // A confirm-only call is REFUSED and deletes nothing.
+  const me63 = await getUserById(c.env.DB, c.get('userId'))
+  if (!me63) return c.json({ error: 'Not found' }, 404)
+  if (me63.auth_provider === 'google' || me63.auth_provider === 'apple') {
+    const code = String(b.code ?? '').trim()
+    if (!code) {
+      return c.json({ error: 'A code check is needed to delete this account', code: 'code_required' }, 403)
+    }
+    if (!(await consumeCredentialsCode(c, me63.id, code))) {
+      return c.json({ error: 'That code is not correct or has expired', code: 'invalid_code' }, 403)
+    }
+  } else {
+    const password = String(b.password ?? '')
+    if (!password) {
+      return c.json({ error: 'Enter your password to delete your account', code: 'password_required' }, 403)
+    }
+    if (!(await verifyPassword(password, me63.password_hash, me63.password_salt))) {
+      return c.json({ error: 'That password is not correct', code: 'wrong_password' }, 403)
+    }
+  }
   const result = await deletePersonAccount(c.env, c.get('userId'), {
     acknowledgeSubscription: b.acknowledge_subscription === true,
     // p460 (Claude review of p458, Dec 17): the affiliate-balance

@@ -5,11 +5,15 @@
 //      of deploy copies) — behavior pinned in p458DeployContract.test.ts,
 //      which lives only in deploy copies, because Mac source keeps the
 //      held p135 gate on purpose.
-//   2. Account deletion, Dec 16 flow: DELETE /auth/me with
-//      { confirm: 'DELETE' } ONLY → 200, tombstone de-identified,
-//      sessions gone, the other party + shared message intact, the
-//      deleted session refused. (p454's re-auth gate broke all of it:
-//      no client sends a password/code, so every deletion was 403.)
+//   2. Account deletion: DELETE /auth/me deletes the account and
+//      tombstones it (Dec 16 flow). #63 (Dec 18 ruling) supersedes
+//      the confirm-only contract this file originally pinned: the
+//      call must now also carry the account password — p454's gate
+//      broke everything in Dec 17 because no client sent proof, but
+//      the app (p479) and the site panel now both send it, so a
+//      confirm-only call is refused 'password_required', a wrong
+//      password 'wrong_password', and the right password deletes
+//      with every Dec 16 assertion below unchanged.
 //   3. Buy & Sell template deal create: POST /transactions with
 //      side:'buyer' → 201 and the starter checklist is seeded.
 // Synthetic rows only, full migration chain, no network.
@@ -20,6 +24,7 @@ import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { hashToken } from './auth/session'
+import { hashPassword } from './auth/password'
 import { authRouter } from './routes/auth'
 import { transactionsRouter } from './routes/transactions'
 
@@ -78,7 +83,7 @@ const req = (id: string | null, method: string, body?: unknown) => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 })
 
-test('p458 deletion: Dec 16 confirm-only flow, tombstone, sessions, other party intact', async () => {
+test('p458 deletion: #63 password gate, then Dec 16 tombstone flow intact', async () => {
   await user('p458-vic', 'homeowner', 'p458-vic@example.com', 'Delete Me')
   await user('p458-other', 'homeowner', 'p458-other@example.com', 'Other Party')
   const [a, b] = ['p458-vic', 'p458-other'].sort()
@@ -86,7 +91,21 @@ test('p458 deletion: Dec 16 confirm-only flow, tombstone, sessions, other party 
   run('INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)',
     'p458-msg', 'p458-conv', 'p458-other', 'shared hello')
 
-  const res = await authRouter.request('http://x/me', req('p458-vic', 'DELETE', { confirm: 'DELETE' }), env)
+  // #63: the victim gets a real password; the gate refuses without it.
+  const pw = await hashPassword('pw-458')
+  run('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?', pw.hash, pw.salt, 'p458-vic')
+
+  const noPw = await authRouter.request('http://x/me', req('p458-vic', 'DELETE', { confirm: 'DELETE' }), env)
+  assert.equal(noPw.status, 403)
+  assert.equal(((await noPw.json()) as any).code, 'password_required')
+  assert.equal(get('SELECT status FROM users WHERE id=?', 'p458-vic').status, 'active')
+
+  const wrongPw = await authRouter.request('http://x/me', req('p458-vic', 'DELETE', { confirm: 'DELETE', password: 'nope' }), env)
+  assert.equal(wrongPw.status, 403)
+  assert.equal(((await wrongPw.json()) as any).code, 'wrong_password')
+  assert.equal(get('SELECT status FROM users WHERE id=?', 'p458-vic').status, 'active')
+
+  const res = await authRouter.request('http://x/me', req('p458-vic', 'DELETE', { confirm: 'DELETE', password: 'pw-458' }), env)
   assert.equal(res.status, 200)
   assert.equal(((await res.json()) as any).ok, true)
 
