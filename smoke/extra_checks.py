@@ -1554,3 +1554,37 @@ def run(check, api, http, db, fx, ORIGIN):
               okp, detailp[:200])
     except Exception as e:
         check("Benny prefill guard: /post-project?service=Plumbing serves and its chunk loads", False, str(e)[:200])
+
+    # ── #15: the unpaged bookings list must not stop at 200 — a
+    # finished job past the cut used to fall off Records, project
+    # pages, and won-Lead recovery. Plant 205 bookings for the
+    # fixture Pro (the newest five unscheduled — the exact rows the
+    # old schedule-order cut dropped) and read the plain list back.
+    try:
+        import datetime as _dt15
+        pro15 = _mint(db, fx, fx.pro, "item15-pro")
+        base15 = _dt15.datetime(2026, 1, 1)
+        vals15 = []
+        ids15 = []
+        for i15 in range(205):
+            bid15 = "smoke15-bk%03d-%s" % (i15, fx.run)
+            ids15.append(bid15)
+            created15 = (base15 + _dt15.timedelta(minutes=i15)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            sched15 = "NULL" if i15 >= 200 else "'2026-02-%02d'" % (i15 % 28 + 1)
+            vals15.append("('%s','quote','smoke15-src','%s','%s','completed',%s,'%s','%s')"
+                          % (bid15, fx.home, fx.pro, sched15, created15, created15))
+        db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status, scheduled_at, created_at, updated_at) VALUES "
+               + ",".join(vals15))
+        s, _, b, _ = api("GET", "/bookings", sess=pro15)
+        got15 = (b or {}).get("bookings") or []
+        got_ids15 = set(r.get("id") for r in got15)
+        check("#15 guard: unpaged bookings list returns all 205 planted bookings",
+              s == 200 and all(x in got_ids15 for x in ids15),
+              "got %d, total %d" % (s, len(got15)))
+    except Exception as e:
+        check("#15 guard: unpaged bookings list complete", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM bookings WHERE id LIKE 'smoke15-bk%%-%s'" % fx.run)
+        except Exception:
+            pass

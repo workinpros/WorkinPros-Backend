@@ -5,7 +5,7 @@ import type {
   Role, UserRow, UserStatus, ProjectRow, QuoteRow, QuickJobRow, BidRow, BookingRow,
   ProjectStatus, BookingStatus, JunkItRequestRow, JunkItProPreferencesRow,
 } from '../types'
-import { bookingCursorFromRow, encodeBookingCursor, type BookingCursor } from '../services/bookingPages'
+import { bookingCursorFromRow, decodeBookingCursor, encodeBookingCursor, type BookingCursor } from '../services/bookingPages'
 import { expiresAtFrom } from '../services/junkIt'
 import { AFFILIATE_HOLD_DAYS, commissionReleaseAt, walletBalances } from '../services/affiliateLedger'
 import { validAreas } from '../services/areas'
@@ -1504,28 +1504,23 @@ export async function getBookingById(db: D1Database, id: string): Promise<Bookin
 export async function listBookingsForUser(
   db: D1Database, userId: string, role: Role,
 ): Promise<(BookingRow & { title: string; category: string | null; address: string | null; homeowner_name: string; homeowner_avatar_key: string | null; pro_name: string })[]> {
-  const col = role === 'pro' ? 'pro_id' : 'homeowner_id'
-  const { results } = await db.prepare(
-    `SELECT b.*,
-            COALESCE(p.title, NULLIF(ji.description, ''), 'Quick Job') AS title,
-            COALESCE(p.title, NULLIF(ji.description, ''), 'Quick Job') AS project_title,
-            COALESCE(p.category, qj.category, CASE WHEN ji.id IS NOT NULL THEN 'Junk removal' END) AS category,
-            COALESCE(p.address, qj.address, ji.address) AS address,
-            COALESCE(p.description, qj.description, ji.description) AS notes,
-            hu.full_name AS homeowner_name,
-            hu.avatar_key AS homeowner_avatar_key,
-            COALESCE(NULLIF(pp.business_name, ''), pu.full_name) AS pro_name
-     FROM bookings b
-     LEFT JOIN projects p ON p.id = b.project_id
-     LEFT JOIN quick_jobs qj ON qj.id = b.quick_job_id
-     LEFT JOIN junk_it_requests ji ON ji.id = b.junk_it_id
-     JOIN users hu ON hu.id = b.homeowner_id
-     JOIN users pu ON pu.id = b.pro_id
-     LEFT JOIN pro_profiles pp ON pp.user_id = b.pro_id
-     WHERE b.${col} = ? ORDER BY b.scheduled_at IS NULL, b.scheduled_at ASC, b.created_at DESC
-     LIMIT 200`,
-  ).bind(userId).all<any>()
-  return results ?? []
+  // #15: this unpaged default used to stop at the first 200 rows in
+  // schedule order, so past 200 bookings a finished job, a booking, or a
+  // review silently fell off Records, project pages, and won-Lead
+  // recovery. Walk the keyset pages (same order, same row shape) until
+  // the account's list is complete; the high cap only guards against a
+  // runaway cursor.
+  type Row = BookingRow & { title: string; category: string | null; address: string | null; homeowner_name: string; homeowner_avatar_key: string | null; pro_name: string }
+  const rows: Row[] = []
+  let next: string | null = null
+  do {
+    const cursor = next ? decodeBookingCursor(next) : null
+    if (next && !cursor) break
+    const page = await listBookingsPage(db, userId, role, 200, cursor)
+    rows.push(...page.rows)
+    next = page.next
+  } while (next && rows.length < 10000)
+  return rows.slice(0, 10000)
 }
 
 export async function updateBooking(

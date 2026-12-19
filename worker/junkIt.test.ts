@@ -251,13 +251,14 @@ test('owner and assigned pro see contact details after accept', () => {
 
 test('the Junk It claim assigns the pro; the booking is created by the route, not the claim', () => {
   const queries = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'db/queries.ts'), 'utf8')
-  const list = queries.slice(queries.indexOf('export async function listBookingsForUser'), queries.indexOf('export async function updateBooking'))
+  const list = queries.slice(queries.indexOf('export async function listBookingsPage'), queries.indexOf('export function zonedDateKeyOffset'))
   const accept = queries.slice(queries.indexOf('export async function acceptJunkItTx'), queries.indexOf('export async function cancelJunkItTx'))
   assert.match(accept, /SET status = 'accepted', pro_id = \?/)
   assert.match(accept, /WHERE id = \? AND status = 'active'/)
   assert.doesNotMatch(accept, /INSERT INTO bookings/)
   assert.match(list, /WHERE b\.\$\{col\} = \?/)
-  assert.match(list, /LEFT JOIN junk_it_requests ji ON ji\.id = b\.junk_it_id/)
+  const select = queries.slice(queries.indexOf('const BOOKING_LIST_SELECT'), queries.indexOf('export async function listBookingsPage'))
+  assert.match(select, /LEFT JOIN junk_it_requests ji ON ji\.id = b\.junk_it_id/)
 })
 
 test('public area never returns only the street line', () => {

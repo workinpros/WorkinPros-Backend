@@ -29,14 +29,16 @@ test('quick-job bookings are the existing rows that have no project id', () => {
   assert.doesNotMatch(award, /project_id/)
 })
 
-test('GET /bookings is one account-scoped page of 200 rows and has no month filter', () => {
+test('GET /bookings unpaged returns the account full booking list and has no month filter', () => {
   const list = sliceBetween(queries, 'export async function listBookingsForUser', 'export async function updateBooking')
-  assert.match(list, /role === 'pro' \? 'pro_id' : 'homeowner_id'/)
-  assert.match(list, /SELECT b\.\*/)
-  assert.match(list, /LEFT JOIN projects p ON p\.id = b\.project_id/)
-  assert.match(list, /ORDER BY b\.scheduled_at IS NULL, b\.scheduled_at ASC, b\.created_at DESC/)
-  assert.match(list, /LIMIT 200/)
-  assert.doesNotMatch(list, /OFFSET|cursor|scheduled_at >=|month/)
+  assert.match(list, /listBookingsPage\(db, userId, role, 200, cursor\)/)
+  assert.doesNotMatch(list, /LIMIT 200|OFFSET|scheduled_at >=|month/)
+  const page = sliceBetween(queries, 'export async function listBookingsPage', 'export function zonedDateKeyOffset')
+  assert.match(page, /role === 'pro' \? 'pro_id' : 'homeowner_id'/)
+  assert.match(page, /ORDER BY \(b\.scheduled_at IS NULL\), b\.scheduled_at ASC, b\.created_at DESC, b\.id ASC/)
+  const select = sliceBetween(queries, 'const BOOKING_LIST_SELECT', 'export async function listBookingsPage')
+  assert.match(select, /SELECT b\.\*/)
+  assert.match(select, /LEFT JOIN projects p ON p\.id = b\.project_id/)
   const handler = sliceBetween(route, "bookingsRouter.get('/bookings'", "bookingsRouter.get('/pro/availability'")
   assert.match(handler, /if \(!hasCursor && !hasLimit\)/)
   assert.match(handler, /listBookingsForUser\(c\.env\.DB, c\.get\('userId'\), c\.get\('role'\)\)/)
