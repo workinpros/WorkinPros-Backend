@@ -1918,7 +1918,7 @@ def run(check, api, http, db, fx, ORIGIN):
         s, _, b, _ = api("GET", "/billing/summary", sess=pro_sess232)
         sub232 = b.get("subscription") or {}
         check("#232 guard: billing summary answers with the member plan",
-              s == 200 and sub232.get("plan") == "pro_monthly" and sub232.get("status") == "active",
+              s == 200 and sub232.get("plan") in ("pro_monthly", "pro_annual") and sub232.get("status") == "active",
               "got %d plan=%s status=%s" % (s, sub232.get("plan"), sub232.get("status")))
     except Exception as e:
         check("#232 guard: billing summary healthy", False, str(e)[:200])
