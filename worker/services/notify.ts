@@ -545,6 +545,19 @@ function labelSlug(label: string): string {
   return 't_' + label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
 }
 
+/** The global email verdict every email honors: the Settings master
+ * "Email notifications" toggle (saved either as _settings.toggles or
+ * as a notification-preferences _rows label) plus the global Email
+ * channel toggle. channelsFor uses it, and direct email jobs that do
+ * not go through createNotification (calendar reminders, #181) must
+ * use it too instead of hand-rolling a partial check. */
+export function emailChannelEnabled(prefs: any): boolean {
+  const s: Record<string, boolean> = { ...(prefs?._settings?.toggles ?? {}) }
+  const rows = (prefs?._rows ?? {}) as Record<string, boolean>
+  for (const [label, on] of Object.entries(rows)) s[labelSlug(label)] = !!on
+  return s['t_email_notifications'] !== false && (prefs?._channels?.email) !== false
+}
+
 // Resolve the enabled channels for a notification from the user's saved preferences.
 // Honors per-event settings toggles (both the settings page's `_settings.toggles` and the
 // notification-preferences page's `_rows` labels) + the global Email/Desktop channel toggles
@@ -555,7 +568,7 @@ export function channelsFor(prefs: any, type: string): { email: boolean; browser
   // previously those rows were saved but never read, so they had no effect.
   const rows = (prefs?._rows ?? {}) as Record<string, boolean>
   for (const [label, on] of Object.entries(rows)) s[labelSlug(label)] = !!on
-  const emailChannel = s['t_email_notifications'] !== false && (prefs?._channels?.email) !== false
+  const emailChannel = emailChannelEnabled(prefs)
   // Round 2: the mobile push channel is its own key. The legacy
   // t_desktop_notifications toggle used to gate Expo push here,
   // but no web push exists anywhere in this system — that desktop-

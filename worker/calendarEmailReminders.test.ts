@@ -146,3 +146,27 @@ test('calendar reminders are wired to a 5-minute cron, times stay UTC instants',
   const route = readFileSync(path.join(here, 'routes/realtorCalendar.ts'), 'utf8')
   assert.match(route, /starts_at: start\.toISOString\(\)/)
 })
+
+test('#181: the Settings master email toggle stops calendar reminders', async () => {
+  const setPrefs = (matrix: unknown) => run(
+    `INSERT INTO notification_preferences (user_id, matrix) VALUES ('r1', ?)
+     ON CONFLICT(user_id) DO UPDATE SET matrix = excluded.matrix`,
+    JSON.stringify(matrix))
+  // _settings.toggles form (the Settings page's saved shape).
+  event('sw1', '2026-12-16T12:30:00Z', 60)
+  setPrefs({ _settings: { toggles: { t_email_notifications: false } } })
+  assert.equal((await runCalendarEmailReminders(env, NOW)).sent, 0)
+  // _rows label form (the notification-preferences page's saved shape).
+  event('sw2', '2026-12-16T12:35:00Z', 60)
+  setPrefs({ _rows: { 'Email notifications': false } })
+  assert.equal((await runCalendarEmailReminders(env, NOW)).sent, 0)
+  // The global Email channel toggle (already honored before #181).
+  event('sw3', '2026-12-16T12:40:00Z', 60)
+  setPrefs({ _channels: { email: false } })
+  assert.equal((await runCalendarEmailReminders(env, NOW)).sent, 0)
+  // Toggle back on: all three still-due reminders send (the filter
+  // runs before claiming, so nothing was claimed while off).
+  setPrefs({ _settings: { toggles: { t_email_notifications: true } } })
+  assert.equal((await runCalendarEmailReminders(env, NOW)).sent, 3)
+  run("DELETE FROM notification_preferences WHERE user_id = 'r1'")
+})

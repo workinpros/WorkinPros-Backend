@@ -33,6 +33,7 @@
 import type { Env } from '../types'
 import { actionEmail, sendEmail } from './email'
 import { publicOrigin } from './origin'
+import { emailChannelEnabled } from './notify'
 
 /** The 5-minute trigger in wrangler.toml; the hourly run also runs this job. */
 export const CALENDAR_REMINDER_CRON = '*/5 * * * *'
@@ -102,10 +103,13 @@ export async function runCalendarEmailReminders(
   ).bind(earliest, latest, nowSec, nowSec, nowSec - AT_TIME_GRACE_SECONDS).all<any>()
 
   // Dec 16: the deadlines email switch (and global email off) stops these.
+  // #181: the Settings master "Email notifications" toggle stops them
+  // too — emailChannelEnabled is the same verdict every notification
+  // email honors (it folds _settings.toggles + _rows + _channels).
   const due = (results ?? []).filter((row: any) => {
     try {
       const prefs = JSON.parse(row.prefs_matrix || '{}')
-      return prefs?.deadlines?.email !== false && prefs?._channels?.email !== false
+      return prefs?.deadlines?.email !== false && emailChannelEnabled(prefs)
     } catch { return true }
   })
   let sent = 0

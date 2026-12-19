@@ -686,3 +686,33 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (gid102a, gid102b))
         except Exception:
             pass
+
+    # ── #181: the calendar reminder job honors the Settings master
+    # "Email notifications" toggle, read from the same prefs matrix
+    # these endpoints save. Pin the round-trip on the fixture
+    # realtor: the toggle saves and reads back off, and the original
+    # matrix is restored after. (Send/no-send behavior is
+    # worker-tested in calendarEmailReminders.test.ts — the job
+    # itself is cron-only, with no HTTP trigger.)
+    sess181 = None
+    orig181 = None
+    try:
+        sess181 = _mint(db, fx, fx.realtor, "item181-realtor")
+        s, _, b, _ = api("GET", "/notification-preferences", sess=sess181)
+        orig181 = (b or {}).get("preferences") or {}
+        mod181 = json.loads(json.dumps(orig181))
+        mod181.setdefault("_settings", {}).setdefault("toggles", {})["t_email_notifications"] = False
+        s2, _, b2, _ = api("PUT", "/notification-preferences", sess=sess181, body={"preferences": mod181})
+        s3, _, b3, _ = api("GET", "/notification-preferences", sess=sess181)
+        got181 = (((b3 or {}).get("preferences") or {}).get("_settings") or {}).get("toggles") or {}
+        check("#181 guard: master email toggle saves and reads back off",
+              s == 200 and s2 == 200 and s3 == 200 and got181.get("t_email_notifications") is False,
+              "got %d/%d/%d toggle=%s" % (s, s2, s3, got181.get("t_email_notifications")))
+    except Exception as e:
+        check("#181 guard: master email toggle round-trip", False, str(e)[:200])
+    finally:
+        if sess181 is not None and orig181 is not None:
+            try:
+                api("PUT", "/notification-preferences", sess=sess181, body={"preferences": orig181})
+            except Exception:
+                pass
