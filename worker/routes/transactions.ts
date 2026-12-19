@@ -288,14 +288,14 @@ transactionsRouter.patch('/transactions/:id/checklist/:itemId', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
   const b = await c.req.json().catch(() => ({})) as any
   if (!String(b.label ?? '').trim()) return c.json({ error: 'Label required' }, 400)
-  const ok = await updateChecklistItemLabel(c.env.DB, c.req.param('itemId'), c.get('userId'), String(b.label).trim())
+  const ok = await updateChecklistItemLabel(c.env.DB, c.req.param('itemId'), c.get('userId'), String(b.label).trim(), tx.id)
   if (!ok) return c.json({ error: 'Not found' }, 404)
   return c.json({ ok: true })
 })
 
 transactionsRouter.delete('/transactions/:id/checklist/:itemId', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
-  const ok = await deleteChecklistItem(c.env.DB, c.req.param('itemId'), c.get('userId'))
+  const ok = await deleteChecklistItem(c.env.DB, c.req.param('itemId'), c.get('userId'), tx.id)
   if (!ok) return c.json({ error: 'Not found' }, 404)
   return c.json({ ok: true })
 })
@@ -314,14 +314,14 @@ transactionsRouter.patch('/transactions/:id/deadlines/:itemId', async (c) => {
     label: b.label !== undefined ? (String(b.label).trim() || null) : undefined,
     due_at: b.due_at !== undefined ? String(b.due_at) : undefined,
     kind: b.kind !== undefined ? String(b.kind) : undefined,
-  })
+  }, tx.id)
   if (!ok) return c.json({ error: 'Not found' }, 400)
   return c.json({ ok: true })
 })
 
 transactionsRouter.delete('/transactions/:id/deadlines/:itemId', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
-  const ok = await deleteDeadline(c.env.DB, c.req.param('itemId'), c.get('userId'))
+  const ok = await deleteDeadline(c.env.DB, c.req.param('itemId'), c.get('userId'), tx.id)
   if (!ok) return c.json({ error: 'Not found' }, 404)
   return c.json({ ok: true })
 })

@@ -727,3 +727,45 @@ def run(check, api, http, db, fx, ORIGIN):
                        % (str(had181).replace("'", "''"), fx.realtor))
         except Exception:
             pass
+
+    # ── #205: checklist/deadline updates pin the deal in the
+    # address. Two guard deals for the fixture realtor: an item on
+    # deal B must refuse edits through deal A's URL (404) and accept
+    # them through deal B's own URL (200). Rows are inserted and
+    # removed directly in D1.
+    txa205 = "smoke205txa-" + fx.run
+    txb205 = "smoke205txb-" + fx.run
+    item205 = "smoke205item-" + fx.run
+    dl205 = "smoke205dl-" + fx.run
+    try:
+        for tx205, addr205 in ((txa205, "1 Guard Way"), (txb205, "2 Guard Way")):
+            db.sql("INSERT INTO transactions (id, realtor_id, property_address, side, status) "
+                   "VALUES ('%s','%s','%s','buyer','active')" % (tx205, fx.realtor, addr205))
+        db.sql("INSERT INTO checklist_items (id, transaction_id, label) VALUES ('%s','%s','Guard item')"
+               % (item205, txb205))
+        db.sql("INSERT INTO deadlines (id, transaction_id, kind, label, due_at) "
+               "VALUES ('%s','%s','closing','Guard deadline','2099-01-01T00:00:00.000Z')" % (dl205, txb205))
+        sess205 = _mint(db, fx, fx.realtor, "item205-realtor")
+        s1, _, _, _ = api("PATCH", "/transactions/" + txa205 + "/checklist/" + item205,
+                          sess=sess205, body={"label": "Cross-deal edit"})
+        check("#205 guard: checklist item refuses a cross-deal edit",
+              s1 == 404, "got %d" % s1)
+        s2, _, _, _ = api("PATCH", "/transactions/" + txb205 + "/checklist/" + item205,
+                          sess=sess205, body={"label": "Own-deal edit"})
+        check("#205 guard: checklist item accepts its own deal's edit",
+              s2 == 200, "got %d" % s2)
+        s3, _, _, _ = api("DELETE", "/transactions/" + txa205 + "/deadlines/" + dl205, sess=sess205)
+        check("#205 guard: deadline refuses a cross-deal delete",
+              s3 == 404, "got %d" % s3)
+        s4, _, _, _ = api("DELETE", "/transactions/" + txb205 + "/deadlines/" + dl205, sess=sess205)
+        check("#205 guard: deadline accepts its own deal's delete",
+              s4 == 200, "got %d" % s4)
+    except Exception as e:
+        check("#205 guard: cross-deal pins", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM checklist_items WHERE id = '%s'" % item205)
+            db.sql("DELETE FROM deadlines WHERE id = '%s'" % dl205)
+            db.sql("DELETE FROM transactions WHERE id IN ('%s','%s')" % (txa205, txb205))
+        except Exception:
+            pass

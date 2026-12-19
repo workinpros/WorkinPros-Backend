@@ -8853,28 +8853,34 @@ export async function deleteTransaction(db: D1Database, id: string, realtorId: s
 }
 
 export async function updateChecklistItemLabel(
-  db: D1Database, itemId: string, realtorId: string, label: string,
+  db: D1Database, itemId: string, realtorId: string, label: string, txId: string,
 ): Promise<boolean> {
+  // #205: the item must belong to the deal in the address (txId), not
+  // just to some deal of the same realtor.
   const res = await db.prepare(
     `UPDATE checklist_items SET label = ?
-     WHERE id = ? AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
-  ).bind(label, itemId, realtorId).run()
+     WHERE id = ? AND transaction_id = ?
+       AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
+  ).bind(label, itemId, txId, realtorId).run()
   return (res.meta?.changes ?? 0) > 0
 }
 
 export async function deleteChecklistItem(
-  db: D1Database, itemId: string, realtorId: string,
+  db: D1Database, itemId: string, realtorId: string, txId: string,
 ): Promise<boolean> {
+  // #205: pin the deal from the address, as in updateChecklistItemLabel.
   const res = await db.prepare(
     `DELETE FROM checklist_items
-     WHERE id = ? AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
-  ).bind(itemId, realtorId).run()
+     WHERE id = ? AND transaction_id = ?
+       AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
+  ).bind(itemId, txId, realtorId).run()
   return (res.meta?.changes ?? 0) > 0
 }
 
 export async function updateDeadlineDetails(
   db: D1Database, id: string, realtorId: string,
   d: { label?: string | null; due_at?: string; kind?: string },
+  txId: string,
 ): Promise<boolean> {
   const sets: string[] = []
   const vals: unknown[] = []
@@ -8882,20 +8888,24 @@ export async function updateDeadlineDetails(
   if (d.due_at !== undefined) { sets.push('due_at = ?'); vals.push(d.due_at) }
   if (d.kind !== undefined) { sets.push('kind = ?'); vals.push(d.kind) }
   if (!sets.length) return false
+  // #205: pin the deal from the address, as in updateChecklistItemLabel.
   const res = await db.prepare(
     `UPDATE deadlines SET ${sets.join(', ')}
-     WHERE id = ? AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
-  ).bind(...vals, id, realtorId).run()
+     WHERE id = ? AND transaction_id = ?
+       AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
+  ).bind(...vals, id, txId, realtorId).run()
   return (res.meta?.changes ?? 0) > 0
 }
 
 export async function deleteDeadline(
-  db: D1Database, id: string, realtorId: string,
+  db: D1Database, id: string, realtorId: string, txId: string,
 ): Promise<boolean> {
+  // #205: pin the deal from the address, as in updateChecklistItemLabel.
   const res = await db.prepare(
     `DELETE FROM deadlines
-     WHERE id = ? AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
-  ).bind(id, realtorId).run()
+     WHERE id = ? AND transaction_id = ?
+       AND transaction_id IN (SELECT id FROM transactions WHERE realtor_id = ?)`,
+  ).bind(id, txId, realtorId).run()
   return (res.meta?.changes ?? 0) > 0
 }
 
