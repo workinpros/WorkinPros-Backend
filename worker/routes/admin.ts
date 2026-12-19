@@ -803,11 +803,10 @@ adminRouter.post('/heal-pro-categories', requireAdminPerm('services'), async (c)
 // Dec 16 audit (backend 8): pro_annual is a real plan — extend used
 // to silently map it back to pro_monthly — and a plan is only valid
 // for its own role.
-const ADMIN_EDITABLE_PLANS = new Set<PlanKey>(['pro_monthly', 'pro_annual', 'realtor_monthly', 'homeowner_plus'])
+const ADMIN_EDITABLE_PLANS = new Set<PlanKey>(['pro_monthly', 'pro_annual', 'realtor_monthly'])
 const ADMIN_PLANS_BY_ROLE: Record<string, PlanKey[]> = {
   pro: ['pro_monthly', 'pro_annual'],
   realtor: ['realtor_monthly'],
-  homeowner: ['homeowner_plus'],
 }
 function adminPlanAllowed(role: string, plan: string): boolean {
   return (ADMIN_PLANS_BY_ROLE[role] ?? []).includes(plan as PlanKey)
@@ -1058,7 +1057,7 @@ adminRouter.post('/subscriptions/:userId/change-plan', requireAdminPerm('subscri
   const body = await c.req.json().catch(() => ({})) as any
   const plan = String(body.plan || '') as PlanKey
   if (!ADMIN_EDITABLE_PLANS.has(plan)) {
-    return c.json({ error: 'Invalid plan. Use pro_monthly, pro_annual, realtor_monthly, or homeowner_plus.' }, 400)
+    return c.json({ error: 'Invalid plan. Use pro_monthly, pro_annual, or realtor_monthly.' }, 400)
   }
   const loaded = await loadManagedSubscription(c, userId)
   if (loaded.error) return c.json({ error: loaded.error }, loaded.status)
@@ -1145,6 +1144,11 @@ adminRouter.post('/subscriptions/:userId/grant', requireAdminPerm('subscriptions
   const loaded = await loadManagedSubscription(c, userId)
   if (loaded.error) return c.json({ error: loaded.error }, loaded.status)
   const { user, sub } = loaded
+  // #249 (Gabriel ruled Dec 19, 2026): homeowners are free — the manual
+  // 'homeowner plus' grant is removed. There is no homeowner plan to grant.
+  if (user.role === 'homeowner') {
+    return c.json({ error: 'Homeowners are free — there is no homeowner plan to grant.' }, 400)
+  }
   if (body.plan && !adminPlanAllowed(user.role, String(body.plan))) {
     return c.json({ error: `The ${String(body.plan)} plan does not belong to a ${user.role} account.` }, 400)
   }
