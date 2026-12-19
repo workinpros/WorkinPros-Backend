@@ -2225,8 +2225,11 @@ def run(check, api, http, db, fx, ORIGIN):
                "VALUES ('%s','', '[\"Providence, RI\"]', 'approved')" % uidCC)
         db.sql("INSERT INTO conversations (id, participant_a, participant_b, last_message_at) "
                "VALUES ('%s','%s','%s','2026-12-01T00:00:00.000Z')" % (convCC1, fx.home, uidCC))
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s-pro','pro','%s','x','y','Smoke Chat Pro','active','2026-01-01T00:00:00.000Z')"
+               % (uidCC, uidCC + "-pro@example.com"))
         db.sql("INSERT INTO conversations (id, participant_a, participant_b, last_message_at) "
-               "VALUES ('%s','%s','%s','2026-12-10T00:00:00.000Z')" % (convCC2, fx.home, fx.pro))
+               "VALUES ('%s','%s','%s','2026-12-10T00:00:00.000Z')" % (convCC2, fx.home, uidCC + "-pro"))
         home_sess = _mint(db, fx, fx.home, "item158")
         s, _, b, _ = api("GET", "/conversations?limit=1&offset=0", sess=home_sess)
         page1 = [cv.get("id") for cv in b.get("conversations", [])] if s == 200 else []
@@ -2241,7 +2244,7 @@ def run(check, api, http, db, fx, ORIGIN):
         start = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=7)).strftime("%Y-%m-%dT15:00:00.000Z")
         end = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=7)).strftime("%Y-%m-%dT16:00:00.000Z")
         db.sql("INSERT INTO appointment_proposals (id, conversation_id, proposed_by, proposed_to, starts_at, ends_at, status) "
-               "VALUES ('%s','%s','%s','%s','%s','%s','pending')" % (propCC, convCC2, fx.pro, fx.home, start, end))
+               "VALUES ('%s','%s','%s','%s','%s','%s','pending')" % (propCC, convCC2, uidCC + "-pro", fx.home, start, end))
         body165 = {"starts_at": start, "ends_at": end}
         s, _, b, _ = api("POST", "/conversations/" + convCC2 + "/appointment-proposals/" + propCC + "/counter", sess=home_sess, body=body165)
         check("#165 guard: the first counter lands", s == 201, "got %d %s" % (s, str(b)[:120]))
@@ -2257,6 +2260,6 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM appointment_proposals WHERE conversation_id IN ('%s','%s')" % (convCC1, convCC2))
             db.sql("DELETE FROM conversations WHERE id IN ('%s','%s')" % (convCC1, convCC2))
             db.sql("DELETE FROM realtor_profiles WHERE user_id='%s'" % uidCC)
-            db.sql("DELETE FROM users WHERE id='%s'" % uidCC)
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (uidCC, uidCC + "-pro"))
         except Exception:
             pass
