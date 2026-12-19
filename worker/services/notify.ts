@@ -541,6 +541,23 @@ const PREF_GROUP_FOR_TYPE: Record<string, string> = {
   estimate_accepted: 'invoices',
   estimate_declined: 'invoices',
   deadline_reminder: 'deadlines',
+  // #170: the kinds that had no alert-choice group at all — job
+  // finished/completed, profile checks (verification), and the
+  // payment kinds. The Settings switches write these group keys
+  // (and every type they cover), on the site and in the app.
+  job_marked_finished: 'job_updates',
+  booking_completed: 'job_updates',
+  verification_approved: 'profile_checks',
+  verification_denied: 'profile_checks',
+  price_change: 'payments',
+  payment_refunded: 'payments',
+  payment_offline: 'payments',
+  payment_claim_submitted: 'payments',
+  payment_claim_refunded: 'payments',
+  payment_claim_denied: 'payments',
+  quick_job_reopened: 'preferred_project',
+  // payment_failed stays unmapped on purpose (p453, audit 168):
+  // a failed-subscription-payment warning is always delivered.
 }
 
 // Label → toggle slug, matching the settings pages' convention ("Quote declined" → t_quote_declined).

@@ -1425,3 +1425,50 @@ def run(check, api, http, db, fx, ORIGIN):
               all(want108.values()), str({k.decode("utf-8", "replace"): v for k, v in want108.items()}))
     except Exception as e:
         check("#108 guard: Self-reported license label", False, str(e)[:200])
+
+    # ── #170: per-kind notification switches — with the homeowner's
+    # job_updates switch off, the Pro's "mark finished" raises NO
+    # notice; back on, it does.
+    h170 = "smoke170-hw-" + fx.run
+    p170 = "smoke170-pro-" + fx.run
+    try:
+        salt170 = secrets.token_hex(16)
+        hash170 = hashlib.pbkdf2_hmac("sha256", b"smoke170-pass", bytes.fromhex(salt170), 100000, dklen=32).hex()
+        now170 = datetime.now(timezone.utc).isoformat()
+        for uid170, role170, nm170 in ((h170, "homeowner", "Smoke 170 Hw"), (p170, "pro", "Smoke 170 Pro")):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','%s','%s','%s','%s','%s','active','%s')"
+                   % (uid170, role170, uid170 + "@example.invalid", hash170, salt170, nm170, now170))
+        for bk170 in ("smoke170-bk1-", "smoke170-bk2-"):
+            db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status) "
+                   "VALUES ('%s','quote','smoke170-src','%s','%s','confirmed')" % (bk170 + fx.run, h170, p170))
+        sess170h = _mint(db, fx, h170, "item170-hw")
+        sess170p = _mint(db, fx, p170, "item170-pro")
+        s, _, b, _ = api("PUT", "/notification-preferences", sess=sess170h,
+                         body={"preferences": {"job_updates": {"email": False, "in_app": False}}})
+        check("#170 guard: preferences save accepts the job_updates group",
+              s == 200, "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("POST", "/bookings/smoke170-bk1-%s/finish" % fx.run, sess=sess170p, body={})
+        rows = db.sql("SELECT COUNT(*) AS n FROM notifications WHERE user_id='%s' AND type='job_marked_finished'" % h170)
+        check("#170 guard: switch off — no job-finished notice",
+              s == 200 and int(rows[0].get("n") or 0) == 0,
+              "finish %d, notices %s" % (s, rows[0].get("n") if rows else None))
+        s, _, b, _ = api("PUT", "/notification-preferences", sess=sess170h,
+                         body={"preferences": {"job_updates": {"email": True, "in_app": True}}})
+        s, _, b, _ = api("POST", "/bookings/smoke170-bk2-%s/finish" % fx.run, sess=sess170p, body={})
+        rows = db.sql("SELECT COUNT(*) AS n FROM notifications WHERE user_id='%s' AND type='job_marked_finished'" % h170)
+        check("#170 guard: switch back on — job-finished notice arrives",
+              s == 200 and int(rows[0].get("n") or 0) == 1,
+              "finish %d, notices %s" % (s, rows[0].get("n") if rows else None))
+    except Exception as e:
+        check("#170 guard: per-kind notification switches", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM notifications WHERE user_id='%s'" % h170)
+            db.sql("DELETE FROM bookings WHERE id IN ('smoke170-bk1-%s','smoke170-bk2-%s')" % (fx.run, fx.run))
+            db.sql("DELETE FROM notification_preferences WHERE user_id='%s'" % h170)
+            db.sql("DELETE FROM sessions WHERE user_id IN ('%s','%s')" % (h170, p170))
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id IN ('%s','%s')" % (h170, p170))
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (h170, p170))
+        except Exception:
+            pass
