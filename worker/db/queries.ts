@@ -2682,10 +2682,10 @@ export async function listDirectoryPros(
     // landing in arbitrary order at the very end — and a high LIMIT so they're never cut.
     // cover_key/photo_count let the directory show a pro's actual work instead of an
     // avatar circle. Both read existing rows — no new storage, no behaviour change.
-    const columns = (person: string, subStatus: string) =>
+    const columns = (person: string, subStatus: string, railCols: string) =>
       `pp.user_id, pp.business_name, pp.categories, pp.service_area_zip, pp.bio,
               pp.avg_rating, pp.rating_count, pp.logo_key, pp.banner_key, pp.verified_status,
-              pp.verified_tier, pp.years_in_business,
+              pp.verified_tier, pp.years_in_business, ${railCols},
               (SELECT ph.key FROM profile_photos ph
                  LEFT JOIN media m ON m.key = ph.key
                 WHERE ph.pro_id = pp.user_id AND (m.mime IS NULL OR m.mime LIKE 'image/%')
@@ -2716,11 +2716,12 @@ export async function listDirectoryPros(
                   pp.avg_rating, pp.rating_count, pp.logo_key, pp.banner_key, pp.verified_status,
                   pp.verified_tier, pp.years_in_business, pp.created_at,
                   u.full_name, u.lat, u.lng, u.phone, u.email, CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END AS sub_status,
+                  s.stripe_subscription_id AS sub_stripe_id, s.source AS sub_source, s.external_id AS sub_external_id,
                   ${rawProNameSql()} AS pro_flat_name_0,
                   ${rawProSearchSql()} AS pro_flat_search_0
            ${from}
          ), ${flat.sql}
-         SELECT ${columns('pp', 'pp.sub_status')}
+         SELECT ${columns('pp', 'pp.sub_status', 'pp.sub_stripe_id, pp.sub_source, pp.sub_external_id')}
          FROM ${flat.table} pp
          WHERE NOT EXISTS (SELECT 1 FROM json_each(?) AS search_needle
                  WHERE INSTR(pp.${flat.search}, search_needle.value) = 0)
@@ -2731,7 +2732,7 @@ export async function listDirectoryPros(
       return results ?? []
     }
     const { results } = await db.prepare(
-      `SELECT ${columns('u', "CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END")}
+      `SELECT ${columns('u', "CASE WHEN s.status IN ('active','trialing') AND s.current_period_end IS NOT NULL AND s.current_period_end <= strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN 'canceled' ELSE s.status END", "s.stripe_subscription_id AS sub_stripe_id, s.source AS sub_source, s.external_id AS sub_external_id")}
        ${from}
        ${order}`,
     ).bind(...args, pageLimit, pageOffset).all<any>()
@@ -2890,6 +2891,7 @@ export async function listDirectoryRealtors(db: D1Database, opts: { limit?: numb
   const { results } = await db.prepare(
     `SELECT rp.user_id, rp.headline, rp.brokerage, rp.specialties, rp.areas_served, rp.areas_geo,
             rp.years_experience, rp.photo_key, rp.view_count,
+            sub.stripe_subscription_id AS sub_stripe_id, sub.source AS sub_source, sub.external_id AS sub_external_id,
             u.full_name, u.email AS account_email
      FROM realtor_profiles rp
      JOIN users u ON u.id = rp.user_id

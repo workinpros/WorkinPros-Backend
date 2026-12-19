@@ -2009,3 +2009,36 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM notifications WHERE user_id='%s' AND type='subscription_cancelling'" % fx.pro)
         except Exception:
             pass
+
+    # ── #247: a stub membership never lists in the public directory
+    # in production, while a complimentary grant (sub_stub_comp_*)
+    # still does — the billing summary's rail rule, on the gates.
+    stub247 = "g247stub-" + fx.run
+    comp247 = "g247comp-" + fx.run
+    try:
+        for uid, biz, subid in (
+            (stub247, "Harbor Point Plumbing", "sub_stub_g247" + fx.run),
+            (comp247, "Harbor Point Heating", "sub_stub_comp_g247" + fx.run),
+        ):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','pro','%s','x','y','%s','active','2026-01-01T00:00:00.000Z')"
+                   % (uid, uid + "@guard.checks.dev", biz))
+            db.sql("INSERT INTO pro_profiles (user_id, visibility, business_name, categories, service_area_zip, bio) "
+                   "VALUES ('%s','live','%s','[\"Plumbing\"]','02908','Full-service crew.')" % (uid, biz))
+            db.sql("INSERT INTO subscriptions (user_id, plan, status, source, stripe_subscription_id, external_id, current_period_end) "
+                   "VALUES ('%s','pro_monthly','active','stripe','%s','%s','2099-01-01T00:00:00.000Z')" % (uid, subid, subid))
+        s, _, b, _ = api("GET", "/directory/pros?limit=100")
+        blob247 = str(b)
+        check("#247 guard: stub membership stays out of the directory, comp grant lists",
+              s == 200 and stub247 not in blob247 and comp247 in blob247,
+              "got %d stub_present=%s comp_present=%s" % (s, stub247 in blob247, comp247 in blob247))
+    except Exception as e:
+        check("#247 guard: stub membership stays out of the directory, comp grant lists", False, str(e)[:200])
+    finally:
+        try:
+            for uid in (stub247, comp247):
+                db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uid)
+                db.sql("DELETE FROM pro_profiles WHERE user_id='%s'" % uid)
+                db.sql("DELETE FROM users WHERE id='%s'" % uid)
+        except Exception:
+            pass

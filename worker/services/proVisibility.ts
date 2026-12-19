@@ -1,4 +1,5 @@
 import { isQaFixtureListing } from './qaFixtures'
+import { isStubBlockedSubscription } from './billingState'
 
 /** Trades stored as a JSON string or an already-parsed array. */
 export function proCategoryList(raw: unknown): string[] {
@@ -58,6 +59,9 @@ export interface DirectoryProRow {
   full_name?: string | null
   service_area_zip?: string | null
   sub_status?: string | null
+  sub_stripe_id?: string | null
+  sub_source?: string | null
+  sub_external_id?: string | null
   bio?: string | null
   account_email?: string | null
 }
@@ -70,6 +74,12 @@ export interface DirectoryProRow {
  * match will actually be listed, so the two can never drift apart.
  */
 export function isListedDirectoryProRow(row: DirectoryProRow, stripeLive: boolean): boolean {
+  // #247: a stub membership never lists in a live environment — the
+  // same rail rule the billing summary uses.
+  if (isStubBlockedSubscription(
+    { source: row.sub_source, stripe_subscription_id: row.sub_stripe_id, external_id: row.sub_external_id },
+    stripeLive,
+  )) return false
   return isProDirectoryListed({
     visibility: 'live',
     categories: row.categories,

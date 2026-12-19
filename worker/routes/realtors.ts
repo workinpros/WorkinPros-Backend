@@ -11,6 +11,8 @@ import { isQaFixtureListing } from '../services/qaFixtures'
 import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
 import { resolveArea, validAreas } from '../services/areas'
 import { listedRealtorProfile, realtorSetupComplete } from '../services/listedGates'
+import { isLive, isProductionEnv } from '../services/stripe'
+import { isStubBlockedSubscription } from '../services/billingState'
 import { isBoundedJson } from '../services/boundedJson'
 import { distanceMiles, geocode } from '../services/geocode'
 import { fillMissingAreaGeo, missingGeoAreas, parseAreasGeo } from '../services/realtorAreasGeo'
@@ -105,6 +107,12 @@ realtorsRouter.get('/directory/realtors', async (c) => {
   // while scanning, so a plain page fills with real Realtors and a
   // center search considers up to 20,000 raw rows instead of 2,000.
   const selectDirectoryRealtor = (r: any) => {
+    // #247: a stub membership never lists in a live environment — the
+    // billing summary's rail rule.
+    if (isStubBlockedSubscription(
+      { source: r.sub_source, stripe_subscription_id: r.sub_stripe_id, external_id: r.sub_external_id },
+      isLive(c.env) || isProductionEnv(c.env),
+    )) return null
     if (isQaFixtureListing(`${r.full_name || ''} ${r.brokerage || ''}`, r.headline, r.account_email)) return null
     // Only real "City, ST" areas count (Gabriel, Nov 24): a realtor whose
     // stored areas are all junk is not complete and drops out; invalid areas
@@ -499,7 +507,7 @@ realtorsRouter.get('/saved-realtors', sessionGuard, requireRole('homeowner'), as
     // #88: the retired headline is no longer sent at all.
     const listed = (await listedRealtorProfile(c.env.DB, {
       id: r.user_id, role: 'realtor', status: r.account_status,
-    })) != null
+    }, isLive(c.env) || isProductionEnv(c.env))) != null
     if (!listed) {
       return { id: r.user_id, name: r.full_name, saved_at: r.saved_at, listed: false }
     }
@@ -686,7 +694,7 @@ realtorsRouter.post(
     if (!realtor || realtor.role !== 'realtor' || realtor.status !== 'active') {
       return c.json({ error: 'Not found' }, 404)
     }
-    const prof = await listedRealtorProfile(c.env.DB, realtor)
+    const prof = await listedRealtorProfile(c.env.DB, realtor, isLive(c.env) || isProductionEnv(c.env))
     if (!prof) return c.json({ error: 'Not found' }, 404)
     if (await isBlockedEitherDirection(c.env.DB, c.get('userId'), realtor.id)) {
       return c.json({ error: 'You cannot contact this person.', code: 'blocked' }, 403)
@@ -774,7 +782,7 @@ realtorsRouter.post(
 // POST /api/realtors/:id/leads — public lead capture (notifies the realtor).
 realtorsRouter.post('/realtors/:id/leads', rateLimit({ max: 10, windowMs: 60_000, key: 'realtor-lead' }), async (c) => {
   const realtor = await getUserById(c.env.DB, c.req.param('id'))
-  if (!realtor || !(await listedRealtorProfile(c.env.DB, realtor))) {
+  if (!realtor || !(await listedRealtorProfile(c.env.DB, realtor, isLive(c.env) || isProductionEnv(c.env)))) {
     return c.json({ error: 'Not found' }, 404)
   }
   const b = await c.req.json().catch(() => ({})) as any

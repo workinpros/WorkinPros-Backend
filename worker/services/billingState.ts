@@ -9,6 +9,43 @@ export type BillingRow = {
   current_period_end?: string | null
 } | null | undefined
 
+/** The rail that paid last, as the billing summary judges it: store
+ *  rows (Apple/Google) are judged by their external id, Stripe rows by
+ *  the Stripe subscription id — so a leftover stub Stripe id from the
+ *  stub-mode era cannot hide a real store membership. */
+export function subscriptionRailId(sub: {
+  source?: string | null; stripe_subscription_id?: string | null; external_id?: string | null
+} | null | undefined): string | null {
+  if (!sub) return null
+  return sub.source && sub.source !== 'stripe'
+    ? (sub.external_id ?? null)
+    : (sub.stripe_subscription_id ?? null)
+}
+
+function isRealRailId(id?: string | null): boolean {
+  return !!id && !id.startsWith('sub_stub') && !id.startsWith('sub_demo')
+}
+
+/** Manual complimentary access (not a Stripe billing object). */
+export function isComplimentaryRailId(id?: string | null): boolean {
+  return !!id && id.startsWith('sub_stub_comp_')
+}
+
+/** #247: the billing summary's stub rule, for the public gates — in a
+ *  live/production environment, a row that positively carries a stub
+ *  rail id (sub_stub_* / sub_demo_*, and not a complimentary grant)
+ *  does not count as a paying membership. A row with no rail id at
+ *  all is a legacy row, not a stub record: it is not blocked here. */
+export function isStubBlockedSubscription(
+  sub: { source?: string | null; stripe_subscription_id?: string | null; external_id?: string | null } | null | undefined,
+  liveLike: boolean,
+): boolean {
+  if (!sub || !liveLike) return false
+  const railId = subscriptionRailId(sub)
+  if (!railId) return false
+  return !isRealRailId(railId) && !isComplimentaryRailId(railId)
+}
+
 export function subscriptionEntitled(sub: BillingRow, now = new Date().toISOString()): boolean {
   if (!sub || (sub.status !== 'active' && sub.status !== 'trialing')) return false
   if (!sub.current_period_end) return true // legacy rows carry no end date

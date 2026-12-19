@@ -58,7 +58,7 @@ function makeDb() {
       logo_key TEXT, banner_key TEXT, verified_status TEXT, verified_tier INTEGER,
       years_in_business INTEGER, visibility TEXT, created_at TEXT
     );
-    CREATE TABLE subscriptions (user_id TEXT, status TEXT, current_period_end TEXT);
+    CREATE TABLE subscriptions (user_id TEXT, status TEXT, current_period_end TEXT, source TEXT, stripe_subscription_id TEXT, external_id TEXT);
     CREATE TABLE profile_photos (pro_id TEXT, key TEXT, sort INTEGER, created_at TEXT);
     CREATE TABLE media (key TEXT, mime TEXT);
     CREATE TABLE bookings (pro_id TEXT, status TEXT);

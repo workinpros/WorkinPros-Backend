@@ -38,7 +38,7 @@ function seed() {
     CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT, status TEXT, full_name TEXT, email TEXT, deleted_at TEXT, phone TEXT, address TEXT, lat REAL, lng REAL);
     CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, business_name TEXT, service_area_zip TEXT, categories TEXT, bio TEXT);
     CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, brokerage TEXT, areas_served TEXT);
-    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT);
+    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT, source TEXT, stripe_subscription_id TEXT, external_id TEXT);
   `)
   return d1(sqlite)
 }
@@ -46,7 +46,7 @@ function seed() {
 function proFixture(db: D1Database, sqliteRun: (sql: string, ...a: SQLInputValue[]) => void) {
   sqliteRun("INSERT INTO users VALUES ('pro1','pro','active','Pro One','pro1@example.com',NULL,'4015550100',NULL,NULL,NULL)")
   sqliteRun("INSERT INTO pro_profiles VALUES ('pro1','live','Pro One LLC','02903','[\"Plumbing\"]','')")
-  sqliteRun("INSERT INTO subscriptions VALUES ('pro1','active',?)", iso(Date.now() + 30 * DAY))
+  sqliteRun("INSERT INTO subscriptions VALUES ('pro1','active',?,'stripe','sub_real_pro1','sub_real_pro1')", iso(Date.now() + 30 * DAY))
 }
 
 test('#74: a paying, live Pro passes the listing gate', async () => {
@@ -55,7 +55,7 @@ test('#74: a paying, live Pro passes the listing gate', async () => {
     CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT, status TEXT, full_name TEXT, email TEXT, deleted_at TEXT, phone TEXT, address TEXT, lat REAL, lng REAL);
     CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, business_name TEXT, service_area_zip TEXT, categories TEXT, bio TEXT);
     CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, brokerage TEXT, areas_served TEXT);
-    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT);
+    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT, source TEXT, stripe_subscription_id TEXT, external_id TEXT);
   `)
   const db = d1(sqlite)
   const run = (sql: string, ...a: SQLInputValue[]) => sqlite.prepare(sql).run(...a)
@@ -70,7 +70,7 @@ test('#74: a lapsed Pro fails the listing gate even with visibility live', async
     CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT, status TEXT, full_name TEXT, email TEXT, deleted_at TEXT, phone TEXT, address TEXT, lat REAL, lng REAL);
     CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, business_name TEXT, service_area_zip TEXT, categories TEXT, bio TEXT);
     CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, brokerage TEXT, areas_served TEXT);
-    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT);
+    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT, source TEXT, stripe_subscription_id TEXT, external_id TEXT);
   `)
   const db = d1(sqlite)
   const run = (sql: string, ...a: SQLInputValue[]) => sqlite.prepare(sql).run(...a)
@@ -94,12 +94,12 @@ test('#74: a lapsed Realtor fails the listing gate; a paying one passes', async 
     CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT, status TEXT, full_name TEXT, email TEXT, deleted_at TEXT, phone TEXT, address TEXT, lat REAL, lng REAL);
     CREATE TABLE pro_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, business_name TEXT, service_area_zip TEXT, categories TEXT, bio TEXT);
     CREATE TABLE realtor_profiles (user_id TEXT PRIMARY KEY, visibility TEXT, brokerage TEXT, areas_served TEXT);
-    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT);
+    CREATE TABLE subscriptions (user_id TEXT PRIMARY KEY, status TEXT, current_period_end TEXT, source TEXT, stripe_subscription_id TEXT, external_id TEXT);
   `)
   const db2 = d1(s2)
   s2.prepare("INSERT INTO users VALUES ('r1','realtor','active','Rea One','r1@example.com',NULL,'4015550100',NULL,NULL,NULL)").run()
   s2.prepare("INSERT INTO realtor_profiles VALUES ('r1','live','Brokerage Inc','[\"Providence, RI\"]')").run()
-  s2.prepare("INSERT INTO subscriptions VALUES ('r1','active',?)").run(iso(Date.now() + 30 * DAY))
+  s2.prepare("INSERT INTO subscriptions VALUES ('r1','active',?,'stripe','sub_real_r1','sub_real_r1')").run(iso(Date.now() + 30 * DAY))
   const realtor = { id: 'r1', role: 'realtor', status: 'active' }
   assert.ok(await listedRealtorProfile(db2, realtor))
   s2.prepare("UPDATE subscriptions SET current_period_end = ? WHERE user_id = 'r1'").run(iso(Date.now() - DAY))
