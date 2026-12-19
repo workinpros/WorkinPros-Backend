@@ -1878,3 +1878,33 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (uid176a, uid176b))
         except Exception:
             pass
+
+    # ── #188: the Realtor calendar feed carries deadlines from
+    # ACTIVE deals only — a closed deal's past deadline used to sit
+    # there labelled Overdue forever.
+    txa188 = "smoke188-txa-" + fx.run
+    txc188 = "smoke188-txc-" + fx.run
+    try:
+        db.sql("INSERT INTO transactions (id, realtor_id, property_address, side, status) "
+               "VALUES ('%s','%s','1 Smoke188 Way','buy','active')" % (txa188, fx.realtor))
+        db.sql("INSERT INTO transactions (id, realtor_id, property_address, side, status) "
+               "VALUES ('%s','%s','2 Smoke188 Way','buy','closed')" % (txc188, fx.realtor))
+        db.sql("INSERT INTO deadlines (id, transaction_id, kind, label, due_at) "
+               "VALUES ('smoke188-da-%s','%s','closing','ActiveDealClosing','2020-01-01T00:00:00.000Z')" % (fx.run, txa188))
+        db.sql("INSERT INTO deadlines (id, transaction_id, kind, label, due_at) "
+               "VALUES ('smoke188-dc-%s','%s','closing','ClosedDealClosing','2020-01-01T00:00:00.000Z')" % (fx.run, txc188))
+        real_sess188 = _mint(db, fx, fx.realtor, "item188-realtor")
+        s, _, b, _ = api("GET", "/realtor/calendar", sess=real_sess188)
+        labels188 = [d.get("label") for d in b.get("deadlines", [])] if s == 200 else []
+        check("#188 guard: active deal deadline is on the calendar",
+              "ActiveDealClosing" in labels188, "labels=%s" % (labels188[:6],))
+        check("#188 guard: closed deal deadline is NOT on the calendar",
+              "ClosedDealClosing" not in labels188, "labels=%s" % (labels188[:6],))
+    except Exception as e:
+        check("#188 guard: calendar shows active deals only", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM deadlines WHERE id LIKE 'smoke188-%%-%s'" % fx.run)
+            db.sql("DELETE FROM transactions WHERE id IN ('%s','%s')" % (txa188, txc188))
+        except Exception:
+            pass

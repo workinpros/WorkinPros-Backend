@@ -9041,13 +9041,16 @@ export async function deleteDeadline(
 // ---- Realtor personal calendar (migration 0092) ----
 
 export async function listRealtorCalendarDeadlines(db: D1Database, realtorId: string) {
+  // #188: only ACTIVE deals feed the calendar — a closed or
+  // cancelled deal's unfinished deadlines used to sit there labelled
+  // Overdue forever. Matches listRealtorDeadlinesForCalendar.
   const { results } = await db.prepare(
     `SELECT d.id, d.transaction_id, d.kind, d.label, d.due_at, d.is_done,
             t.property_address AS property_address, cl.name AS client_name
        FROM deadlines d
        JOIN transactions t ON t.id = d.transaction_id
        LEFT JOIN clients cl ON cl.id = t.client_id
-      WHERE t.realtor_id = ?
+      WHERE t.realtor_id = ? AND t.status = 'active'
       ORDER BY d.due_at`,
   ).bind(realtorId).all<any>()
   return results ?? []
