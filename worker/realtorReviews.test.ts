@@ -82,6 +82,15 @@ function openDb() {
       realtor_id TEXT NOT NULL, homeowner_id TEXT NOT NULL,
       rating INTEGER NOT NULL, comment TEXT, created_at TEXT NOT NULL
     );
+    CREATE TABLE realtor_profiles (
+      user_id TEXT PRIMARY KEY, brokerage TEXT, areas_served TEXT,
+      visibility TEXT NOT NULL DEFAULT 'hidden'
+    );
+    CREATE TABLE subscriptions (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, plan TEXT,
+      status TEXT, current_period_end TEXT, stripe_subscription_id TEXT,
+      source TEXT, external_id TEXT
+    );
   `)
   return { sqlite, db: d1(sqlite) }
 }
@@ -114,6 +123,14 @@ async function world() {
   const homeowner = await actor(sqlite, 'owner-1', 'homeowner')
   const stranger = await actor(sqlite, 'owner-2', 'homeowner')
   const realtor = await actor(sqlite, 'realtor-1', 'realtor')
+  // #87: the public reviews door follows the listed gate, so the fixture
+  // Realtor is a listed one — live profile, setup complete, paying.
+  sqlite.prepare(
+    "INSERT INTO realtor_profiles (user_id, brokerage, areas_served, visibility) VALUES ('realtor-1', 'Smoke Realty', '[\"Providence, RI\"]', 'live')",
+  ).run()
+  sqlite.prepare(
+    "INSERT INTO subscriptions (id, user_id, plan, status, current_period_end, stripe_subscription_id, source) VALUES ('subm_1', 'realtor-1', 'realtor_monthly', 'active', ?, 'sub_1Listed87', 'stripe')",
+  ).run(FUTURE)
   const env = { DB: db, WORKER_ENV: 'local', PUBLIC_ORIGIN: 'https://www.workinpros.com' }
   const add = (id: string, status: string, listing: string | null = null) =>
     sqlite.prepare(
@@ -169,6 +186,16 @@ test('non-participants and the realtor cannot review; signed out is refused', as
   assert.notEqual((await hit('/realtor-requests/req-1/review', null, w.env, post({ rating: 5 }))).status, 201)
   const n = w.sqlite.prepare('SELECT COUNT(*) AS n FROM realtor_reviews').get() as any
   assert.equal(n.n, 0)
+})
+
+test('#87: a hidden Realtor has no public reviews door', async () => {
+  const w = await world()
+  w.add('req-1', 'accepted')
+  await hit('/realtor-requests/req-1/confirm', w.homeowner, w.env, post())
+  await hit('/realtor-requests/req-1/confirm', w.realtor, w.env, post())
+  assert.equal((await hit('/realtor-requests/req-1/review', w.homeowner, w.env, post({ rating: 5 }))).status, 201)
+  w.sqlite.prepare("UPDATE realtor_profiles SET visibility = 'hidden' WHERE user_id = 'realtor-1'").run()
+  assert.equal((await hit('/realtors/realtor-1/reviews', null, w.env)).status, 404)
 })
 
 test('no reviews yet means no fake stars', async () => {

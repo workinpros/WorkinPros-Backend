@@ -11,6 +11,8 @@ import {
   listPublishedReviewsForHomeowner, getUserById, parseCategoryScore, canViewHomeownerReviews,
 } from '../db/queries'
 import { createNotification } from '../services/notify'
+import { listedRealtorProfile } from '../services/listedGates'
+import { isLive, isProductionEnv } from '../services/stripe'
 import {
   listRealtorReviewStates, getRealtorReviewState, confirmRealtorRequest,
   createRealtorReview, listRealtorReviews,
@@ -239,6 +241,14 @@ reviewsRouter.post('/realtor-requests/:id/review', sessionGuard, async (c) => {
 reviewsRouter.get('/realtors/:id/reviews', async (c) => {
   const realtor = await getUserById(c.env.DB, c.req.param('id'))
   if (!realtor || realtor.role !== 'realtor') return c.json({ error: 'Not found' }, 404)
+  // #87: the public reviews door follows the same listed gate as the
+  // public profile — a hidden, unpaid, or suspended Realtor's reviews
+  // (with reviewer names) are not public. Every other public Realtor
+  // door (profile, consult, leads) already 404s for them.
+  if (realtor.status !== 'active') return c.json({ error: 'Not found' }, 404)
+  if (!(await listedRealtorProfile(c.env.DB, realtor, isLive(c.env) || isProductionEnv(c.env)))) {
+    return c.json({ error: 'Not found' }, 404)
+  }
   const rows = await listRealtorReviews(c.env.DB, realtor.id)
   const count = rows.length
   const average = count

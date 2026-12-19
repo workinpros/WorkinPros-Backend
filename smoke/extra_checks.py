@@ -2060,3 +2060,44 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("UPDATE subscriptions SET status='active' WHERE user_id='%s'" % fx.pro)
         except Exception:
             pass
+
+    # ── #87: a hidden Realtor's reviews are not public — the reviews
+    # door follows the same listed gate as the public profile. A
+    # listed Realtor's reviews still show.
+    uid87l = "smoke87listed-" + fx.run
+    uid87h = "smoke87hidden-" + fx.run
+    try:
+        for uid87, vis87, sub87 in ((uid87l, "live", "sub_guard_87_" + fx.run), (uid87h, "hidden", "sub_guard_87h_" + fx.run)):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','realtor','%s','x','y','Smoke87 Realty','active','2026-01-01T00:00:00.000Z')"
+                   % (uid87, uid87 + "@guard.checks.dev"))
+            db.sql("INSERT INTO realtor_profiles (user_id, brokerage, areas_served, visibility) "
+                   "VALUES ('%s','Smoke87 Brokerage','[\"Providence, RI\"]','%s')" % (uid87, vis87))
+            db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+                   "VALUES ('smoke87sub-%s','%s','realtor_monthly','%s','active','2099-01-01T00:00:00.000Z','stripe')"
+                   % (uid87, uid87, sub87))
+            db.sql("INSERT INTO realtor_consult_requests (id, realtor_id, homeowner_id, requested_at, status) "
+                   "VALUES ('smoke87cr-%s','%s','%s','2026-01-01T00:00:00.000Z','accepted')" % (uid87, uid87, fx.home))
+            db.sql("INSERT INTO realtor_reviews (id, request_id, realtor_id, homeowner_id, rating, comment, created_at) "
+                   "VALUES ('smoke87rv-%s','smoke87cr-%s','%s','%s',5,'Great','2026-01-02T00:00:00.000Z')"
+                   % (uid87, uid87, uid87, fx.home))
+        s, _, b, _ = api("GET", "/realtors/" + uid87l + "/reviews")
+        check("#87 guard: listed Realtor's reviews are public",
+              s == 200 and int(b.get("count") or 0) >= 1, "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("GET", "/realtors/" + uid87h + "/reviews")
+        check("#87 guard: hidden Realtor's reviews are not public",
+              s == 404, "got %d %s" % (s, str(b)[:120]))
+    except Exception as e:
+        check("#87 guard: Realtor reviews follow the listed gate", False, str(e)[:200])
+    finally:
+        try:
+            for uid87 in (uid87l, uid87h):
+                db.sql("DELETE FROM realtor_reviews WHERE realtor_id='%s'" % uid87)
+                db.sql("DELETE FROM realtor_consult_requests WHERE realtor_id='%s'" % uid87)
+                db.sql("DELETE FROM profile_view_days WHERE profile_user_id='%s'" % uid87)
+                db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uid87)
+                db.sql("DELETE FROM realtor_profiles WHERE user_id='%s'" % uid87)
+                db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid87)
+                db.sql("DELETE FROM users WHERE id='%s'" % uid87)
+        except Exception:
+            pass
