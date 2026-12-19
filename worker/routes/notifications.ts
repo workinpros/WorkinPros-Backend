@@ -12,6 +12,7 @@ import {
   summaryFor, titleFor, senderNameForConversation, senderPhotoForConversation, enrichQuoteAcceptedPayload,
 } from '../services/notify'
 import { isBoundedJson } from '../services/boundedJson'
+import { rateLimit } from '../middleware/rateLimit'
 
 export const notificationsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 notificationsRouter.use('/notifications', sessionGuard)
@@ -132,7 +133,7 @@ notificationsRouter.get('/notification-preferences', async (c) => {
 })
 
 // PUT /api/notification-preferences — update matrix.
-notificationsRouter.put('/notification-preferences', async (c) => {
+notificationsRouter.put('/notification-preferences', rateLimit({ max: 30, windowMs: 60_000, key: 'notif-prefs', perAccount: true }), async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
   const matrix = b.preferences ?? b ?? {}
   // #78: the matrix used to be stored as arbitrary JSON — bound it to

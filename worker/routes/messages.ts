@@ -208,7 +208,7 @@ messagesRouter.get('/conversations/:id/appointment-proposals', requireProSignupP
 
 // Accept an appointment proposal.
 messagesRouter.post('/conversations/:id/appointment-proposals/:proposalId/accept',
-  requireProSignupPayment, rateLimit({ max: 30, windowMs: 60_000, key: 'appt-accept' }), async (c) => {
+  requireProSignupPayment, rateLimit({ max: 30, windowMs: 60_000, key: 'appt-accept', perAccount: true }), async (c) => {
     const conv = await getConversation(c.env.DB, c.req.param('id'))
     if (!conv) return c.json({ error: 'Conversation not found' }, 404)
 
@@ -485,7 +485,7 @@ messagesRouter.get('/conversations/:id/messages', requireProSignupPayment, async
 })
 
 // POST /api/conversations/:id/messages — send (text and/or attachment). Accepts JSON or multipart.
-messagesRouter.post('/conversations/:id/messages', rateLimit({ max: 60, windowMs: 60_000, key: 'msg-send' }), async (c) => {
+messagesRouter.post('/conversations/:id/messages', rateLimit({ max: 60, windowMs: 60_000, key: 'msg-send', perAccount: true }), async (c) => {
   const conv = await getConversation(c.env.DB, c.req.param('id'))
   if (!conv) return c.json({ error: 'Not found' }, 404)
   if (!isConversationParty(conv, c.get('userId'))) return c.json({ error: 'Forbidden' }, 403)

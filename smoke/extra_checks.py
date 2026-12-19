@@ -1838,3 +1838,38 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM projects WHERE id LIKE 'smoke122-%%-%s'" % fx.run)
         except Exception:
             pass
+
+    # ── #176/#68: signed-in doors limit per ACCOUNT now, not per
+    # shared IP. Two fresh accounts from the same egress: the first
+    # hits the preference-write cap (30/min) on its 31st write; the
+    # second account — same IP — is unaffected.
+    uid176a = "smoke176a-" + fx.run
+    uid176b = "smoke176b-" + fx.run
+    try:
+        for uid176 in (uid176a, uid176b):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','homeowner','%s','x','y','Smoke176','active','2026-01-01T00:00:00.000Z')"
+                   % (uid176, uid176 + "@guard.checks.dev"))
+        sess176a = _mint(db, fx, uid176a, "item176-a")
+        sess176b = _mint(db, fx, uid176b, "item176-b")
+        codes176 = []
+        for i176 in range(31):
+            s, _, b, _ = api("PUT", "/notification-preferences", sess=sess176a,
+                             body={"preferences": {"jobs": {"email": True}}})
+            codes176.append(s)
+        check("#176 guard: the 31st preference write in a minute is limited",
+              codes176[:30] == [200] * 30 and codes176[30] == 429,
+              "first=%s last=%s" % (codes176[:2], codes176[-2:]))
+        s, _, b, _ = api("PUT", "/notification-preferences", sess=sess176b,
+                         body={"preferences": {"jobs": {"email": True}}})
+        check("#176 guard: a second account on the same IP is not limited",
+              s == 200, "got %d" % s)
+    except Exception as e:
+        check("#176 guard: per-account limits", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM notification_preferences WHERE user_id IN ('%s','%s')" % (uid176a, uid176b))
+            db.sql("DELETE FROM sessions WHERE user_id IN ('%s','%s')" % (uid176a, uid176b))
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (uid176a, uid176b))
+        except Exception:
+            pass

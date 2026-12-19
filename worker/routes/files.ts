@@ -30,7 +30,7 @@ async function optionalUserId(c: any): Promise<string | null> {
 // retired). Historical quick_job photos keep the read gate below.
 const VALID_PURPOSES = new Set<string>(['project', 'junk_it', 'profile', 'portfolio', 'chat', 'verification', 'transaction'])
 
-filesRouter.post('/', sessionGuard, rateLimit({ max: 40, windowMs: 60_000, key: 'upload' }), async (c) => {
+filesRouter.post('/', sessionGuard, rateLimit({ max: 40, windowMs: 60_000, key: 'upload', perAccount: true }), async (c) => {
   const form = await c.req.formData().catch(() => null)
   if (!form) return c.json({ error: 'Expected multipart form data' }, 400)
   const file = form.get('file') as unknown as File | null

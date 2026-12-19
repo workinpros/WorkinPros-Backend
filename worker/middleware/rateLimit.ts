@@ -54,11 +54,27 @@ export function rateLimit(opts: {
    * context (tests) the write is awaited as before.
    */
   backgroundWrite?: boolean
+  /**
+   * #176/#68: key the bucket per ACCOUNT when the caller is signed
+   * in (sessionGuard runs before these doors, so userId is on the
+   * context). One person on a shared office/NAT address no longer
+   * spends everyone else's allowance, and one account can no longer
+   * dodge its cap by hopping IPs. Anonymous callers keep the per-IP
+   * bucket.
+   */
+  perAccount?: boolean
 }): MiddlewareHandler<{ Bindings: Env }> {
   return async (c, next) => {
     const ip = c.req.header('CF-Connecting-IP') ?? 'local'
     const pathKey = opts.key ?? c.req.path
-    const id = `${pathKey}:${ip}`
+    let accountId: string | null = null
+    if (opts.perAccount) {
+      try {
+        const uid = (c as any).get?.('userId')
+        if (typeof uid === 'string' && uid) accountId = uid
+      } catch { /* no session context — fall back to IP */ }
+    }
+    const id = accountId ? `${pathKey}:u:${accountId}` : `${pathKey}:${ip}`
     const now = Date.now()
     const persist = async (bucket: Bucket) => {
       const run = writeBucket(c.env, id, bucket)

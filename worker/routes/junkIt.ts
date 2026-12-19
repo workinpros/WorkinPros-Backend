@@ -298,7 +298,7 @@ junkItRouter.post(
 )
 
 // GET /api/junk-it — owner: own list. Pro: available ACTIVE requests in service radius.
-junkItRouter.post('/junk-it/detect', rateLimit({ max: 20, windowMs: 60_000, key: 'junk-it-detect' }), async (c) => {
+junkItRouter.post('/junk-it/detect', rateLimit({ max: 20, windowMs: 60_000, key: 'junk-it-detect', perAccount: true }), async (c) => {
   const b = (await c.req.json().catch(() => ({}))) as { photo_key?: unknown }
   const photoKey = String(b?.photo_key || '').trim()
   if (!photoKey) return c.json({ error: 'photo_key is required' }, 400)
