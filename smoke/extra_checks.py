@@ -2157,3 +2157,26 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uidSC)
         except Exception:
             pass
+
+    # ── #141: a realtor owns Junk It jobs like a homeowner does — the
+    # create gate answers the photo rule (400), not a role refusal.
+    uid141 = "smokejunk141-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','realtor','%s','x','y','Smoke 141 Realtor','active','2026-01-01T00:00:00.000Z')"
+               % (uid141, uid141 + "@example.com"))
+        sess141 = _mint(db, fx, uid141, "item141")
+        s, _, b, _ = api("POST", "/junk-it", sess=sess141, body={})
+        check("#141 guard: realtor passes the Junk It create gate",
+              s == 400, "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("GET", "/junk-it", sess=sess141)
+        check("#141 guard: realtor reads their own Junk It list",
+              s == 200 and isinstance(b.get("junk_it"), list), "got %d" % s)
+    except Exception as e:
+        check("#141 guards", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid141)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid141)
+        except Exception:
+            pass

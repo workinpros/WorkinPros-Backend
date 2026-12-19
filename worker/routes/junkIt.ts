@@ -239,7 +239,7 @@ function junkItDistanceAllowed(
 // POST /api/junk-it — property owner posts a photo-first junk-removal request.
 junkItRouter.post(
   '/junk-it',
-  requireRole('homeowner'),
+  requireRole('homeowner', 'realtor'),
   rateLimit({ max: 20, windowMs: 60_000, key: 'junk-it-create' }),
   async (c) => {
     const b = await c.req.json().catch(() => ({})) as any
@@ -285,7 +285,7 @@ junkItRouter.post(
     void recordAnalyticsEvent(c.env.DB, {
       event: 'junk_it_request_posted',
       path: 'app',
-      role: 'homeowner',
+      role: c.get('role'),
       props: { junk_it_id: job.id },
     })
     await createNotification(c.env, c.get('userId'), 'junk_it_posted', { junk_it_id: job.id })
@@ -311,7 +311,7 @@ junkItRouter.get('/junk-it', async (c) => {
   const role = c.get('role')
   const userId = c.get('userId')
   const viewer = { id: userId, role }
-  if (role === 'homeowner') {
+  if (role === 'homeowner' || role === 'realtor') {
     const rows = await listJunkItByOwner(c.env.DB, userId)
     const junk_it = await Promise.all(rows.map((r) => shaped(c.env, r, viewer)))
     return c.json({ junk_it })
@@ -372,7 +372,7 @@ junkItRouter.get('/junk-it/mine', async (c) => {
   const role = c.get('role')
   const userId = c.get('userId')
   const viewer = { id: userId, role }
-  if (role === 'homeowner') {
+  if (role === 'homeowner' || role === 'realtor') {
     const rows = await listJunkItByOwner(c.env.DB, userId)
     const junk_it = await Promise.all(rows.map((r) => shaped(c.env, r, viewer)))
     return c.json({ junk_it })
@@ -633,7 +633,7 @@ junkItRouter.post(
 
 // GET /api/junk-it/:id/bids — owner compares every bid, lowest price first.
 // Pros can never read this list: bids stay private between pro and homeowner.
-junkItRouter.get('/junk-it/:id/bids', requireRole('homeowner'), async (c) => {
+junkItRouter.get('/junk-it/:id/bids', requireRole('homeowner', 'realtor'), async (c) => {
   const row = await getJunkItById(c.env.DB, c.req.param('id'))
   if (!row) return c.json({ error: 'Not found' }, 404)
   if (row.owner_id !== c.get('userId')) return c.json({ error: 'Not found' }, 404)
@@ -659,7 +659,7 @@ junkItRouter.get('/junk-it/:id/bids', requireRole('homeowner'), async (c) => {
 })
 
 // GET /api/junk-it/:id/interests — owner sees pros who want the job.
-junkItRouter.get('/junk-it/:id/interests', requireRole('homeowner'), async (c) => {
+junkItRouter.get('/junk-it/:id/interests', requireRole('homeowner', 'realtor'), async (c) => {
   const row = await getJunkItById(c.env.DB, c.req.param('id'))
   if (!row) return c.json({ error: 'Not found' }, 404)
   if (row.owner_id !== c.get('userId')) return c.json({ error: 'Not found' }, 404)
@@ -683,7 +683,7 @@ junkItRouter.get('/junk-it/:id/interests', requireRole('homeowner'), async (c) =
 // POST /api/junk-it/:id/choose — owner picks one interested pro. This is the only way a job is assigned.
 junkItRouter.post(
   '/junk-it/:id/choose',
-  requireRole('homeowner'),
+  requireRole('homeowner', 'realtor'),
   rateLimit({ max: 20, windowMs: 60_000, key: 'junk-it-choose' }),
   async (c) => {
     const id = c.req.param('id')
@@ -724,7 +724,7 @@ junkItRouter.post(
     void recordAnalyticsEvent(c.env.DB, {
       event: 'junk_it_request_accepted',
       path: 'app',
-      role: 'homeowner',
+      role: c.get('role'),
       props: { junk_it_id: id },
     })
     await createNotification(c.env, proId, 'junk_it_chosen', { junk_it_id: id, conversation_id: conversationId })
@@ -734,7 +734,7 @@ junkItRouter.post(
     }
     return c.json({
       ok: true,
-      junk_it: await shaped(c.env, claimed, { id: ownerId, role: 'homeowner' }),
+      junk_it: await shaped(c.env, claimed, { id: ownerId, role: c.get('role') }),
       conversation_id: conversationId,
     })
   },
@@ -790,7 +790,7 @@ function offerShape(offer: NonNullable<Awaited<ReturnType<typeof getJunkItOffer>
 // carried over.
 junkItRouter.post(
   '/junk-it/:id/repost',
-  requireRole('homeowner'),
+  requireRole('homeowner', 'realtor'),
   rateLimit({ max: 20, windowMs: 60_000, key: 'junk-it-repost' }),
   async (c) => {
     const id = c.req.param('id')
@@ -824,13 +824,13 @@ junkItRouter.post(
     void recordAnalyticsEvent(c.env.DB, {
       event: 'junk_it_request_reposted',
       path: 'app',
-      role: 'homeowner',
+      role: c.get('role'),
       props: { junk_it_id: job.id, repost_of: id },
     })
     await createNotification(c.env, ownerId, 'junk_it_posted', { junk_it_id: job.id })
     // A repost is a fresh publish — alert eligible pros the same way.
     notifyInBackground(c, fanoutJunkItToPros(c.env, job).then(() => undefined))
-    return c.json({ junk_it: await shaped(c.env, job, { id: ownerId, role: 'homeowner' }) }, 201)
+    return c.json({ junk_it: await shaped(c.env, job, { id: ownerId, role: c.get('role') }) }, 201)
   },
 )
 
@@ -838,7 +838,7 @@ junkItRouter.post(
 // request. p449 (audit C5/115): cancelJunkItTx cancels the booking in
 // the same batch, and bidders / interested pros / the assigned pro are
 // told (audit C36/149).
-junkItRouter.post('/junk-it/:id/cancel', requireRole('homeowner'), async (c) => {
+junkItRouter.post('/junk-it/:id/cancel', requireRole('homeowner', 'realtor'), async (c) => {
   const id = c.req.param('id')
   const existing = await getJunkItById(c.env.DB, id)
   if (!existing) return c.json({ error: 'Not found' }, 404)
@@ -852,13 +852,13 @@ junkItRouter.post('/junk-it/:id/cancel', requireRole('homeowner'), async (c) => 
   void recordAnalyticsEvent(c.env.DB, {
     event: 'junk_it_request_cancelled',
     path: 'app',
-    role: 'homeowner',
+    role: c.get('role'),
     props: { junk_it_id: cancelled.id },
   })
   for (const proId of [...new Set(stakeholders)]) {
     await createNotification(c.env, proId, 'junk_it_cancelled', { junk_it_id: id })
   }
-  return c.json({ ok: true, junk_it: await shaped(c.env, cancelled, { id: c.get('userId'), role: 'homeowner' }) })
+  return c.json({ ok: true, junk_it: await shaped(c.env, cancelled, { id: c.get('userId'), role: c.get('role') }) })
 })
 
 // POST /api/junk-it/:id/complete — p449 (audit C6/116): the SAME two

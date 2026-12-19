@@ -30,7 +30,7 @@ test('a pro can only express interest; accept never assigns the job', () => {
 
 test('only the homeowner assigns the job, and only to an interested pro', () => {
   const choose = block("'/junk-it/:id/choose'", '// POST /api/junk-it/:id/cancel')
-  assert.match(choose, /requireRole\('homeowner'\)/)
+  assert.match(choose, /requireRole\('homeowner', 'realtor'\)/) // #141: realtors own Junk It jobs too
   assert.match(choose, /existing\.owner_id !== ownerId/)
   assert.match(choose, /getJunkItInterest\(c\.env\.DB, id, proId\)/)
   assert.match(choose, /if \(!interest\)/)
@@ -39,7 +39,7 @@ test('only the homeowner assigns the job, and only to an interested pro', () => 
   assert.match(choose, /'junk_it_not_chosen'/)
   assert.equal((routes.match(/acceptJunkItTx\(/g) || []).length, 1)
   const list = block("'/junk-it/:id/interests'", '// POST /api/junk-it/:id/choose')
-  assert.match(list, /requireRole\('homeowner'\)/)
+  assert.match(list, /requireRole\('homeowner', 'realtor'\)/) // #141
   assert.match(list, /row\.owner_id !== c\.get\('userId'\)/)
 })
 
