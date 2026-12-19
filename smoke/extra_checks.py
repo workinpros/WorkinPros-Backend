@@ -1531,3 +1531,26 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (h170, p170))
         except Exception:
             pass
+
+    # ── Benny prefill (Dec 19 2026): the Post a Project page serves
+    # with a ?service= hint and its page chunk loads — the route the
+    # Benny job-type links point at must stay up. (The pre-pick itself
+    # is client-side and is proven live in the browser, not here.)
+    try:
+        sp, _, rawp, _ = http("GET", ORIGIN + "/post-project?service=Plumbing", follow=True)
+        htmlp = rawp.decode("utf-8", "replace")
+        namesp = set(re.findall(r'PostProjectPage\.[A-Za-z0-9_-]+\.js', htmlp))
+        for app in sorted(set(re.findall(r'_astro/App\.[A-Za-z0-9_-]+\.js', htmlp))):
+            s2, _, raw2, _ = http("GET", ORIGIN + "/" + app, follow=True)
+            namesp |= set(re.findall(r'PostProjectPage\.[A-Za-z0-9_-]+\.js', raw2.decode("utf-8", "replace")))
+        okp = sp == 200 and len(namesp) > 0
+        detailp = "page %d, chunks=%s" % (sp, sorted(namesp))
+        for name in sorted(namesp):
+            s2, _, raw2, _ = http("GET", ORIGIN + "/_astro/" + name, follow=True)
+            if s2 != 200:
+                okp = False
+                detailp += " chunk %s -> %d" % (name, s2)
+        check("Benny prefill guard: /post-project?service=Plumbing serves and its chunk loads",
+              okp, detailp[:200])
+    except Exception as e:
+        check("Benny prefill guard: /post-project?service=Plumbing serves and its chunk loads", False, str(e)[:200])
