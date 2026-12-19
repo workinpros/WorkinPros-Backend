@@ -9,6 +9,7 @@ import { leadAccessDenied } from './leads'
 import { readSessionToken, hashToken } from '../auth/session'
 import { optionalSessionUserId } from '../auth/optionalSession'
 import { storeFile, getObject, type UploadPurpose } from '../services/storage'
+import { directoryListedForPro, listedRealtorProfile } from '../services/listedGates'
 import {
   recordMedia, getMediaByKey, getSessionByTokenHash, nowIso, getUserById, getProjectById, proOffersJunkRemoval,
   getProProfile, getRealtorProfile,
@@ -161,15 +162,16 @@ filesRouter.get('/:key{.+}', async (c) => {
   // owner is. A hidden or lapsed pro/realtor (or a gone account) must
   // not keep a live photo CDN just because the key leaked earlier.
   // The owner always keeps access to their own files.
+  // #74 completion: the full listing gates decide, not just the
+  // visibility toggle — a membership lapse alone now hides the
+  // photos too, exactly like the directory and the profile pages.
   if (isPublic && meta && meta.owner_id && meta.owner_id !== userId) {
     const owner = await getUserById(c.env.DB, meta.owner_id)
     if (!owner || owner.status !== 'active') return c.json({ error: 'Not found' }, 404)
     if (owner.role === 'pro') {
-      const prof = await getProProfile(c.env.DB, owner.id)
-      if (!prof || prof.visibility !== 'live') return c.json({ error: 'Not found' }, 404)
+      if (!(await directoryListedForPro(c.env, owner.id))) return c.json({ error: 'Not found' }, 404)
     } else if (owner.role === 'realtor') {
-      const prof = await getRealtorProfile(c.env.DB, owner.id)
-      if (!prof || prof.visibility !== 'live') return c.json({ error: 'Not found' }, 404)
+      if (!(await listedRealtorProfile(c.env.DB, owner))) return c.json({ error: 'Not found' }, 404)
     }
   }
   if (!isPublic) {

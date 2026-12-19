@@ -10,6 +10,7 @@ import { createNotification } from '../services/notify'
 import { isQaFixtureListing } from '../services/qaFixtures'
 import { scanDirectoryPage, scanDirectoryPool } from '../services/directoryScan'
 import { resolveArea, validAreas } from '../services/areas'
+import { listedRealtorProfile, realtorSetupComplete } from '../services/listedGates'
 import { distanceMiles, geocode } from '../services/geocode'
 import { fillMissingAreaGeo, missingGeoAreas, parseAreasGeo } from '../services/realtorAreasGeo'
 import { releaseMediaKeys } from '../services/orphanMedia'
@@ -52,23 +53,6 @@ function jsonArr(s: any): unknown[] { try { return JSON.parse(s) } catch { retur
 // the pre-p231 website frontend reads a bare `verified` boolean on realtor
 // payloads to light its removed license-worded badge ("Verified realtor"),
 // so a bare `verified` key must never ship on these payloads (p231).
-function realtorSetupComplete(p: any): boolean {
-  return !!String(p?.brokerage ?? '').trim() && validAreas(jsonArr(p?.areas_served)).length > 0
-}
-
-/** The one public-contact door rule: active + live + complete + paying,
- *  exactly like the directory and public profile. */
-async function listedRealtorProfile(db: D1Database, realtor: any): Promise<any | null> {
-  if (!realtor || realtor.role !== 'realtor' || realtor.status !== 'active') return null
-  const prof = await getRealtorProfile(db, realtor.id)
-  if (!prof || prof.visibility !== 'live' || !realtorSetupComplete(prof)) return null
-  const sub = await getSubscription(db, realtor.id)
-  const periodOk = !sub?.current_period_end
-    || Number.isNaN(Date.parse(sub.current_period_end))
-    || Date.parse(sub.current_period_end) > Date.now()
-  if (!sub || (sub.status !== 'active' && sub.status !== 'trialing') || !periodOk) return null
-  return prof
-}
 
 function shapeRealtor(p: any) {
   const { specialties: _retiredSpecialties, ...rest } = p ?? {}

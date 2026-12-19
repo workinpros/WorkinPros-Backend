@@ -1631,3 +1631,63 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
         except Exception:
             pass
+
+    # ── #74: a public-purpose photo is public only while its owner
+    # is LISTED — a membership lapse alone now hides it (the files
+    # door uses the full listing gates, not just the visibility
+    # toggle). A dedicated listed Pro uploads a real photo: it
+    # serves anonymously while the membership is current, 404s
+    # once the period end passes, and the owner keeps access.
+    key74 = None
+    uid74 = "smoke74pro-" + fx.run
+    try:
+        import base64 as _b64_74, urllib.request as _ur74, urllib.error as _ue74
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Smoke74 Co','active','2026-01-01T00:00:00.000Z')"
+               % (uid74, "smoke74-" + fx.run + "@guard.checks.dev"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, bio, visibility) "
+               "VALUES ('%s','Smoke74 Co','[\"Plumbing\"]','02903','Real bio','live')" % uid74)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke74sub-%s','%s','pro_monthly','sub_stub_74_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, uid74, fx.run))
+        sess74 = _mint(db, fx, uid74, "item74-pro")
+        png74 = _b64_74.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+        boundary74 = "----smoke74" + fx.run.replace("-", "")
+        body74 = ("--" + boundary74 + "\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\nprofile\r\n"
+                  "--" + boundary74 + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"smoke74.png\"\r\n"
+                  "Content-Type: image/png\r\n\r\n").encode() + png74 + ("\r\n--" + boundary74 + "--\r\n").encode()
+        req74 = _ur74.Request(ORIGIN + "/api/files", data=body74, method="POST")
+        req74.add_header("User-Agent", "WorkinPros/1.0.1 (iPhone; iOS 18.7.8)")
+        req74.add_header("X-WorkinPros-Client", "mobile")
+        req74.add_header("Authorization", "Bearer " + sess74)
+        req74.add_header("Content-Type", "multipart/form-data; boundary=" + boundary74)
+        try:
+            with _ur74.urlopen(req74, timeout=30) as r74:
+                up74 = json.loads(r74.read().decode())
+                code74 = r74.status
+        except _ue74.HTTPError as e74:
+            code74 = e74.code
+            up74 = {}
+        key74 = up74.get("key")
+        check("#74 guard: listed Pro uploads a profile photo", code74 == 201 and bool(key74),
+              "upload %d key=%s" % (code74, key74))
+        s, _, raw, _ = http("GET", ORIGIN + "/api/files/" + key74)
+        check("#74 guard: photo serves while membership is current", s == 200, "got %d" % s)
+        db.sql("UPDATE subscriptions SET current_period_end='2020-01-01T00:00:00.000Z' WHERE user_id='%s'" % uid74)
+        s, _, raw, _ = http("GET", ORIGIN + "/api/files/" + key74)
+        check("#74 guard: photo 404s after the membership lapses", s == 404, "got %d" % s)
+        s, _, raw, _ = http("GET", ORIGIN + "/api/files/" + key74, sess=sess74)
+        check("#74 guard: the owner still reads their own photo", s == 200, "got %d" % s)
+    except Exception as e:
+        check("#74 guard: lapse hides profile photos", False, str(e)[:200])
+    finally:
+        try:
+            if key74:
+                db.sql("DELETE FROM media WHERE key='%s'" % key74)
+            db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uid74)
+            db.sql("DELETE FROM pro_profiles WHERE user_id='%s'" % uid74)
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id='%s'" % uid74)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid74)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid74)
+        except Exception:
+            pass

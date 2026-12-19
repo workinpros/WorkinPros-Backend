@@ -15,6 +15,7 @@ import { alertAdmins, createNotification } from '../services/notify'
 import { sendEmail } from '../services/email'
 import { mergeCategoryLists, parseCategoryList } from '../services/leadCategories'
 import { healProCategories } from '../services/healProCategories'
+import { directoryListedForPro } from '../services/listedGates'
 import { canonicalizeCategories } from '../services/serviceCategories'
 import { releaseMediaKeys } from '../services/orphanMedia'
 import {
@@ -44,28 +45,6 @@ async function approvedServiceNames(db: D1Database): Promise<string[]> {
 }
 
 function jsonArr(s: any): unknown[] { try { return JSON.parse(s) } catch { return [] } }
-
-/** Same discovery result Find a Pro uses. Stored visibility stays the toggle. */
-async function directoryListedForPro(env: Env, userId: string, categories?: unknown): Promise<boolean> {
-  const user = await getUserById(env.DB, userId)
-  const prof = user ? await getProProfile(env.DB, userId) : null
-  if (!user || !prof) return false
-  const sub = await getSubscription(env.DB, userId)
-  const cats = categories ?? await healProCategories(env.DB, userId, jsonArr(prof.categories))
-  return isProDirectoryListed({
-    visibility: prof.visibility,
-    categories: cats,
-    businessName: prof.business_name,
-    fullName: user.full_name,
-    serviceAreaZip: prof.service_area_zip,
-    accountStatus: user.status,
-    email: user.email,
-    stripeLive: isLive(env),
-    subscriptionStatus: sub?.status,
-    subscriptionPeriodEnd: sub?.current_period_end,
-    bio: prof.bio,
-  })
-}
 
 /** Pro-authored credentials. Trimmed, length-capped, and limited to 12 entries. */
 function sanitizeCertifications(raw: unknown): Array<{ name: string; issuer: string; year: string }> {
