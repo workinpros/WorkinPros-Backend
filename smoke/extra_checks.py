@@ -84,6 +84,31 @@ def _mint(db, fx, user_id, label):
     return raw
 
 
+def _live_legal_version(http, ORIGIN):
+    """Current Terms version read from the live site's LoginPage
+    bundle — the same source smoke.py reads at run start (its helper
+    is not visible from this module)."""
+    import re as _re
+    try:
+        s, _, raw, _ = http("GET", ORIGIN + "/", follow=True)
+        html = raw.decode("utf-8", "replace")
+        apps = sorted(set(_re.findall(r'_astro/App\.[A-Za-z0-9_-]+\.js', html)))
+        for app in apps:
+            s, _, raw2, _ = http("GET", ORIGIN + "/" + app, follow=True)
+            text = raw2.decode("utf-8", "replace")
+            names = sorted(set(_re.findall(r'([A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_-]{6,}\.js)', text)))
+            for name in names:
+                if not name.startswith("LoginPage"):
+                    continue
+                s, _, raw3, _ = http("GET", ORIGIN + "/_astro/" + name, follow=True)
+                m = _re.search(r'legal_version\s*[:=]\s*["\'`](\d{4}-\d{2}-\d{2})', raw3.decode("utf-8", "replace"))
+                if m:
+                    return m.group(1)
+    except Exception:
+        pass
+    return None
+
+
 def run(check, api, http, db, fx, ORIGIN):
     # ── Guard: audit #266 (chat header, shipped Dec 18 2026) ──────────
     # On phone-width chat a long name must shorten with "…" instead of
@@ -1260,7 +1285,7 @@ def run(check, api, http, db, fx, ORIGIN):
     em71a = "smoke71-false-" + fx.run + "@example.invalid"
     em71b = "smoke71-none-" + fx.run + "@example.invalid"
     try:
-        legal71 = read_live_legal_version() or "2026-12-14"
+        legal71 = _live_legal_version(http, ORIGIN) or "2026-12-14"
         s71, _, b71, _ = api("POST", "/auth/register", body={
             "role": "homeowner", "full_name": "Smoke 71", "email": em71a,
             "password": "Str0ng!Passw0rd", "phone": "4015551234",
