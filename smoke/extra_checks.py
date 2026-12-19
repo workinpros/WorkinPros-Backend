@@ -866,16 +866,16 @@ def run(check, api, http, db, fx, ORIGIN):
     try:
         sess172 = _mint(db, fx, fx.realtor, "item172-realtor")
         row172 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
-        orig172 = row172[0][0] if row172 else "no-row"
+        orig172 = row172[0]["matrix"] if row172 else "no-row"
         s1, _, b1, _ = api("PUT", "/notification-preferences", sess=sess172, body={"language": "es"})
         g1 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
-        m1 = json.loads(g1[0][0]) if g1 else {}
+        m1 = json.loads(g1[0]["matrix"]) if g1 else {}
         check("#172 guard: a saved language persists in the preferences",
               s1 == 200 and m1.get("language") == "es", "status=%d lang=%r" % (s1, m1.get("language")))
         s2, _, b2, _ = api("PUT", "/notification-preferences", sess=sess172,
                            body={"toggles": {"t_messages": True}})
         g2 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
-        m2 = json.loads(g2[0][0]) if g2 else {}
+        m2 = json.loads(g2[0]["matrix"]) if g2 else {}
         check("#172 guard: a partial save does not wipe the language",
               s2 == 200 and m2.get("language") == "es", "status=%d lang=%r" % (s2, m2.get("language")))
     except Exception as e:
