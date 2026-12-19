@@ -1722,3 +1722,29 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM realtor_availability WHERE realtor_id='%s'" % fx.realtor)
         except Exception:
             pass
+
+    # ── #88: the retired Realtor fields are out of the public
+    # payloads — no headline in the directory cards or the public
+    # profile, and no photos gallery / availability / booked_times
+    # on the profile at all. (Saved cards were cleaned by #98.)
+    try:
+        db.sql("UPDATE realtor_profiles SET visibility='live' WHERE user_id='%s'" % fx.realtor)
+        s, _, b, _ = api("GET", "/directory/realtors?limit=100")
+        cards = {r.get("id"): r for r in b.get("realtors", [])} if s == 200 else {}
+        card = cards.get(fx.realtor, {})
+        check("#88 guard: directory card carries no headline",
+              s == 200 and bool(card) and "headline" not in card, str(card)[:140])
+        s, _, b, _ = api("GET", "/realtors/" + fx.realtor)
+        prof = b.get("realtor", {}) if s == 200 else {}
+        check("#88 guard: public profile drops the retired fields",
+              s == 200 and "headline" not in prof and "photos" not in b
+              and "availability" not in b and "booked_times" not in b,
+              "keys=%s" % (sorted(b.keys()) if isinstance(b, dict) else b))
+    except Exception as e:
+        check("#88 guard: retired fields out of public payloads", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id='%s'" % fx.realtor)
+            db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
+        except Exception:
+            pass

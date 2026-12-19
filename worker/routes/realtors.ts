@@ -29,13 +29,12 @@ import {
   listRealtorLeads, listDirectoryRealtors, getUserById,
   listPreferredContractors, addPreferredContractor, removePreferredContractor,
   getSessionByTokenHash, nowIso, assertOwnedMediaKeys, getMediaByKey,
-  addRealtorPhoto, listRealtorPhotos, deleteRealtorPhoto,
+  addRealtorPhoto, deleteRealtorPhoto,
   listRealtorListings, getRealtorListing, createRealtorListing, updateRealtorListing, deleteRealtorListing,
   listRealtorListingPhotos, addRealtorListingPhoto, reorderRealtorListingPhotos, deleteRealtorListingPhoto,
   REALTOR_LISTING_PHOTO_LIMIT,
   saveRealtor, unsaveRealtor, listSavedRealtorIds, listSavedRealtors,
   getRealtorAvailability, setRealtorAvailability, countClosedDealsForRealtor,
-  listAcceptedConsultTimes,
   createRealtorConsultRequest, listRealtorConsultRequests, getRealtorConsultRequest,
   updateRealtorConsultStatus, listRealtorDeadlinesForCalendar,
   listHomeownerConsultRequests, findOpenConsultForPair, findAcceptedConsultAtTime,
@@ -115,7 +114,7 @@ realtorsRouter.get('/directory/realtors', async (c) => {
     if (!areas.length) return null
     const geoAll = publicAreaPoints(areas, jsonArr(r.areas_geo))
     return {
-      id: r.user_id, name: r.full_name, headline: r.headline, brokerage: r.brokerage,
+      id: r.user_id, name: r.full_name, brokerage: r.brokerage,
       areas_served: areas,
       areas_geo: geoAll,
       profile_verified: realtorSetupComplete(r),
@@ -868,8 +867,7 @@ realtorsRouter.get('/realtors/:id', async (c) => {
     }
   }
 
-  const [photos, listingRows, dealsClosed] = await Promise.all([
-    listRealtorPhotos(c.env.DB, realtor.id),
+  const [listingRows, dealsClosed] = await Promise.all([
     listRealtorListings(c.env.DB, realtor.id, { includeHidden: isOwner }),
     countClosedDealsForRealtor(c.env.DB, realtor.id),
   ])
@@ -891,7 +889,7 @@ realtorsRouter.get('/realtors/:id', async (c) => {
 
   return c.json({
     realtor: {
-      id: realtor.id, name: realtor.full_name, headline: prof.headline, bio: prof.bio,
+      id: realtor.id, name: realtor.full_name, bio: prof.bio,
       brokerage: prof.brokerage,
       areas_served: validAreas(jsonArr(prof.areas_served)), years_experience: prof.years_experience,
       languages: jsonArr(prof.languages), photo_key: prof.photo_key,
@@ -907,15 +905,11 @@ realtorsRouter.get('/realtors/:id', async (c) => {
       contact_locked: hasContact && !contactUnlocked,
       has_contact: hasContact,
     },
-    photos: photos.map((p: any) => ({
-      id: p.id, key: p.key, caption: p.caption, mime: p.mime, sort: p.sort,
-    })),
     listings,
-    availability: await (async () => {
-      const row = await getRealtorAvailability(c.env.DB, realtor.id)
-      if (!row?.slots) return null
-      try { return JSON.parse(row.slots) } catch { return null }
-    })(),
-    booked_times: await listAcceptedConsultTimes(c.env.DB, realtor.id),
+    // #88: the retired headline, the removed profile-photos gallery,
+    // the legacy availability blob, and booked_times (accepted
+    // consult times) are no longer serialized here — no client
+    // shows them, and booked times were readable by anyone. The
+    // stored data stays in its tables untouched.
   })
 })
