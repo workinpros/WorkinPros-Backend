@@ -2700,3 +2700,53 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM projects WHERE id IN ('%s','%s','%s','%s')" % (p_fresh, p_qold, p_old, p_booked))
         except Exception:
             pass
+    # ── Guard: #245 + #263 (Dec 19 2026, Gabriel-approved wording) ──
+    # Terms/Privacy wording now matches the code: payment-at-signup hold
+    # (no account until payment completes), no free trials ever, public
+    # location is the ZIP/city center only, security/analytics records
+    # pruned at 90 days, no Face ID sentence (the app lock is off), and
+    # the Terms carry no hand-typed prices. FAQ trial lines end with
+    # "There is no free trial." Legal text renders client-side, so it
+    # is proven in the built bundles; the /faq shell points carry the
+    # answers server-side as well.
+    try:
+        s, _, raw, _ = http("GET", ORIGIN + "/faq", follow=True)
+        faq_html = raw.decode("utf-8", "replace")
+        check("#245 guard: /faq shell shows 'There is no free trial.' in all three fixed answers",
+              s == 200 and faq_html.count("There is no free trial.") >= 3,
+              "status=%d count=%d" % (s, faq_html.count("There is no free trial.")))
+        check("#245 guard: /faq shell has no stale trial promises left",
+              "A free trial is included only when" not in faq_html
+              and "A free trial appears only when" not in faq_html,
+              "stale trial sentence still in /faq shell")
+        _scan_bundles.last_prio = []
+        pos245 = _scan_bundles(http, ORIGIN, [
+            "nothing is created and nothing is charged.".encode("utf-8"),
+            "WorkinPros does not offer free trials.".encode("utf-8"),
+            "The price is the one shown to you at signup and before each renewal.".encode("utf-8"),
+            "deleted automatically once they are 90 days old.".encode("utf-8"),
+            "never a street address.".encode("utf-8"),
+            "{proPrice} a month or {proAnnual} a year".encode("utf-8"),
+            "December 19, 2026".encode("utf-8"),
+        ], ["LegalPages", "legalDocuments", "BlogPage"])
+        check("#245/#263 guard: new Terms/Privacy wording + live-price placeholders are in the built bundles",
+              all(pos245.values()),
+              str({k.decode("utf-8", "replace"): v for k, v in pos245.items()})
+              + " prio=" + "; ".join(_scan_bundles.last_prio))
+        _scan_bundles.last_prio = []
+        neg245 = _scan_bundles(http, ORIGIN, [
+            b"portal may be created",
+            b"current listed Pro prices",
+            b"current listed Realtor price",
+            b"precise enough to indicate a street-level location",
+            b"does not receive your face or biometric template",
+            b"No free trial is included unless",
+            b"A free trial is included only when that plan shows one",
+            b"A free trial appears only when the plan shows one",
+        ], ["LegalPages", "legalDocuments", "FaqPage"])
+        check("#245/#263 guard: superseded wording is gone from the built bundles",
+              not any(neg245.values()),
+              str({k.decode("utf-8", "replace"): v for k, v in neg245.items()})
+              + " prio=" + "; ".join(_scan_bundles.last_prio))
+    except Exception as e:
+        check("#245/#263 guard: legal + FAQ wording", False, str(e)[:200])
