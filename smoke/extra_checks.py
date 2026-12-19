@@ -408,7 +408,7 @@ def run(check, api, http, db, fx, ORIGIN):
               and "areas_served" not in row and "headline" not in row and bool(row.get("name")), str(row)[:160])
         db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
                "VALUES ('%s','pro','%s','x','y','Harbor Roofing','active','2026-01-01T00:00:00.000Z')"
-               % (gid98, "smoke98-" + fx.run + "@example.invalid"))
+               % (gid98, "smoke98-" + fx.run + "@guard.checks.dev"))
         db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, bio, logo_key, visibility) "
                "VALUES ('%s','Harbor Roofing','[\"Roofing\"]','02908','Real bio','lg98.png','live')" % gid98)
         db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
@@ -485,7 +485,7 @@ def run(check, api, http, db, fx, ORIGIN):
     try:
         db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, phone, status, email_verified_at) "
                "VALUES ('%s','pro','%s','x','y','Badge Guard Pro','401-555-0199','active','2026-01-01T00:00:00.000Z')"
-               % (gid100, "smoke100-" + fx.run + "@example.invalid"))
+               % (gid100, "smoke100-" + fx.run + "@guard.checks.dev"))
         db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, visibility, verified_status, verified_tier) "
                "VALUES ('%s','Badge Guard Co','[\"Roofing\"]','02908','live','approved',1)" % gid100)
         db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "

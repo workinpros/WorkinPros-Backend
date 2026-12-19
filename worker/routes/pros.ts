@@ -660,6 +660,7 @@ prosRouter.get('/pros/:id', async (c) => {
     fullName: user.full_name,
     serviceAreaZip: prof.service_area_zip,
     accountStatus: user.status,
+    email: user.email,
     stripeLive: isLive(c.env),
     subscriptionStatus: sub?.status,
     subscriptionPeriodEnd: sub?.current_period_end,

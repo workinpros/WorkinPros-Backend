@@ -76,6 +76,7 @@ insightsRouter.post(
         visibility: prof.visibility, categories: prof.categories,
         businessName: prof.business_name, fullName: target.full_name,
         serviceAreaZip: prof.service_area_zip, accountStatus: target.status,
+        email: target.email,
         stripeLive: isLive(c.env), subscriptionStatus: sub?.status,
         subscriptionPeriodEnd: sub?.current_period_end, bio: prof.bio,
       })
