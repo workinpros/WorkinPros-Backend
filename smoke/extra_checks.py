@@ -1886,9 +1886,9 @@ def run(check, api, http, db, fx, ORIGIN):
     txc188 = "smoke188-txc-" + fx.run
     try:
         db.sql("INSERT INTO transactions (id, realtor_id, property_address, side, status) "
-               "VALUES ('%s','%s','1 Smoke188 Way','buy','active')" % (txa188, fx.realtor))
+               "VALUES ('%s','%s','1 Smoke188 Way','buyer','active')" % (txa188, fx.realtor))
         db.sql("INSERT INTO transactions (id, realtor_id, property_address, side, status) "
-               "VALUES ('%s','%s','2 Smoke188 Way','buy','closed')" % (txc188, fx.realtor))
+               "VALUES ('%s','%s','2 Smoke188 Way','buyer','closed')" % (txc188, fx.realtor))
         db.sql("INSERT INTO deadlines (id, transaction_id, kind, label, due_at) "
                "VALUES ('smoke188-da-%s','%s','closing','ActiveDealClosing','2020-01-01T00:00:00.000Z')" % (fx.run, txa188))
         db.sql("INSERT INTO deadlines (id, transaction_id, kind, label, due_at) "
