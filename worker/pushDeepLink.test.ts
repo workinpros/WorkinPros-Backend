@@ -146,8 +146,26 @@ test('booking-only payloads gain the job id; existing ids are never overwritten'
   assert.deepEqual(await enrichBookingPayload(bookingDb(null), { lead_id: 'l-1' }), { lead_id: 'l-1' })
 })
 
+test('the recipient stamp: push data carries the recipient user_id, never the payload one', () => {
+  // Recipient given: stamped, alongside the routing ids.
+  assert.deepEqual(
+    pushDeepLinkData('message_received', { conversation_id: 'conv-1' }, 'me-1'),
+    { type: 'message_received', conversation_id: 'conv-1', user_id: 'me-1' },
+  )
+  // A payload user_id (the other party) never wins over the recipient.
+  assert.deepEqual(
+    pushDeepLinkData('realtor_lead', { lead_id: 'lead-1', user_id: 'user-9' }, 'me-2'),
+    { type: 'realtor_lead', lead_id: 'lead-1', user_id: 'me-2' },
+  )
+  // No recipient argument: no stamp (older callers unaffected).
+  assert.deepEqual(
+    pushDeepLinkData('message_received', { conversation_id: 'conv-1' }),
+    { type: 'message_received', conversation_id: 'conv-1' },
+  )
+})
+
 test('createNotification sends pushDeepLinkData and enriches bookings (wiring)', () => {
   const src = readFileSync(join(here, 'services/notify.ts'), 'utf8')
-  assert.match(src, /const deep = pushDeepLinkData\(type, enrichedPayload\)/)
+  assert.match(src, /const deep = pushDeepLinkData\(type, enrichedPayload, userId\)/)
   assert.match(src, /enrichedPayload = await enrichBookingPayload\(env\.DB, enrichedPayload\)/)
 })

@@ -1084,13 +1084,19 @@ export const PUSH_DEEP_LINK_KEYS = [
 ] as const
 
 export function pushDeepLinkData(
-  type: string, payload: Record<string, unknown>,
+  type: string, payload: Record<string, unknown>, recipientUserId?: string,
 ): Record<string, string> {
   const deep: Record<string, string> = { type }
   for (const key of PUSH_DEEP_LINK_KEYS) {
     const value = payload[key]
     if (typeof value === 'string' && value) deep[key] = value
   }
+  // #6: stamp the RECIPIENT's own account id so the app can tie a
+  // tap to the signed-in account (settleColdPush /
+  // reminderBelongsTo). It comes from the caller, never from the
+  // payload — in the payload, user_id names the OTHER party and
+  // stays excluded by the key list above.
+  if (typeof recipientUserId === 'string' && recipientUserId) deep.user_id = recipientUserId
   return deep
 }
 
@@ -1207,7 +1213,7 @@ export async function createNotification(
   // (CC-03). A push failure is logged and contained — it must never
   // fail whatever action caused the notification.
   if (channels.browser && !messageBurstThrottled) {
-    const deep = pushDeepLinkData(type, enrichedPayload)
+    const deep = pushDeepLinkData(type, enrichedPayload, userId)
     try {
       // CC-15: the push carries the live unread-notification count as
       // its iOS badge, and the notification id so the push_log rows

@@ -19,6 +19,7 @@ run(check, api, http, db, fx, ORIGIN)
   ORIGIN                   - e.g. https://www.workinpros.com
 """
 import hashlib
+import time
 import json
 import re
 import secrets
@@ -938,3 +939,46 @@ def run(check, api, http, db, fx, ORIGIN):
               "claimed=%r" % ([p for p in ("/pricing", "/signup/complete") if p in paths5],))
     except Exception as e:
         check("#5 guard: app association paths", False, str(e)[:200])
+
+    # ── #6: a server push is addressed to its recipient — the push
+    # data stamps the recipient's own user_id, and the app ties the
+    # tap to the signed-in account with it. Observable end to end: a
+    # token is registered for the fixture victim, a chat message is
+    # sent to them in a fresh thread, and the push log must gain a
+    # row addressed to the victim and tied to that message's
+    # notification. Every row is removed again in the finally.
+    tok6 = "ExponentPushToken[smoke-" + fx.run + "]"
+    convo6 = "smoke-convo6-" + fx.run
+    try:
+        sess6v = _mint(db, fx, fx.victim, "item6-victim")
+        sess6h = _mint(db, fx, fx.home, "item6-home")
+        s0, _, _, _ = api("POST", "/devices", sess=sess6v, body={"token": tok6, "platform": "ios"})
+        a6, b6 = sorted([fx.home, fx.victim])
+        db.sql("INSERT INTO conversations (id, participant_a, participant_b) VALUES ('%s', '%s', '%s')" % (convo6, a6, b6))
+        s2, _, b2, _ = api("POST", "/conversations/%s/messages" % convo6, sess=sess6h,
+                           body={"body": "smoke ping for the push stamp check"})
+        log6 = []
+        for _ in range(15):
+            log6 = db.sql("SELECT user_id, notification_id FROM push_log WHERE user_id = '%s' AND notification_id IS NOT NULL ORDER BY created_at DESC LIMIT 1" % fx.victim)
+            if log6:
+                break
+            time.sleep(2)
+        nrow6 = db.sql("SELECT id FROM notifications WHERE user_id = '%s' AND type = 'message_received' "
+                       "AND json_extract(payload, '$.conversation_id') = '%s' ORDER BY created_at DESC LIMIT 1" % (fx.victim, convo6))
+        notif6 = nrow6[0]["id"] if nrow6 else None
+        check("#6 guard: a message push is logged for its recipient",
+              s0 == 200 and s2 in (200, 201) and bool(log6)
+              and log6[0].get("user_id") == fx.victim
+              and notif6 is not None and log6[0].get("notification_id") == notif6,
+              "devices=%d msg=%d log=%r notif=%r" % (s0, s2, log6[:1], notif6))
+    except Exception as e:
+        check("#6 guard: push addressed to its recipient", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM push_log WHERE user_id = '%s'" % fx.victim)
+            db.sql("DELETE FROM push_devices WHERE token = '%s'" % tok6)
+            db.sql("DELETE FROM notifications WHERE user_id = '%s' AND json_extract(payload, '$.conversation_id') = '%s'" % (fx.victim, convo6))
+            db.sql("DELETE FROM messages WHERE conversation_id = '%s'" % convo6)
+            db.sql("DELETE FROM conversations WHERE id = '%s'" % convo6)
+        except Exception:
+            pass
