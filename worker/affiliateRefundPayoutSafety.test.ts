@@ -80,6 +80,7 @@ function openDb() {
       status TEXT NOT NULL,
       period_key TEXT NOT NULL,
       stripe_transfer_id TEXT,
+      destination_account_id TEXT,
       failure_reason TEXT,
       retry_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT,

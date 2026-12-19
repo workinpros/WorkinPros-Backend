@@ -9,6 +9,7 @@ import {
   getRepresentativeByUserId,
   getRepresentativePayout,
   getRepresentativePayoutByTransferId,
+  stampPayoutDestinationIfUnset,
   clearRefundDuringTransferReason,
   deletePayoutItemsForPayout,
   insertLedgerEvent,
@@ -198,6 +199,16 @@ function processingRows(rows: Array<{ id: string; amount_cents: number; status?:
   return rows.filter((row) => !row.status || row.status === 'processing')
 }
 
+/** #243: the destination a payout may pay — the account it started
+ *  with once stamped, otherwise the account the caller offers now. */
+export function payoutDestinationFor(
+  payout: { destination_account_id?: string | null },
+  currentAccountId: string,
+): string {
+  const frozen = String(payout.destination_account_id || '').trim()
+  return frozen || currentAccountId
+}
+
 async function sendClaimedPayout(
   env: Env,
   opts: { userId: string; destinationAccountId: string; payoutId: string; rows: Array<{ id: string; amount_cents: number; status?: string }> },
@@ -205,6 +216,14 @@ async function sendClaimedPayout(
   const payout = await getRepresentativePayout(env.DB, opts.payoutId, opts.userId)
   if (!payout || payout.status !== 'processing') {
     return { ok: false, status: 503, error: AFFILIATE_WITHDRAW_USER_ERRORS.stripeFailed }
+  }
+  // #243: freeze the destination. The first send stamps the payout
+  // with the account it starts with; every later send of this payout
+  // (resume, retry) pays that same account, never whatever account
+  // happens to be current by then.
+  const destinationAccountId = payoutDestinationFor(payout, opts.destinationAccountId)
+  if (!String(payout.destination_account_id || '').trim()) {
+    await stampPayoutDestinationIfUnset(env.DB, opts.payoutId, opts.userId, destinationAccountId)
   }
   const rows = processingRows(await listCommissionsForPayout(env.DB, opts.userId, opts.payoutId))
   const frozenAmount = cents(payout.amount_cents)
@@ -247,7 +266,7 @@ async function sendClaimedPayout(
   const payableRows = stillProcessing.length ? stillProcessing : rows
 
   const transfer = await transferAffiliateAvailableBalance(env, {
-    destinationAccountId: opts.destinationAccountId,
+    destinationAccountId,
     amountCents,
     payoutId: opts.payoutId,
     representativeId: opts.userId,

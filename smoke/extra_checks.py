@@ -2523,3 +2523,54 @@ def run(check, api, http, db, fx, ORIGIN):
                   "left=%s" % n69)
         except Exception:
             pass
+
+    # ── #243: payout destination freeze (Gabriel ruled Dec 19 2026) —
+    # a resumed affiliate payout must pay the Connect account it
+    # started with. The money-moving proof lives in the worker unit
+    # tests (the Stripe layer is stubbed there and the transfer
+    # destination is asserted); live Stripe rails cannot be exercised
+    # from smoke, so this guard pins the live half: the freeze column
+    # exists, and a processing payout stamped with account A keeps
+    # that exact stamp (and its processing state) after a resume
+    # attempt by a rep whose current account is now B — the door must
+    # refuse at the Connect check and never rewrite the stamp.
+    try:
+        cols243 = db.sql("SELECT name FROM pragma_table_info('representative_payouts') WHERE name='destination_account_id'")
+        check("#243 guard: destination freeze column is live",
+              bool(cols243), "cols=%s" % (cols243,))
+        uid243 = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/freeze243"))
+        email243 = "smoke-243-" + fx.run + "@example.invalid"
+        po243 = "po-smoke243-" + fx.run
+        now243 = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','representative','%s','x','x','Smoke Freeze243','active','%s')" % (uid243, email243, now243))
+        db.sql("INSERT INTO representatives (user_id, referral_code, status, payouts_enabled, stripe_connect_account_id, stripe_connect_onboarded_at) "
+               "VALUES ('%s','SMK243%s','active',1,'acct_smoke243b','%s')" % (uid243, fx.run.replace("-", "")[:10].upper(), now243))
+        db.sql("INSERT INTO representative_payouts (id, representative_id, amount_cents, commission_count, status, period_key, stripe_transfer_id, destination_account_id, submitted_at) "
+               "VALUES ('%s','%s',1500,1,'processing','manual:%s','tr_smoke243','acct_smoke243a','%s')" % (po243, uid243, po243, now243))
+        db.sql("INSERT INTO representative_commissions (id, representative_id, service_provider_id, stripe_invoice_id, amount_cents, platform_amount_cents, status, payout_id) "
+               "VALUES ('c-smoke243-%s','%s','%s','in_smoke243-%s',1500,0,'processing','%s')" % (fx.run, uid243, fx.pro, fx.run, po243))
+        sess243 = _mint(db, fx, uid243, "item243-rep")
+        sw243, _, bw243, _ = api("POST", "/representative/withdraw", sess=sess243, body={})
+        rows243 = db.sql("SELECT status, destination_account_id FROM representative_payouts WHERE id='%s'" % po243)
+        check("#243 guard: a failed resume never rewrites the frozen destination",
+              sw243 >= 400 and rows243 and rows243[0]["status"] == "processing"
+              and rows243[0]["destination_account_id"] == "acct_smoke243a",
+              "status=%s rows=%s" % (sw243, rows243))
+    except Exception as e:
+        check("#243 guard: payout destination freeze", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM representative_commissions WHERE representative_id='%s'" % uid243)
+            db.sql("DELETE FROM representative_payouts WHERE representative_id='%s'" % uid243)
+            db.sql("DELETE FROM representatives WHERE user_id='%s'" % uid243)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid243)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid243)
+            left243 = db.sql("SELECT (SELECT COUNT(*) FROM representative_payouts WHERE representative_id='%s') AS pos, "
+                             "(SELECT COUNT(*) FROM users WHERE id='%s') AS us" % (uid243, uid243))
+            n243 = left243[0] if left243 else {}
+            check("#243 guard: cleanup verified (payout + rep gone)",
+                  int(n243.get("pos") or 0) == 0 and int(n243.get("us") or 0) == 0,
+                  "left=%s" % n243)
+        except Exception:
+            pass
