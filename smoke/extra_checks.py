@@ -1809,8 +1809,11 @@ def run(check, api, http, db, fx, ORIGIN):
     # chunk and the feed's former caps) must all count in `total`,
     # and the oldest one must be reachable on the last page.
     try:
-        from datetime import datetime as _dt122, timedelta as _td122
-        base122 = _dt122(2025, 6, 1)
+        from datetime import datetime as _dt122, timedelta as _td122, timezone as _tz122
+        # #135: the feed only carries projects inside their 30 days,
+        # so the walk fixtures are planted relative to now (the
+        # newest ~3 minutes old) — count/page assertions unchanged.
+        base122 = _dt122.now(_tz122.utc) - _td122(seconds=1205)
         ids122 = []
         for chunk122 in range(0, 1005, 100):
             vals122 = []
