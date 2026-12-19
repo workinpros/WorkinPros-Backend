@@ -12,7 +12,12 @@ import {
   listDeadlinesForReminder, markDeadlineReminderStage,
   listProjectsNeedingQuoteReminder, markProjectNoQuoteNotified,
   listBookingsForJobReminder, markBookingJobReminder,
+  listProjectsForExpiryWarning, markProjectExpiryWarned,
+  listProjectsForExpiry, expireProject,
 } from '../db/queries'
+import {
+  PROJECT_TTL_MS, PROJECT_WARN_BEFORE_MS, projectExpiresAt,
+} from './expiry'
 import { log } from './log'
 
 export type Notify = (env: any, userId: string, type: string, payload: Record<string, unknown>) => Promise<unknown>
@@ -73,6 +78,48 @@ export async function runJobReminders(env: any, notify: Notify = defaultNotify):
         sent++
       } catch (err) { console.error('[scheduled] job reminder failed', b.id, kind, err) }
     }
+  }
+  return { sent, skipped }
+}
+
+/** #135: warn the owner 3 days before a live project hits its
+ *  30-day close. Claim (the expiry_warned_at stamp) before send,
+ *  exactly like the other reminder jobs. */
+export async function runProjectExpiryWarnings(env: any, notify: Notify = defaultNotify): Promise<{ sent: number; skipped: number }> {
+  let sent = 0
+  let skipped = 0
+  const cutoff = new Date(Date.now() - (PROJECT_TTL_MS - PROJECT_WARN_BEFORE_MS)).toISOString()
+  for (const p of await listProjectsForExpiryWarning(env.DB, cutoff)) {
+    try {
+      if (!(await markProjectExpiryWarned(env.DB, p.id))) { skipped++; continue }
+      const expiresAt = projectExpiresAt(p.created_at)
+      const daysLeft = Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86_400_000))
+      await notify(env, p.owner_id, 'project_expiring_soon', {
+        project_id: p.id, title: p.title, category: p.category,
+        expires_at: expiresAt, days_left: daysLeft,
+      })
+      sent++
+    } catch (err) { console.error('[scheduled] project expiry warning failed', p.id, err) }
+  }
+  return { sent, skipped }
+}
+
+/** #135: close live projects at 30 days. The conditional UPDATE in
+ *  expireProject is the claim — a project hired in the same moment
+ *  (no longer open/quoted) is never closed, and overlapping runs
+ *  notify exactly once. */
+export async function runProjectExpiries(env: any, notify: Notify = defaultNotify): Promise<{ sent: number; skipped: number }> {
+  let sent = 0
+  let skipped = 0
+  const cutoff = new Date(Date.now() - PROJECT_TTL_MS).toISOString()
+  for (const p of await listProjectsForExpiry(env.DB, cutoff)) {
+    try {
+      if (!(await expireProject(env.DB, p.id))) { skipped++; continue }
+      await notify(env, p.owner_id, 'project_expired', {
+        project_id: p.id, title: p.title, category: p.category,
+      })
+      sent++
+    } catch (err) { console.error('[scheduled] project expiry failed', p.id, err) }
   }
   return { sent, skipped }
 }

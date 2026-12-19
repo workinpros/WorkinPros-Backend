@@ -2606,3 +2606,94 @@ def run(check, api, http, db, fx, ORIGIN):
               n_after249 == n_before249, "before=%d after=%d" % (n_before249, n_after249))
     except Exception as e:
         check("#249 guard: homeowner grant removal", False, str(e)[:200])
+    # ── Guard: #135 (Dec 19 2026, Gabriel's ruling) ─────────────────
+    # Projects close 30 days after posting (the owner is warned at
+    # day 27 by the hourly job — claim + close are unit-tested; here
+    # the live read/door behavior is proven); a sent quote stays
+    # acceptable for 14 days. Rows are planted with backdated
+    # created_at (the #15/#122 trick) and read through the live API.
+    try:
+        sess135h = _mint(db, fx, fx.home, "item135-home")
+        sess135p = _mint(db, fx, fx.pro, "item135-pro")
+        p_fresh = "smoke135-pf-" + fx.run
+        p_qold = "smoke135-pq-" + fx.run
+        p_old = "smoke135-po-" + fx.run
+        p_booked = "smoke135-pb-" + fx.run
+        q_fresh = "smoke135-qf-" + fx.run
+        q_old = "smoke135-qo-" + fx.run
+        fmt135 = "%Y-%m-%dT%H:%M:%S.000Z"
+        now135 = datetime.now(timezone.utc)
+        ts_now = now135.strftime(fmt135)
+        ts_15d = (now135 - timedelta(days=15)).strftime(fmt135)
+        ts_31d = (now135 - timedelta(days=31)).strftime(fmt135)
+        ts_40d = (now135 - timedelta(days=40)).strftime(fmt135)
+        proj135 = ("INSERT INTO projects (id, owner_id, title, description, category, lat, lng, photo_keys, status, created_at, updated_at) "
+                   "VALUES ('%s','%s','%s','zzq','Plumbing',64.8378,-147.7164,'[]','%s','%s','%s')")
+        db.sql(proj135 % (p_fresh, fx.home, "Smoke 135 fresh", "open", ts_now, ts_now))
+        db.sql(proj135 % (p_qold, fx.home, "Smoke 135 quote-old", "open", ts_now, ts_now))
+        db.sql(proj135 % (p_old, fx.home, "Smoke 135 old", "open", ts_31d, ts_31d))
+        db.sql(proj135 % (p_booked, fx.home, "Smoke 135 booked", "booked", ts_40d, ts_40d))
+        db.sql("INSERT INTO quotes (id, project_id, pro_id, amount_cents, message, available_dates, status, created_at, updated_at) "
+               "VALUES ('%s','%s','%s',5000,'smoke 135','[]','sent','%s','%s')" % (q_fresh, p_fresh, fx.pro, ts_now, ts_now))
+        db.sql("INSERT INTO quotes (id, project_id, pro_id, amount_cents, message, available_dates, status, created_at, updated_at) "
+               "VALUES ('%s','%s','%s',6000,'smoke 135 old','[]','sent','%s','%s')" % (q_old, p_qold, fx.pro, ts_15d, ts_15d))
+        # Fresh project: payload carries the 30-day expiry, not expired.
+        s, _, b, _ = api("GET", "/projects/" + p_fresh, sess=sess135h)
+        proj = (b or {}).get("project") or {}
+        exp_at = proj.get("expires_at") or ""
+        try:
+            exp_dt = datetime.strptime(exp_at, fmt135).replace(tzinfo=timezone.utc)
+            exp_days = (exp_dt - now135).total_seconds() / 86400.0
+        except Exception:
+            exp_days = -1
+        check("#135 guard: fresh project carries expires_at ~30d out, expired=false, days_left 29-30",
+              s == 200 and 29.0 <= exp_days <= 30.1 and proj.get("expired") is False
+              and proj.get("days_left") in (29, 30),
+              "status=%d exp=%s days=%s dl=%s" % (s, exp_at, exp_days, proj.get("days_left")))
+        # A 15-day-old sent quote reads expired, and accepting it is refused.
+        s, _, b, _ = api("GET", "/projects/" + p_qold + "/quotes", sess=sess135h)
+        rows135 = (b or {}).get("quotes") or []
+        row_qold = next((r for r in rows135 if r.get("id") == q_old), {})
+        check("#135 guard: 15-day-old sent quote reads status 'expired'",
+              s == 200 and row_qold.get("status") == "expired",
+              "status=%d quote_status=%s" % (s, row_qold.get("status")))
+        s, _, b, _ = api("POST", "/quotes/" + q_old + "/accept", sess=sess135h, body={"undated": True})
+        err_old = str((b or {}).get("error") or "")
+        check("#135 guard: accepting an expired quote is refused with the plain message",
+              s == 409 and "expired" in err_old.lower(),
+              "status=%d err=%s" % (s, err_old))
+        # A fresh quote still accepts fine (books the job).
+        s, _, b, _ = api("POST", "/quotes/" + q_fresh + "/accept", sess=sess135h, body={"undated": True})
+        check("#135 guard: a quote inside its 14 days accepts and books",
+              s == 200 and (b or {}).get("ok") is True and bool((b or {}).get("booking_id")),
+              "status=%d body=%s" % (s, str(b)[:120]))
+        # A 31-day-old project reads expired and refuses new quotes.
+        s, _, b, _ = api("GET", "/projects/" + p_old, sess=sess135h)
+        proj_old = (b or {}).get("project") or {}
+        check("#135 guard: 31-day-old project reads expired=true",
+              s == 200 and proj_old.get("expired") is True,
+              "status=%d expired=%s" % (s, proj_old.get("expired")))
+        s, _, b, _ = api("POST", "/projects/" + p_old + "/quotes", sess=sess135p, body={"amount_cents": 5000})
+        err_po = str((b or {}).get("error") or "")
+        check("#135 guard: quoting an expired project is refused (409)",
+              s == 409 and ("expired" in err_po.lower() or "no longer accepting" in err_po.lower()),
+              "status=%d err=%s" % (s, err_po))
+        # Hired work is never expiry-touched, however old it is.
+        s, _, b, _ = api("GET", "/projects/" + p_booked, sess=sess135h)
+        proj_bk = (b or {}).get("project") or {}
+        rows_bk = db.sql("SELECT status, expired_at FROM projects WHERE id='%s'" % p_booked)
+        bk = rows_bk[0] if rows_bk else {}
+        check("#135 guard: a 40-day-old BOOKED project is untouched (not expired, still booked)",
+              s == 200 and proj_bk.get("expired") is False and proj_bk.get("status") == "booked"
+              and bk.get("status") == "booked" and not bk.get("expired_at"),
+              "api=%d expired=%s row=%s" % (s, proj_bk.get("expired"), bk))
+    except Exception as e:
+        check("#135 guard: project/quote expiry", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM bookings WHERE source_id IN ('%s','%s')" % (q_fresh, q_old))
+            db.sql("DELETE FROM conversations WHERE project_id IN ('%s','%s','%s','%s')" % (p_fresh, p_qold, p_old, p_booked))
+            db.sql("DELETE FROM quotes WHERE id IN ('%s','%s')" % (q_fresh, q_old))
+            db.sql("DELETE FROM projects WHERE id IN ('%s','%s','%s','%s')" % (p_fresh, p_qold, p_old, p_booked))
+        except Exception:
+            pass

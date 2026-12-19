@@ -15,6 +15,9 @@ import {
   proHasBiddableService, findOrCreateConversation, getUserById,
 } from '../db/queries'
 import { normalizeQuoteDates, quoteTodayKey } from '../services/quoteDates'
+import {
+  effectiveQuoteStatus, projectAgeExpired, projectReadsExpired, quoteExpiryFields,
+} from '../services/expiry'
 import { leadAccessDenied } from './leads'
 import { isBlockedEitherDirection } from '../services/blocks'
 
@@ -27,7 +30,7 @@ quotesRouter.use('/quotes/*', sessionGuard, requireActiveSubscription)
 quotesRouter.use('/projects/*', sessionGuard, requireActiveSubscription)
 
 function jsonArr(s: string): unknown[] { try { return JSON.parse(s) } catch { return [] } }
-function shapeQuote(q: any) { return { ...q, available_dates: jsonArr(q.available_dates) } }
+function shapeQuote(q: any) { return { ...q, available_dates: jsonArr(q.available_dates), ...quoteExpiryFields(q) } }
 
 function parseDollarAmountCents(input: unknown): number {
   const normalized = String(input ?? '').trim().replace(/[$,\s]/g, '')
@@ -42,6 +45,11 @@ quotesRouter.post('/projects/:id/quotes', requireRole('pro'),
     if (!project) return c.json({ error: 'Project not found' }, 404)
     if (project.status !== 'open' && project.status !== 'quoted') {
       return c.json({ error: 'Project is no longer accepting quotes' }, 409)
+    }
+    // #135: a live-status project past its 30 days is expired even
+    // before the hourly job stamps the close.
+    if (projectAgeExpired(project)) {
+      return c.json({ error: 'This project has expired' }, 409)
     }
     // A pro with no usable services can't quote (a lone custom service stays locked
     // until an admin approves it in the Services tab).
@@ -137,8 +145,16 @@ quotesRouter.post('/quotes/:id/accept', requireRole('homeowner', 'realtor'), asy
     return c.json({ error: 'You do not have access to this project.' }, 403)
   }
   if (quote.status !== 'sent') return c.json({ error: 'Quote is not pending' }, 409)
+  // #135: a sent quote stays acceptable for 14 days from send; past
+  // that it reads expired and the accept door refuses it plainly.
+  if (effectiveQuoteStatus(quote) === 'expired') {
+    return c.json({ error: 'This quote has expired' }, 409)
+  }
   if (project.status !== 'open' && project.status !== 'quoted') {
-    return c.json({ error: 'Project already booked' }, 409)
+    return c.json({
+      error: projectReadsExpired(project) || projectAgeExpired(project)
+        ? 'This project has expired' : 'Project already booked',
+    }, 409)
   }
   // p449 (audit C24/132): a blocked pair cannot reopen contact by
   // accepting an old quote from before the block.

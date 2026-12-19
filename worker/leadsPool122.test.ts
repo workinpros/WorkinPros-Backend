@@ -37,7 +37,10 @@ function seed(count: number) {
       budget_max_cents INTEGER, photo_keys TEXT, created_at TEXT, lat REAL, lng REAL);
     INSERT INTO users VALUES ('owner-1', 'active', NULL);
   `)
-  const base = Date.parse('2026-01-01T00:00:00.000Z')
+  // #135: the feed only carries projects inside their 30 days,
+  // so the walk fixtures are seeded relative to now — the walk
+  // assertions (counts, order, cursor seams) are unchanged.
+  const base = Date.now() - (count + 120) * 1000
   const values: string[] = []
   for (let i = 0; i < count; i++) {
     const ts = new Date(base + i * 1000).toISOString()
@@ -46,9 +49,9 @@ function seed(count: number) {
   sqlite.exec(`INSERT INTO projects VALUES ${values.join(',')}`)
   sqlite.exec(`
     INSERT INTO projects VALUES
-      ('tie-a', 'owner-1', 'open', 'Plumbing', NULL, '[]', '2026-01-01T00:00:00.000Z', 41.8, -71.4),
-      ('tie-b', 'owner-1', 'open', 'Plumbing', NULL, '[]', '2026-01-01T00:00:00.000Z', 41.8, -71.4),
-      ('closed-1', 'owner-1', 'cancelled', 'Plumbing', NULL, '[]', '2026-01-02T00:00:00.000Z', 41.8, -71.4);
+      ('tie-a', 'owner-1', 'open', 'Plumbing', NULL, '[]', '${new Date(base).toISOString()}', 41.8, -71.4),
+      ('tie-b', 'owner-1', 'open', 'Plumbing', NULL, '[]', '${new Date(base).toISOString()}', 41.8, -71.4),
+      ('closed-1', 'owner-1', 'cancelled', 'Plumbing', NULL, '[]', '${new Date(base + 1000).toISOString()}', 41.8, -71.4);
   `)
   return d1(sqlite)
 }
