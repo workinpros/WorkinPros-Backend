@@ -2231,12 +2231,16 @@ def run(check, api, http, db, fx, ORIGIN):
         db.sql("INSERT INTO conversations (id, participant_a, participant_b, last_message_at) "
                "VALUES ('%s','%s','%s','2026-12-10T00:00:00.000Z')" % (convCC2, fx.home, uidCC + "-pro"))
         home_sess = _mint(db, fx, fx.home, "item158")
-        s, _, b, _ = api("GET", "/conversations?limit=1&offset=0", sess=home_sess)
-        page1 = [cv.get("id") for cv in b.get("conversations", [])] if s == 200 else []
-        s2, _, b2, _ = api("GET", "/conversations?limit=1&offset=1", sess=home_sess)
-        page2 = [cv.get("id") for cv in b2.get("conversations", [])] if s2 == 200 else []
+        seen = []
+        for off in range(8):
+            s, _, b, _ = api("GET", "/conversations?limit=1&offset=%d" % off, sess=home_sess)
+            if s != 200 or not b.get("conversations"):
+                break
+            seen.append(b["conversations"][0].get("id"))
         check("#158 guard: inbox pages reach past the first page",
-              convCC2 in page1 and convCC1 in page2, "p1=%s p2=%s" % (page1[:3], page2[:3]))
+              convCC1 in seen and convCC2 in seen and seen.index(convCC2) < seen.index(convCC1)
+              and len(seen) == len(set(seen)),
+              "seen=%s" % (seen,))
         s, _, b, _ = api("GET", "/conversations/" + convCC1 + "/peer", sess=home_sess)
         check("#180 guard: chat mark follows profile completeness, not the stored status",
               s == 200 and (b.get("user") or {}).get("is_verified") is False, "got %d %s" % (s, str(b)[:140]))
