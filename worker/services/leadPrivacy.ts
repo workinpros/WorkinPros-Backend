@@ -13,6 +13,8 @@ export function areaLabelFromAddress(address: string | null | undefined): string
   return zip ? `Near ${zip}` : 'Local area'
 }
 
+import { bandLeadDistance } from './geocode'
+
 /** Strip owner PII and gate exact address until the pro has responded (quoted). */
 export function shapeLeadForPro<T extends Record<string, unknown>>(
   project: T,
@@ -49,6 +51,16 @@ export function shapeLeadForPro<T extends Record<string, unknown>>(
     out.owner_name = out.full_name
   }
   delete out.full_name
+  // #62: before engagement the distance is a range band, not the exact
+  // tenth-of-a-mile number — the Pro controls the center it is measured
+  // from, so the exact figure would pinpoint the home. Engagement here
+  // is the same line as the exact address: a live quote. After it, the
+  // real distance stands.
+  if (!opts.revealExactLocation && typeof out.distance_mi === 'number' && Number.isFinite(out.distance_mi)) {
+    const band = bandLeadDistance(out.distance_mi)
+    out.distance_mi = band.distance_mi
+    out.distance_band = band.distance_band
+  }
   return out
 }
 

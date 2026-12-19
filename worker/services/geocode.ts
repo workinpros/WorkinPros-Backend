@@ -570,6 +570,21 @@ export function distanceMiles(a: GeoPoint, b: GeoPoint): number {
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+// #62: pre-engagement lead distances are shown as a range band, never
+// the exact number. The Pro controls the center the distance is measured
+// from, so tenth-of-a-mile precision would let repeated checks triangulate
+// a hidden home. The band ceiling replaces the number everywhere a lead
+// distance leaves the server before engagement; radius gates and filters
+// keep using the exact distance internally.
+export const LEAD_DISTANCE_BAND_CEILINGS = [1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100]
+
+export function bandLeadDistance(distanceMi: number): { distance_mi: number; distance_band: string } {
+  const d = Number.isFinite(distanceMi) && distanceMi > 0 ? distanceMi : 0
+  let ceiling = LEAD_DISTANCE_BAND_CEILINGS.find((b) => d <= b)
+  if (ceiling == null) ceiling = Math.ceil(d / 25) * 25
+  return { distance_mi: ceiling, distance_band: `within ${ceiling} mi` }
+}
+
 // Bounding box (deg) around a point for a SQL pre-filter before Haversine refinement.
 export function boundingBox(p: GeoPoint, radiusMi: number) {
   const latDelta = radiusMi / 69

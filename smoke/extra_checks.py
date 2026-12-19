@@ -1140,3 +1140,28 @@ def run(check, api, http, db, fx, ORIGIN):
               "status=%r marker=%r" % (s262, "phone preview</title>" in body262))
     except Exception as e:
         check("#262 guard: public preview page no longer served", False, str(e)[:200])
+
+    # ── #62: pre-engagement lead distance is a range band, never the
+    # exact number. The guard plants a project ~3.45 mi due north of
+    # the fixture pro's center (64.8378,-147.7164) and reads the lead
+    # feed as that pro: the card must show the band ceiling (5) and
+    # the 'within 5 mi' label — not 3.4 or 3.5.
+    proj62 = "smoke62-proj-" + fx.run
+    try:
+        db.sql("INSERT INTO projects (id, owner_id, title, description, category, lat, lng, photo_keys, status) "
+               "VALUES ('%s','%s','Zzq band62','zzq','House cleaning',64.8878,-147.7164,'[]','open')"
+               % (proj62, fx.home))
+        pro_sess62 = _mint(db, fx, fx.pro, "item62-pro")
+        s, _, b, _ = api("GET", "/leads", sess=pro_sess62)
+        lead62 = next((l for l in b.get("leads", []) if l.get("id") == proj62), None)
+        check("#62 guard: lead distance is a range band before engagement",
+              s == 200 and lead62 is not None and lead62.get("distance_mi") == 5
+              and lead62.get("distance_band") == "within 5 mi",
+              "got %d lead=%s" % (s, str(lead62)[:160]))
+    except Exception as e:
+        check("#62 guard: lead distance is a range band before engagement", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM projects WHERE id='%s'" % proj62)
+        except Exception:
+            pass

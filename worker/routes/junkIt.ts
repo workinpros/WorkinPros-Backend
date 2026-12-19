@@ -6,7 +6,7 @@ import { sessionGuard } from '../middleware/sessionGuard'
 import { requireRole } from '../middleware/requireRole'
 import { requireActiveSubscription } from '../middleware/requireSubscription'
 import { rateLimit } from '../middleware/rateLimit'
-import { geocode, boundingBox, distanceMiles } from '../services/geocode'
+import { geocode, boundingBox, distanceMiles, bandLeadDistance } from '../services/geocode'
 import { createNotification, notifyInBackground } from '../services/notify'
 import { fanoutJunkItToPros } from '../services/junkItFanout'
 import { isBlockedEitherDirection, listBlockedCounterpartIds } from '../services/blocks'
@@ -98,7 +98,11 @@ async function extrasFor(
   viewerRole: string,
   distanceMi?: number | null,
 ) {
-  if (!row) return { distance_mi: distanceMi ?? null }
+  if (!row) {
+    // #62: no row, no engagement — a passed-in distance is banded too.
+    const band = distanceMi == null ? null : bandLeadDistance(distanceMi)
+    return { distance_mi: band ? band.distance_mi : null, distance_band: band ? band.distance_band : null }
+  }
   const revealed = viewerId === row.owner_id || (viewerRole === 'pro' && row.pro_id === viewerId)
   let conversation_id: string | null = null
   let owner: { id: string; full_name: string; phone?: string | null } | null = null
@@ -146,7 +150,16 @@ async function extrasFor(
     }
   }
   if (viewerId === row.owner_id) bid_count = await countJunkItBids(env.DB, row.id)
-  return { distance_mi: distanceMi ?? null, conversation_id, owner, pro, interested, interest_conversation_id, interest_count, my_bid, bid_count }
+  // #62: a browsing Pro sees a range band, not the exact distance to
+  // the home. The owner and the chosen (engaged) Pro keep the real
+  // number — the chosen Pro gets the address anyway.
+  const engagedViewer = viewerId === row.owner_id || (!!row.pro_id && row.pro_id === viewerId)
+  const band = distanceMi == null || engagedViewer ? null : bandLeadDistance(distanceMi)
+  return {
+    distance_mi: band ? band.distance_mi : (distanceMi ?? null),
+    distance_band: band ? band.distance_band : null,
+    conversation_id, owner, pro, interested, interest_conversation_id, interest_count, my_bid, bid_count,
+  }
 }
 
 function bidShape(bid: Awaited<ReturnType<typeof getJunkItBid>> & object) {

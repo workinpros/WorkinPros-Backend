@@ -276,8 +276,11 @@ test('leads: the exact project point is behind the street-address gate', () => {
   assert.equal(before.lat, null)
   assert.equal(before.lng, null)
   assert.equal(before.address, 'Near 02908')
-  // The server-measured distance the cards actually use is untouched.
-  assert.equal(before.distance_mi, 3.2)
+  // #62: before engagement the distance is a range band, not the exact
+  // server-measured number (the Pro controls the center it is measured
+  // from). 3.2 mi bands up to 'within 5 mi'.
+  assert.equal(before.distance_mi, 5)
+  assert.equal(before.distance_band, 'within 5 mi')
   assert.deepEqual(leadPrivacyViolations(before), [])
   assert.deepEqual(
     leadPrivacyViolations({ ...raw, address: 'Near 02908', exact_address_revealed: false }),
