@@ -1137,6 +1137,7 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
         await recordBillingEvent(c.env.DB, {
           user_id: owner.user_id, type: 'invoice.paid', amount_cents: Number(obj.amount_paid),
           stripe_event_id: `history:stripe:${String(obj.id)}`,
+          payload: JSON.stringify({ plan: owner.plan }),
         }).catch(() => {})
       }
     }

@@ -13,7 +13,7 @@
 
 import type { Env } from '../types'
 import { fetchWithTimeout } from './fetchTimeout'
-import { isLive } from './stripe'
+import { isLive, PLANS } from './stripe'
 
 export const BILLING_HISTORY_DEFAULT_LIMIT = 8
 /** A page never fans out into more receipt lookups than this. */
@@ -35,6 +35,20 @@ type BillingEventRow = {
   amount_cents: number | null
   created_at: string
   stripe_event_id: string | null
+  payload: string | null
+}
+
+/** #235: the plan stamped on the row when the money moved, or null
+ *  for rows recorded before stamping existed (clients fall back to
+ *  the current plan label for those, as they always have). */
+export function billingEventPlan(row: Pick<BillingEventRow, 'payload'>): string | null {
+  if (!row.payload) return null
+  try {
+    const plan = (JSON.parse(row.payload) as any)?.plan
+    return typeof plan === 'string' && plan in PLANS ? plan : null
+  } catch {
+    return null
+  }
 }
 
 export function billingHistoryPageParams(
@@ -100,7 +114,7 @@ function httpsUrl(value: unknown): string | null {
 export async function stripeInvoiceReceipt(
   env: Env,
   invoiceId: string,
-): Promise<{ hosted_invoice_url: string | null; invoice_pdf: string | null } | null> {
+): Promise<{ hosted_invoice_url: string | null; invoice_pdf: string | null; paid_at: string | null } | null> {
   if (!isLive(env) || !/^in_[A-Za-z0-9]+$/.test(invoiceId)) return null
   try {
     const res = await fetchWithTimeout(
@@ -113,8 +127,12 @@ export async function stripeInvoiceReceipt(
     if (!invoice || invoice.id !== invoiceId || invoice.status !== 'paid') return null
     const hosted = httpsUrl(invoice.hosted_invoice_url)
     const pdf = httpsUrl(invoice.invoice_pdf)
-    if (!hosted && !pdf) return null
-    return { hosted_invoice_url: hosted, invoice_pdf: pdf }
+    // #235: the date the money actually moved, not the date our row
+    // was recorded — Stripe keeps it on the invoice itself.
+    const paidTs = Number(invoice.status_transitions?.paid_at)
+    const paid_at = Number.isFinite(paidTs) && paidTs > 0 ? new Date(paidTs * 1000).toISOString() : null
+    if (!hosted && !pdf && !paid_at) return null
+    return { hosted_invoice_url: hosted, invoice_pdf: pdf, paid_at }
   } catch {
     return null
   }
@@ -132,7 +150,7 @@ export async function customerBillingHistoryPage(
   ).bind(userId).first<{ n: number }>()
   const total = Number(counted?.n ?? 0)
   const { results } = await env.DB.prepare(
-    'SELECT type, amount_cents, created_at, stripe_event_id FROM billing_events WHERE '
+    'SELECT type, amount_cents, created_at, stripe_event_id, payload FROM billing_events WHERE '
     + CUSTOMER_HISTORY_WHERE
     + ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
   ).bind(userId, limit, offset).all<BillingEventRow>()
@@ -140,11 +158,13 @@ export async function customerBillingHistoryPage(
   const history = await Promise.all(rows.map(async (row) => {
     const invoiceId = stripeInvoiceIdForReceipt(row)
     const receipt = invoiceId ? await stripeInvoiceReceipt(env, invoiceId) : null
-    // Customer fields only: no row id, no event key, no payload.
+    // Customer fields only: no row id, no event key, no raw payload —
+    // the plan parsed out of it (#235) is a customer field.
     return {
       type: row.type,
       amount_cents: row.amount_cents,
       created_at: row.created_at,
+      plan: billingEventPlan(row),
       source: billingEventSource(row),
       ...(receipt ?? {}),
     }

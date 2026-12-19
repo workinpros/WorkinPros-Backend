@@ -227,6 +227,9 @@ export async function applyPaidPeriod(env: Env, input: PaidPeriodInput): Promise
       await recordBillingEvent(env.DB, {
         user_id: input.userId, type: 'subscription.active', amount_cents: amountCents,
         stripe_event_id: `history:${input.source}:${input.externalPaymentId}`,
+        // #235: the plan as it was for THIS payment, so history never
+        // has to label an old payment with today's plan.
+        payload: JSON.stringify({ plan }),
       })
     } catch { /* history is best-effort; the ledger row above is the record */ }
   }
@@ -273,6 +276,7 @@ export async function recordStripePaidPeriod(env: Env, invoiceObj: any, subId: s
     await recordBillingEvent(env.DB, {
       user_id: sub.user_id, type: 'invoice.paid', amount_cents: invoice.amountPaid,
       stripe_event_id: 'history:stripe:' + invoice.id,
+      payload: JSON.stringify({ plan: sub.plan }),
     })
   }
   await insertPaymentPeriodIfAbsent(env.DB, {

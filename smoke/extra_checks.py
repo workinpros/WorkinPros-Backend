@@ -1922,3 +1922,34 @@ def run(check, api, http, db, fx, ORIGIN):
               "got %d plan=%s status=%s" % (s, sub232.get("plan"), sub232.get("status")))
     except Exception as e:
         check("#232 guard: billing summary healthy", False, str(e)[:200])
+
+    # ── #235: billing history rows carry the plan from when the
+    # money moved (stamped at recording time), not today's plan.
+    uid235 = "smoke235-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Smoke235 Pro','active','2026-01-01T00:00:00.000Z')"
+               % (uid235, uid235 + "@guard.checks.dev"))
+        db.sql("INSERT INTO billing_events (id, user_id, stripe_event_id, type, amount_cents, payload, created_at) "
+               "VALUES ('smoke235-ev1-%s','%s','history:stripe:in_smoke235a','invoice.paid',9999,'{\"plan\":\"pro_annual\"}','2026-01-01T00:00:00.000Z')"
+               % (fx.run, uid235))
+        db.sql("INSERT INTO billing_events (id, user_id, stripe_event_id, type, amount_cents, payload, created_at) "
+               "VALUES ('smoke235-ev2-%s','%s','history:apple:smoke235b','subscription.active',999,NULL,'2025-12-01T00:00:00.000Z')"
+               % (fx.run, uid235))
+        sess235 = _mint(db, fx, uid235, "item235-pro")
+        s, _, b, _ = api("GET", "/billing/history?limit=20", sess=sess235)
+        hist235 = b.get("history", []) if s == 200 else []
+        by_amt235 = {h.get("amount_cents"): h for h in hist235}
+        check("#235 guard: history rows carry the plan from payment time",
+              s == 200 and by_amt235.get(9999, {}).get("plan") == "pro_annual"
+              and by_amt235.get(999, {}).get("plan") is None,
+              "rows=%s" % (hist235,))
+    except Exception as e:
+        check("#235 guard: history plan-at-time", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM billing_events WHERE user_id='%s'" % uid235)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid235)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid235)
+        except Exception:
+            pass
