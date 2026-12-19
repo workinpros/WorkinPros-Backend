@@ -10,7 +10,7 @@ import { createNotification } from '../services/notify'
 import { isQaFixtureListing } from '../services/qaFixtures'
 import { resolveArea, validAreas } from '../services/areas'
 import { distanceMiles, geocode } from '../services/geocode'
-import { deleteObject } from '../services/storage'
+import { releaseMediaKeys } from '../services/orphanMedia'
 import { recordProfileView } from '../db/insights'
 import { isBlockedEitherDirection } from '../services/blocks'
 import { hashToken, readSessionToken } from '../auth/session'
@@ -296,7 +296,8 @@ realtorsRouter.post('/me/realtor-profile/photos', sessionGuard, requireRole('rea
 realtorsRouter.delete('/me/realtor-profile/photos/:id', sessionGuard, requireRole('realtor'), requireActiveSubscription, async (c) => {
   const key = await deleteRealtorPhoto(c.env.DB, c.req.param('id'), c.get('userId'))
   if (!key) return c.json({ error: 'Photo not found' }, 404)
-  try { await deleteObject(c.env, key) } catch { /* orphaned object is harmless */ }
+  // #196: a portfolio photo that is also a listing cover/photo stays.
+  await releaseMediaKeys(c.env, [key])
   return c.json({ ok: true })
 })
 
@@ -378,8 +379,15 @@ realtorsRouter.patch('/me/realtor-listings/:id', sessionGuard, requireRole('real
 })
 
 realtorsRouter.delete('/me/realtor-listings/:id', sessionGuard, requireRole('realtor'), requireActiveSubscription, async (c) => {
+  // #195: collect the listing's files BEFORE its rows go (photos cascade
+  // with the listing), then release them: files nothing else uses are
+  // deleted, files shared with another listing or the profile stay (#196).
+  const listing = await getRealtorListing(c.env.DB, c.req.param('id'))
+  const ownListing = listing && listing.realtor_id === c.get('userId') ? listing : null
+  const photos = ownListing ? await listRealtorListingPhotos(c.env.DB, ownListing.id) : []
   const ok = await deleteRealtorListing(c.env.DB, c.req.param('id'), c.get('userId'))
   if (!ok) return c.json({ error: 'Listing not found' }, 404)
+  await releaseMediaKeys(c.env, [ownListing?.cover_key, ...photos.map((p: any) => String(p.key))])
   return c.json({ ok: true })
 })
 
@@ -427,7 +435,8 @@ realtorsRouter.put('/me/realtor-listings/:id/photos/order', sessionGuard, requir
 realtorsRouter.delete('/me/realtor-listings/:listingId/photos/:photoId', sessionGuard, requireRole('realtor'), requireActiveSubscription, async (c) => {
   const key = await deleteRealtorListingPhoto(c.env.DB, c.req.param('photoId'), c.get('userId'))
   if (!key) return c.json({ error: 'Photo not found' }, 404)
-  try { await deleteObject(c.env, key) } catch { /* orphaned object is harmless */ }
+  // #196: the same photo on another listing, or as a cover, stays.
+  await releaseMediaKeys(c.env, [key])
   return c.json({ ok: true })
 })
 

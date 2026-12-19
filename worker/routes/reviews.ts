@@ -6,6 +6,7 @@ import { sessionGuard } from '../middleware/sessionGuard'
 import { requireProSignupPayment } from '../middleware/requireSubscription'
 import {
   getBookingById, getReviewForBookingDirection, createReview, publishBookingReviews,
+  deleteReviewRequestNotifications,
   recomputeProRating, listPendingReviewBookings, listPublishedReviewsForPro, getTrustScore,
   listPublishedReviewsForHomeowner, getUserById, parseCategoryScore,
 } from '../db/queries'
@@ -59,6 +60,8 @@ reviewsRouter.post('/bookings/:id/review', sessionGuard, requireProSignupPayment
     }, 409)
   }
   if (await getReviewForBookingDirection(c.env.DB, booking.id, direction)) {
+    // p476: a stale reminder led them here — retire it on the way out.
+    await deleteReviewRequestNotifications(c.env.DB, me, booking.id)
     return c.json({ error: 'You already reviewed this job' }, 409)
   }
 
@@ -73,6 +76,9 @@ reviewsRouter.post('/bookings/:id/review', sessionGuard, requireProSignupPayment
     timeliness: parseCategoryScore((cats as any)?.timeliness),
     value: parseCategoryScore((cats as any)?.value),
   })
+  // p476: my review is in — my "Leave a review" reminder for this
+  // booking has done its job.
+  await deleteReviewRequestNotifications(c.env.DB, me, booking.id)
 
   let published = false
   let counter: any = null

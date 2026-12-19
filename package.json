@@ -29,7 +29,7 @@
     "db:scrub:demo:remote": "node scripts/warn-remote-demo-seed.mjs -- d1 execute propertypros-db --remote --file=scripts/scrub-demo-prod.sql",
     "db:reset:local": "wrangler d1 execute propertypros-db --local --command \"SELECT name FROM sqlite_master WHERE type='table'\"",
     "type-check": "tsc --noEmit -p tsconfig.worker.json",
-    "test:security": "tsx --test worker/*.test.ts worker/auth/*.test.ts frontend/src/lib/inFlight.test.ts frontend/src/lib/chartWindow.test.ts frontend/src/lib/billingHistory.test.ts frontend/src/lib/signupRole.test.ts frontend/src/lib/financialCopy.test.ts frontend/src/lib/faqPage.test.ts frontend/src/lib/proSignupPayment.test.ts",
+    "test:security": "tsx --test \"worker/**/*.test.ts\" \"frontend/src/lib/*.test.ts\"",
     "sim:marketplace": "node scripts/run-marketplace-sim.mjs",
     "deploy:vv": "wrangler deploy --config wrangler.vv.toml",
     "db:migrate:vv": "wrangler d1 migrations apply propertypros-db --remote --config wrangler.vv.toml",
