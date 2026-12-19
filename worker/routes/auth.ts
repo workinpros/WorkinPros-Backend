@@ -32,6 +32,7 @@ import {
 } from '../auth/google'
 import { readGoogleState, signGoogleState } from '../auth/googleState'
 import { agePromiseError } from '../auth/agePromise'
+import { getLoginLockUntil, recordLoginFailure, clearLoginFailures } from '../auth/loginLockout'
 import {
   appleNativeConfigured, appleWebConfigured, buildAppleAuthUrl, parseAppleFullName, parseAppleUserForm,
   readAppleState, signAppleState, verifyAppleIdentityToken,
@@ -1102,6 +1103,22 @@ authRouter.post('/login', rateLimit({ max: 8, windowMs: 60_000, key: 'login' }),
   const ip = c.req.header('CF-Connecting-IP') ?? null
   const candidates = await listUsersByEmail(c.env.DB, emailNorm)
 
+  // #64: a locked account is refused before the password is even checked —
+  // the correct password does not open a locked account.
+  if (candidates.length) {
+    const lockUntil = await getLoginLockUntil(c.env.DB, emailNorm, Date.now()).catch(() => null)
+    if (lockUntil) {
+      const retryAfter = Math.max(1, Math.ceil((lockUntil - Date.now()) / 1000))
+      void logSecurityEvent(c.env.DB, {
+        kind: 'blocked_login', ip, email: emailNorm || null, path: 'login', detail: 'login_locked',
+      })
+      return c.json({
+        error: `This account is locked after too many wrong passwords. Try again in about ${Math.max(1, Math.ceil(retryAfter / 60))} minutes, or reset your password.`,
+        code: 'account_locked', retry_after: retryAfter,
+      }, 429)
+    }
+  }
+
   // Generic error + dummy hash on unknown user to flatten timing.
   if (!candidates.length) {
     await dummyVerify()
@@ -1118,8 +1135,13 @@ authRouter.post('/login', rateLimit({ max: 8, windowMs: 60_000, key: 'login' }),
     void logSecurityEvent(c.env.DB, {
       kind: 'failed_login', ip, email: emailNorm || null, path: 'login', detail: 'bad_password',
     })
+    // #64: count the miss toward the lockout (10 inside 15 minutes locks).
+    await recordLoginFailure(c.env.DB, emailNorm, Date.now()).catch(() => {})
     return c.json({ error: 'Invalid email or password' }, 401)
   }
+
+  // #64: a correct password clears the failure count.
+  await clearLoginFailures(c.env.DB, emailNorm).catch(() => {})
 
   let user = matches[0]
   if (role) {

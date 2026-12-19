@@ -2414,3 +2414,112 @@ def run(check, api, http, db, fx, ORIGIN):
             check("#77 stage-2 guard: externalized stylesheet loads", False, "no inline-*.css link found")
     except Exception as e:
         check("#77 stage-2 guard: style externalization", False, str(e)[:200])
+
+    # ── #64: sign-in lockout (Gabriel ruled Dec 19 2026) — after 10
+    # wrong-password tries inside 15 minutes the account locks for 15
+    # minutes and even the correct password is refused. The guard seeds
+    # the failure counter in D1 (the harness style) so the run does not
+    # need 10 real tries against the per-IP login limiter; the counting
+    # itself is pinned by worker unit tests. Expiry is proven by reading
+    # the lock row's reset_at (≈15 min out) and then moving that row
+    # into the past — the door must reopen.
+    try:
+        uid64 = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/lock64"))
+        email64 = "smoke-lock64-" + fx.run + "@example.invalid"
+        pw64 = "Lock64!" + secrets.token_urlsafe(12)
+        salt64 = secrets.token_hex(16)
+        hash64 = hashlib.pbkdf2_hmac("sha256", pw64.encode(), bytes.fromhex(salt64), 100000, dklen=32).hex()
+        now64 = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','homeowner','%s','%s','%s','Smoke Lock64','active','%s')" % (uid64, email64, hash64, salt64, now64))
+        # Two real wrong tries land in the counter.
+        sw = 0
+        for _ in range(2):
+            sw, _, bw, _ = api("POST", "/auth/login", body={"email": email64, "password": "Wrong!" + pw64})
+        rows64 = db.sql("SELECT count FROM rate_limit_buckets WHERE id='login-fail:%s'" % email64)
+        check("#64 guard: wrong tries are counted per account",
+              sw == 401 and rows64 and int(rows64[0]["count"]) == 2,
+              "status=%s rows=%s" % (sw, rows64))
+        # Seed the counter at 9 and land the 10th real miss: the lock arms.
+        db.sql("UPDATE rate_limit_buckets SET count=9 WHERE id='login-fail:%s'" % email64)
+        sw, _, bw, _ = api("POST", "/auth/login", body={"email": email64, "password": "Wrong!" + pw64})
+        lock64 = db.sql("SELECT reset_at FROM rate_limit_buckets WHERE id='login-lock:%s'" % email64)
+        remain64 = (int(lock64[0]["reset_at"]) - int(time.time() * 1000)) if lock64 else 0
+        check("#64 guard: the 10th miss arms a ~15-minute lock",
+              sw == 401 and bool(lock64) and 10 * 60 * 1000 < remain64 <= 15 * 60 * 1000 + 5000,
+              "status=%s remain_ms=%s" % (sw, remain64))
+        # The correct password is refused while locked.
+        sl, _, bl, _ = api("POST", "/auth/login", body={"email": email64, "password": pw64})
+        check("#64 guard: correct password refused during the lock",
+              sl == 429 and (bl or {}).get("code") == "account_locked",
+              "got %d %s" % (sl, str(bl)[:120]))
+        # Another account is untouched by the lock.
+        so, _, bo, _ = api("POST", "/auth/login", body={"email": fx.email, "password": fx.password})
+        check("#64 guard: other accounts still sign in", so == 200, "got %d" % so)
+        # Move the lock row into the past: the door reopens and a good
+        # sign-in clears the counters.
+        db.sql("UPDATE rate_limit_buckets SET reset_at=%d WHERE id='login-lock:%s'" % (int(time.time() * 1000) - 1000, email64))
+        se, _, be, _ = api("POST", "/auth/login", body={"email": email64, "password": pw64})
+        left64 = db.sql("SELECT COUNT(*) AS n FROM rate_limit_buckets WHERE id IN ('login-fail:%s','login-lock:%s')" % (email64, email64))
+        check("#64 guard: expired lock reopens and success clears the counters",
+              se == 200 and left64 and int(left64[0]["n"]) == 0,
+              "status=%s left=%s" % (se, left64))
+    except Exception as e:
+        check("#64 guard: sign-in lockout", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM rate_limit_buckets WHERE id IN ('login-fail:%s','login-lock:%s')" % (email64, email64))
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid64)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid64)
+        except Exception:
+            pass
+
+    # ── #69: daily cap on DISTINCT outside email addresses for branded
+    # document sends (Gabriel ruled Dec 19 2026) — 50 different addresses
+    # per Pro per day; a repeat address does not count again. The guard
+    # seeds 49 of today's rows in D1, then sends through the real door:
+    # the 50th new address goes out, the 51st is refused, and a repeat
+    # of an address already counted today still goes out.
+    try:
+        day69 = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        sess69 = _mint(db, fx, fx.pro, "item69-pro")
+        for i in range(1, 50):
+            db.sql("INSERT OR IGNORE INTO doc_send_recipients (pro_id, recipient_email, day) "
+                   "VALUES ('%s','smoke69-%s-r%02d@example.invalid','%s')" % (fx.pro, fx.run, i, day69))
+
+        def send69(addr):
+            sc, _, bc, _ = api("POST", "/documents", sess=sess69, body={
+                "kind": "invoice", "customer_email": addr, "title": "Smoke #69",
+                "items": [{"description": "Check", "quantity": 1, "unit_price_cents": 100}]})
+            did = (bc or {}).get("document", {}).get("id")
+            if sc != 201 or not did:
+                return sc, bc
+            ss, _, bs, _ = api("POST", "/documents/" + did + "/send", sess=sess69, body={})
+            return ss, bs
+
+        s50, b50 = send69("smoke69-%s-r50@example.invalid" % fx.run)
+        check("#69 guard: the 50th distinct outside address sends",
+              s50 == 200, "got %s %s" % (s50, str(b50)[:120]))
+        s51, b51 = send69("smoke69-%s-r51@example.invalid" % fx.run)
+        check("#69 guard: the 51st distinct outside address is refused",
+              s51 == 429 and (b51 or {}).get("code") == "doc_send_daily_cap",
+              "got %s %s" % (s51, str(b51)[:120]))
+        s1b, b1b = send69("smoke69-%s-r01@example.invalid" % fx.run)
+        check("#69 guard: a repeat address already counted today still sends",
+              s1b == 200, "got %s %s" % (s1b, str(b1b)[:120]))
+    except Exception as e:
+        check("#69 guard: daily distinct doc-send cap", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM document_items WHERE document_id IN "
+                   "(SELECT id FROM documents WHERE pro_id='%s' AND title='Smoke #69')" % fx.pro)
+            db.sql("DELETE FROM documents WHERE pro_id='%s' AND title='Smoke #69'" % fx.pro)
+            db.sql("DELETE FROM doc_send_recipients WHERE pro_id='%s' AND day='%s'" % (fx.pro, day69))
+            left69 = db.sql("SELECT (SELECT COUNT(*) FROM doc_send_recipients WHERE pro_id='%s' AND day='%s') AS recips, "
+                            "(SELECT COUNT(*) FROM documents WHERE pro_id='%s' AND title='Smoke #69') AS docs" % (fx.pro, day69, fx.pro))
+            n69 = left69[0] if left69 else {}
+            check("#69 guard: cleanup verified (recipients + documents gone)",
+                  int(n69.get("recips") or 0) == 0 and int(n69.get("docs") or 0) == 0,
+                  "left=%s" % n69)
+        except Exception:
+            pass
