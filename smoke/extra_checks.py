@@ -1086,7 +1086,9 @@ def run(check, api, http, db, fx, ORIGIN):
         import urllib.request as _ur260
         marker260 = "smoke-260-" + fx.run
         req260 = _ur260.Request(ORIGIN + "/api/health",
-                                headers={"x-request-id": marker260})
+                                headers={"x-request-id": marker260,
+                                         "User-Agent": "Mozilla/5.0 WorkinProsSmoke",
+                                         "X-WorkinPros-Client": "mobile"})
         with _ur260.urlopen(req260, timeout=20) as resp260:
             echoed260 = resp260.headers.get("x-request-id")
             status260 = resp260.status
