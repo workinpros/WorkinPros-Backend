@@ -944,16 +944,18 @@ def run(check, api, http, db, fx, ORIGIN):
     # data stamps the recipient's own user_id, and the app ties the
     # tap to the signed-in account with it. Observable end to end: a
     # token is registered for the fixture pro, a chat message is sent
-    # to them in a fresh thread, and the push log must gain a row
+    # to them in the fixture thread, and the push log must gain a row
     # addressed to the pro and tied to that message's notification.
-    # Every row is removed again in the finally. (The recipient is
-    # the pro, not the victim: the standing deletion test deactivates
-    # the victim's account, so its sessions refuse with 401. The
-    # registration retries with a fresh session in case of a one-off
-    # platform hiccup; a persistent failure still fails, with the
-    # response body recorded.)
+    # Recipient/thread notes: the victim is unusable here (the
+    # standing deletion test deactivates its account, so its sessions
+    # refuse), and a second home<->pro thread cannot exist (unique
+    # pair index), so the fixture thread is used — after marking the
+    # pro's unread message notifications on it as read, since the
+    # burst throttle would otherwise swallow this push. The finally
+    # removes only the rows this guard made; the harness cleanup
+    # owns the thread itself.
     tok6 = "ExponentPushToken[smoke-" + fx.run + "]"
-    convo6 = "smoke-convo6-" + fx.run
+    notif6 = None
     try:
         sess6h = _mint(db, fx, fx.home, "item6-home")
         s0, b0 = 0, None
@@ -963,21 +965,21 @@ def run(check, api, http, db, fx, ORIGIN):
             if s0 == 200:
                 break
             time.sleep(3)
-        a6, b6 = sorted([fx.home, fx.pro])
-        db.sql("INSERT INTO conversations (id, participant_a, participant_b) VALUES ('%s', '%s', '%s')" % (convo6, a6, b6))
-        s2, _, b2, _ = api("POST", "/conversations/%s/messages" % convo6, sess=sess6h,
+        db.sql("UPDATE notifications SET read_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') "
+               "WHERE user_id = '%s' AND type = 'message_received' AND read_at IS NULL "
+               "AND json_extract(payload, '$.conversation_id') = '%s'" % (fx.pro, fx.convo))
+        s2, _, b2, _ = api("POST", "/conversations/%s/messages" % fx.convo, sess=sess6h,
                            body={"body": "smoke ping for the push stamp check"})
         log6 = []
-        notif6 = None
         for poll6 in range(15):
             log6 = db.sql("SELECT user_id, notification_id FROM push_log WHERE user_id = '%s' AND notification_id IS NOT NULL ORDER BY created_at DESC LIMIT 1" % fx.pro)
             nrow6 = db.sql("SELECT id FROM notifications WHERE user_id = '%s' AND type = 'message_received' "
-                           "AND json_extract(payload, '$.conversation_id') = '%s' ORDER BY created_at DESC LIMIT 1" % (fx.pro, convo6))
+                           "AND json_extract(payload, '$.conversation_id') = '%s' ORDER BY created_at DESC LIMIT 1" % (fx.pro, fx.convo))
             notif6 = nrow6[0]["id"] if nrow6 else None
             if log6:
                 break
             if poll6 == 7 and notif6 is None:
-                api("POST", "/conversations/%s/messages" % convo6, sess=sess6h,
+                api("POST", "/conversations/%s/messages" % fx.convo, sess=sess6h,
                     body={"body": "smoke ping retry for the push stamp check"})
             time.sleep(2)
         check("#6 guard: a message push is logged for its recipient",
@@ -991,8 +993,7 @@ def run(check, api, http, db, fx, ORIGIN):
         try:
             db.sql("DELETE FROM push_log WHERE user_id = '%s'" % fx.pro)
             db.sql("DELETE FROM push_devices WHERE token = '%s'" % tok6)
-            db.sql("DELETE FROM notifications WHERE user_id = '%s' AND json_extract(payload, '$.conversation_id') = '%s'" % (fx.pro, convo6))
-            db.sql("DELETE FROM messages WHERE conversation_id = '%s'" % convo6)
-            db.sql("DELETE FROM conversations WHERE id = '%s'" % convo6)
+            if notif6:
+                db.sql("DELETE FROM notifications WHERE id = '%s'" % notif6)
         except Exception:
             pass
