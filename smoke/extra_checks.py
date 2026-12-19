@@ -2166,7 +2166,7 @@ def run(check, api, http, db, fx, ORIGIN):
                "VALUES ('%s','realtor','%s','x','y','Smoke 141 Realtor','active','2026-01-01T00:00:00.000Z')"
                % (uid141, uid141 + "@example.com"))
         db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
-               "VALUES ('smoke141-sub-%s','%s','realtor_annual','sub_1JunkIt141','active','2099-01-01T00:00:00.000Z','stripe')"
+               "VALUES ('smoke141-sub-%s','%s','realtor_monthly','sub_1JunkIt141','active','2099-01-01T00:00:00.000Z','stripe')"
                % (fx.run, uid141))
         sess141 = _mint(db, fx, uid141, "item141")
         s, _, b, _ = api("POST", "/junk-it", sess=sess141, body={})
