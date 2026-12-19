@@ -1,0 +1,148 @@
+SMOKE RUN_ID=9385768becff BASE=https://www.workinpros.com
+PASS GET /api/health -> 200 :: got 200
+PASS health ok + d1 + r2 :: {"ok": true, "d1": true, "r2": true, "launch_ready": true}
+PASS health launch_ready
+PASS website / -> 200 :: got 200, 57180 bytes
+PASS website /find-a-pro -> 200 :: got 200, 55124 bytes
+PASS website /find-a-realtor -> 200 :: got 200, 55065 bytes
+PASS website /pricing -> 200 :: got 200, 56291 bytes
+PASS website /messages -> 200 :: got 200, 53990 bytes
+PASS website /favicon.ico -> 200 icon :: got 200 type=image/vnd.microsoft.icon
+PASS website /apple-touch-icon.png -> 200 png :: got 200 type=image/png
+PASS known real inquiry baseline 1/1 unanswered (count only) :: total=1 unanswered=1
+PASS Leads q=dirty -> synthetic House+Carpet cleaning jobs :: got 200 synthetic=['Carpet cleaning', 'House cleaning'] total=2
+PASS Leads q=dirty windows -> Window cleaning, NO generic cleaning :: got 200 synthetic=['Window cleaning'] total=1
+PASS Leads q=dirty driveway -> Pressure washing, NO generic cleaning :: got 200 synthetic=['Pressure washing'] total=1
+PASS Leads q=dirty car -> NO House/Carpet cleaning (vehicle guard) :: got 200 synthetic=[] total=0
+PASS Leads q=car charger -> EV charger installation still works :: got 200 synthetic=['EV charger installation'] total=1
+PASS synthetic notification visible :: got 200
+PASS POST /notifications/:id/unread -> 200 :: got 200
+PASS read_at NULL after mark-unread
+PASS DELETE /notifications/:id -> 200 :: got 200
+PASS notification row gone after DELETE
+PASS GET /realtor/calendar -> 200 :: got 200
+PASS realtor profile_verified=true :: got 200 profile_verified=True
+PASS realtor payload NO bare 'verified'
+PASS deal created WITHOUT a client (p135 stays out) :: got 201
+PASS parallel first portal-link all 200 :: codes=[200, 200, 200, 200]
+PASS parallel first portal-link same stable link (value not printed)
+PASS exactly one portal token row :: n=1
+PASS portal-link again returns same stable link :: got 200
+PASS template deal created (template=buyer) :: got 201
+PASS template deal seeded checklist items :: n=8
+PASS quote at the $100,000 cap -> 201 :: got 201 {"quote": {"id": "399b0ca9-b491-424c-a554-1e4914983eda", "project_id": "c5b7dfbe-d2fb-551d-a14f-401c72077ccd", "pro_id":
+PASS quote $0.50 under the $1 floor -> 400 :: got 400
+PASS quote $100,000.01 over the cap -> 400 :: got 400
+PASS message send -> 200/201 with id :: got 201
+PASS same message sent twice is deduped :: got 200 deduped=True
+PASS exactly one message row after double-send :: n=1
+PASS account deletion with confirm + password -> 200 :: got 200 {"ok": true, "deleted_roles": ["homeowner"], "files_deleted": 0, "files_failed": 0}
+PASS deleted account tombstoned (status=deactivated) :: {"status": "deactivated"}
+PASS deleted account's session refused :: got 401
+PASS sign-in with wrong password -> 401 :: got 401
+PASS sign-in with correct password -> session :: got 200
+PASS login session works (GET /notifications 200) :: got 200
+PASS 2FA account login stops at the code step (no session yet) :: got 200 twofa_required=True
+PASS 2FA send-login creates a code row :: send got 200 rows=1
+PASS 2FA wrong code -> rejected :: got 401
+PASS 2FA right code -> session :: got 200
+PASS 2FA session works (GET /notifications 200) :: got 200
+PASS GET /billing/summary -> 200 with the active subscription :: got 200 status=active plan=pro_monthly
+PASS GET /billing/payment-methods -> 200 :: got 200
+PASS GET /payments/cards -> 200 :: got 200
+PASS block a user -> 200 blocked=true :: got 200
+PASS blocking twice is a no-op -> 200 :: got 200
+PASS block list shows the blocked user :: got 200
+PASS blocked user cannot send a message -> 403 :: got 403
+PASS unblock -> 200 blocked=false :: got 200
+PASS after unblock, messages work again :: got 201
+PASS current Terms version read from the live site :: version=2026-12-14
+PASS invented legal_version -> 400 :: got 400
+PASS invented legal_version wrote nothing :: {"u": 0, "p": 0, "c": 0}
+PASS register with live-read Terms version -> pending_payment :: got 200 pending=True
+PASS pending_signups.legal_version = live version :: [{"legal_version": "2026-12-14", "role": "pro"}]
+PASS no user created for held signup
+PASS #266 guard: live Messages bundle keeps the long-name fix :: page 200, chunks=['MessagesPage.BwUoiw3i.js']
+PASS #85 full business-name lookup finds 'G Junk man' :: got 200, 1 results
+PASS #8 guard: accept notification carries conversation_id :: accept 200, conv=3f937eef-dd9a-4bb7-95ff-58358f91c7e4, payload_conv=3f937eef-dd9a-4bb7-95ff-58358f91c7e4
+PASS #8 guard: cleanup verified (request + conversation gone) :: left={'reqs': 0, 'convs': 0}
+PASS #48 guard: admin search project carries owner_id :: got 200 owner_id=ac7df8cb-3ddb-58fd-bf1f-1c9aedeb612d
+PASS #48 guard: admin search client carries realtor_id :: got 200 realtor_id=101fc353-baef-50ce-875c-e343a3aaff7f
+PASS #48 guard: cleanup verified (client + project + admin gone) :: left={'clients': 0, 'projects': 0, 'users': 0, 'sessions': 0}
+PASS batch-1 guard: robots.txt disallows /signup/complete :: got 200
+PASS batch-1 guard: sitemap has /affiliate and no /post-project :: got 200
+PASS batch-2 guard: /find-a-realtor loads and directory page 2 (offset=100) answers :: page 200, offset=100 got 200
+PASS batch-2 guard: PUT /junk-it/preferences from a non-Pro is refused :: got 403
+PASS batch-2 guard: bundle markers present (dash-partial-note, findRealtor.searchingAll) :: {'dash-partial-note': True, 'findRealtor.searchingAll': True}
+PASS batch-3 guard: notifications carry unread_count and clear-read answers ok :: list 200 unread_count=True, clear-read 200
+PASS batch-3 guard: admin change-plan takes pro_annual for a Pro, refuses a Realtor :: pro 200 ok=True, realtor 400
+PASS batch-3 guard: bundle markers present (Spanish sign-in error, admin-search-open) :: {'Correo o contraseña incorrectos.': True, 'admin-search-open': True} prio=AdminDashboardPage.3BG2o-yh.css -> 200, 47460 bytes; AdminDashboardPage.DR2YqMVp.js -> 200, 159350 bytes; LoginPage.Bnr4SdQS.js -> 200, 22864 bytes
+PASS batch-4 guard: titled deal with empty address creates and reads back (#211) :: create 201, readback True
+PASS batch-4 guard: /geo/zip answers city + two-letter region (#278) :: got 200 {'lat': 41.8383, 'lng': -71.4377, 'city': 'Providence', 'region': 'RI'}
+PASS batch-4 guard: bundle markers present (dialog focus selector, messages.filesReady) :: {'[contenteditable]:not([contenteditable="false"])': True, 'messages.filesReady': True}
+PASS batch-4 guard: ZIP table is lazy (own chunk, not in the Leads chunk) :: own chunk=True, leads clean=True
+PASS #98 guard: hidden saved Pro is listed=false, trimmed :: {'id': '1200a465-5bb2-590b-a250-3b84e8e98d92', 'business_name': 'Smoke Co', 'categories': ['House cleaning', 'Carpet cleaning', 'Window cleaning', 'Pressure was
+PASS #98 guard: hidden saved Realtor is listed=false, trimmed :: {'id': '101fc353-baef-50ce-875c-e343a3aaff7f', 'name': 'Smoke Realtor', 'saved_at': '2026-12-19T06:32:52.850Z', 'listed': False}
+PASS #98 guard: listed saved Pro is listed=true with full card :: {'id': 'smoke98pro-9385768becff', 'business_name': 'Harbor Roofing', 'categories': ['Roofing'], 'service_area_zip': '02908', 'bio': 'Real bio', 'avg_rating': 0,
+PASS #98 guard: live saved Realtor is listed=true, headline gone (#88) :: {'id': '101fc353-baef-50ce-875c-e343a3aaff7f', 'name': 'Smoke Realtor', 'brokerage': 'Smoke Brokerage', 'areas_served': ['Providence, RI'], 'years_experience': 
+PASS #101 guard: save response carries areas_geo_missing signal :: got 200 keys=['address', 'areas_geo', 'areas_geo_missing', 'areas_served', 'banner_key', 'bio', 'brokerage', 'contact']
+PASS #101 guard: resolvable area is not reported missing :: missing=[]
+PASS #258 guard: junk-it detect rejects anonymous calls :: got 401
+PASS #258 guard: junk-it detect requires photo_key :: got 400 {'error': 'photo_key is required'}
+PASS #100 guard: approved Pro with basics shows the badge :: got 200 approved
+PASS #100 guard: phone removed -> badge drops live :: got 200 none
+PASS #1 guard: Apple role pick signs in as the picked account :: got 200 {'user': {'id': 'smoke1pro-9385768becff', 'role': 'pro', 'email': 'smoke1-9385768becff@example.invalid', 'full_name': 'Smoke One', 'phone': None, 'address': Non
+PASS #1 guard: the pick links the verified Apple sub :: [{'apple_sub': 'smoke1-sub-9385768becff'}]
+PASS #1 guard: an Apple role ticket spends only once :: got 401
+PASS #1 guard: Apple choose-role without a ticket fails closed :: got 401
+PASS #1 guard: the spent Apple ticket never works at the Google endpoint :: got 401
+PASS #1 guard: live Login bundle carries the Apple chooser :: priority chunks: ['AdminDashboardPage.3BG2o-yh.css -> 200, 47460 bytes', 'AdminDashboardPage.DR2YqMVp.js -> 200, 159350 bytes', 'LoginPage.Bnr4SdQS.js -> 200, 22864 bytes', 'MessagesPage.BNBMV10t.css -> 200, 37434 bytes', 'MessagesPage.BwUoiw3i.js -> 200, 53679 bytes', 'LoginPage.Bnr4SdQS.js -> 200, 22864 bytes']
+PASS #196 guard: deleting a portfolio photo that is also a listing cover keeps it :: got 200 {'ok': True}
+PASS #195 guard: deleting a listing releases its own photos :: got 200 cover=False only=False
+PASS #196 guard: a photo still on another listing survives the listing delete :: shared=True
+PASS #256 guard: no hourly reminder sent twice within 10 minutes (since the fix) :: {'deadline_reminder': 0, 'no_quotes_reminder': 0, 'job_reminder': 0, 'review_received': 0, 'junk_it_expired': 0}
+PASS #102 guard: real business named Verify Home Services stays listed :: got 200
+PASS #102 guard: test-domain account stays hidden despite a normal name :: got 404
+PASS #181 guard: master email toggle saves and reads back off :: got 200/200/200 toggle=False
+PASS #205 guard: checklist item refuses a cross-deal edit :: got 404
+PASS #205 guard: checklist item accepts its own deal's edit :: got 200
+PASS #205 guard: deadline refuses a cross-deal delete :: got 404
+PASS #205 guard: deadline accepts its own deal's delete :: got 200
+PASS #182 guard: partial preference saves merge, not replace :: got 200/200/200 deadlines=False requests=False
+PASS #203 guard: negative beds is a clean 400 :: got 400
+PASS #203 guard: made-up listing status is a 400, not a 500 :: got 400
+PASS #203 guard: a good listing is created :: got 201
+PASS #203 guard: a listing title cannot be blanked :: got 400
+PASS #203 guard: a bad deal side is a 400, not a 500 :: got 400
+PASS #203 guard: a good deal is created :: got 201
+PASS #203 guard: a made-up deadline kind is a 400 :: got 400
+PASS #203 guard: an unparseable deadline date is a 400 :: got 400
+PASS #203 guard: a good deadline is created :: got 201
+PASS #172 guard: a saved language persists in the preferences :: status=200 lang='es'
+PASS #172 guard: a partial save does not wipe the language :: status=200 lang='es'
+PASS #159 guard: conversation list carries the last attachment fields :: status=200 got={'last_attachment_key': 'chat/smoke-159.jpg', 'last_attachment_mime': 'image/jpeg', 'last_attachment_name': 'smoke-159.jpg'}
+PASS #5 guard: association file claims the email-linked app pages :: status=200 missing=[]
+PASS #5 guard: pricing and signup-complete stay website-only :: claimed=[]
+PASS #6 guard: a message push is logged for its recipient :: devices=200 body={'ok': True} msg=201 log=[{'user_id': '1200a465-5bb2-590b-a250-3b84e8e98d92', 'notification_id': '1a1f737d-c3a9-4de7-8ca8-d4e5c000760c'}] notif='1a1f737d-c3a9-4de7-8ca8-d4e5c000760c'
+PASS #93 guard: pro directory pages walk exactly (no repeats, no drops) :: err=None walked=3 oneshot=3
+PASS #202 guard: realtor directory pages walk exactly (no repeats, no drops) :: err=None walked=1 oneshot=1
+PASS #94 guard: pro center search pages walk exactly (pool past the old cut) :: err=None walked=3 oneshot=3
+PASS #259 guard: ID-column indexes are in the live schema :: named=['idx_bookings_project_id', 'idx_conversations_booking_id', 'idx_messages_sender_id', 'idx_saved_pros_pro_id', 'idx_transactions_client_id'] idx_count=207
+PASS #260 guard: API echoes the request trace id :: status=200 echoed='smoke-260-9385768becff'
+PASS #261 guard: admin key override round-trips through the cached overlay path :: post=200 get=200 source='override' body={'ok': True}
+PASS #262 guard: public preview page no longer served :: status=404 marker=False
+PASS #62 guard: lead distance is a range band before engagement :: got 200 lead={'id': 'smoke62-proj-9385768becff', 'owner_id': 'ac7df8cb-3ddb-58fd-bf1f-1c9aedeb612d', 'on_behalf_of_client_id': None, 'title': 'Zzq band62', 'description': 'z
+PASS #63 guard: confirm-only deletion refused (password_required) :: got 403 {'error': 'Enter your password to delete your account', 'code': 'password_required'}
+PASS #63 guard: social-only deletion refused (code_required) :: got 403 {'error': 'A code check is needed to delete this account', 'code': 'code_required'}
+PASS #63 guard: both refused accounts still active (nothing deleted) :: n=2
+PASS #70 guard: forged sealed state refused at verification :: status=302 loc='/login?error=Sign-in%20could%20not%20be%20verified.%20Please%20try%20again.'
+PASS #70 guard: old unsigned state format refused :: status=302 loc='/login?error=Sign-in%20could%20not%20be%20verified.%20Please%20try%20again.'
+PASS #71 guard: explicit age_18 false refused at signup :: got 400 {'error': 'You must be 18 or older to use WorkinPros.'}
+PASS #71 guard: missing 18+ promise refused at signup :: got 400 {'error': 'You must accept the current Terms of Service and Privacy Policy.'}
+PASS #71 guard: refused signups created no accounts :: n=0
+PASS #75 guard: stranger Pro gets 404 on homeowner reviews :: got 404 {'error': 'Not found'}
+PASS #75 guard: involved Pro can read homeowner reviews :: got 200 {'trust_score': 5, 'review_count': 1, 'reviews': [{'id': 'smoke75-rv-9385768becff', 'rating': 5, 'comment': 'Great customer', 'published_at'
+PASS #75 guard: homeowner can read their own reviews :: got 200 {'trust_score': 5, 'review_count': 1, 'reviews': [{'id': 'smoke75-rv-9385768becff', 'rating': 5, 'comment': 'Great customer', 'published_at'
+PASS cleanup verified: zero synthetic rows/sessions left :: counts={"users": 0, "sessions": 0, "projects": 0, "notifications": 0, "subscriptions": 0, "pro_profiles": 0, "realtor_profiles": 0, "transactions": 0, "messages": 0, "conversations": 0, "pending_signups": 0, "signup_codes": 0, "twofa_codes": 0, "blocked_users": 0, "admin_permissions": 0, "admin_actions": 0, "legal_users": 0}
+PASS known real inquiry untouched (count only) :: before=(1, 1) after=(1, 1)
+SMOKE RESULT: 146/146 passed
