@@ -1761,3 +1761,45 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uid88)
         except Exception:
             pass
+
+    # ── #115: banning a Pro releases their accepted Junk It job —
+    # the request itself cancels (with its booking), not just the
+    # booking row, and the homeowner is told. Before this hook the
+    # request stayed 'accepted' forever with the address revealed.
+    uid115 = "smoke115pro-" + fx.run
+    jid115 = "smoke115job-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','Smoke115 Pro','active','2026-01-01T00:00:00.000Z')"
+               % (uid115, "smoke115-" + fx.run + "@guard.checks.dev"))
+        db.sql("INSERT INTO junk_it_requests (id, owner_id, pro_id, status, description, expires_at, accepted_at) "
+               "VALUES ('%s','%s','%s','accepted','Old couch','2099-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z')"
+               % (jid115, fx.home, uid115))
+        db.sql("INSERT INTO bookings (id, source_type, source_id, junk_it_id, homeowner_id, pro_id, status) "
+               "VALUES ('smoke115bk-%s','junk_it','%s','%s','%s','%s','confirmed')"
+               % (fx.run, jid115, jid115, fx.home, uid115))
+        admin_sess115 = _mint(db, fx, fx.admin, "item115-admin")
+        s, _, b, _ = api("POST", "/admin/users/" + uid115 + "/ban", sess=admin_sess115,
+                         body={"reason": "smoke115"})
+        check("#115 guard: ban applies", s == 200, "got %d %s" % (s, str(b)[:120]))
+        rows115 = db.sql("SELECT status FROM junk_it_requests WHERE id='%s'" % jid115)
+        check("#115 guard: accepted Junk It job is released by the ban",
+              bool(rows115) and rows115[0].get("status") == "cancelled", str(rows115))
+        rows115 = db.sql("SELECT status FROM bookings WHERE id='smoke115bk-%s'" % fx.run)
+        check("#115 guard: its booking is cancelled too",
+              bool(rows115) and rows115[0].get("status") == "cancelled", str(rows115))
+        rows115 = db.sql("SELECT COUNT(*) AS n FROM notifications WHERE user_id='%s' AND type='junk_it_cancelled'" % fx.home)
+        check("#115 guard: the homeowner is told the job is cancelled",
+              bool(rows115) and int(rows115[0].get("n") or 0) >= 1, str(rows115))
+    except Exception as e:
+        check("#115 guard: ban releases accepted Junk It jobs", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM notifications WHERE user_id='%s' AND type='junk_it_cancelled'" % fx.home)
+            db.sql("DELETE FROM bookings WHERE id='smoke115bk-%s'" % fx.run)
+            db.sql("DELETE FROM junk_it_requests WHERE id='%s'" % jid115)
+            db.sql("DELETE FROM admin_actions WHERE target_id='%s'" % uid115)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid115)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid115)
+        except Exception:
+            pass

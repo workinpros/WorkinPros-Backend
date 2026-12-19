@@ -28,6 +28,7 @@ import { getAppConfig, setAppConfig, deleteAppConfig } from '../db/queries'
 import { getSiteSettings, updateSiteSettings } from '../services/siteSettings'
 import {
   adminOverview, adminListUsers, getUserById, setUserStatus, banUserCascade, logAdminAction,
+  releaseJunkItJobsForBan,
   clearPendingPlanChange, setPendingPlanChange,
   adminSearchAccounts, adminAccountManagementDetail, retireAdminAccount, validAccountId,
   adminAccountUser, extendSubscriptionIfUnchanged, applySubscriptionTransitionIfUnchanged,
@@ -188,6 +189,20 @@ async function banUserEverywhere(env: Env, userId: string): Promise<boolean> {
       }
     } catch (e) { console.error('[ban booking cascade]', b.id, e) }
   }
+  // #115: the loop above cancels the booking rows, but an accepted
+  // Junk It request itself stayed 'accepted' forever — address still
+  // revealed, no way out, no repost. Release every Junk It job on
+  // either side of the ban through the one cancel path and tell the
+  // other party the job itself is cancelled.
+  try {
+    const released = await releaseJunkItJobsForBan(db, userId)
+    for (const job of released) {
+      const other = job.owner_id === userId ? job.pro_id : job.owner_id
+      if (other) {
+        await createNotification(env, other, 'junk_it_cancelled', { junk_it_id: job.id })
+      }
+    }
+  } catch (e) { console.error('[ban junk release]', userId, e) }
   return true
 }
 

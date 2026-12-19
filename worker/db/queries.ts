@@ -7527,6 +7527,28 @@ export async function cancelJunkItTx(
   return getJunkItById(db, id)
 }
 
+/** #115: every Junk It job a ban must release — the jobs the banned
+ *  Pro had accepted, plus any live requests the banned person owns —
+ *  each run through the ONE cancel path (cancelJunkItTx, admin mode),
+ *  so the request, its booking, bids, and offers all close together
+ *  and the address stops being revealed. Returns the cancelled rows
+ *  so the caller can notify the other party. */
+export async function releaseJunkItJobsForBan(
+  db: D1Database, userId: string, now = nowIso(),
+): Promise<JunkItRequestRow[]> {
+  const { results } = await db.prepare(
+    `SELECT * FROM junk_it_requests
+     WHERE (pro_id = ? AND status = 'accepted')
+        OR (owner_id = ? AND status IN ('active', 'accepted'))`,
+  ).bind(userId, userId).all<JunkItRequestRow>()
+  const released: JunkItRequestRow[] = []
+  for (const row of results ?? []) {
+    const cancelled = await cancelJunkItTx(db, row.id, userId, now, { admin: true })
+    if (cancelled) released.push(cancelled)
+  }
+  return released
+}
+
 /** Pros with a live stake in a Junk It request (bidders + interested),
  *  for cancellation notices. */
 export async function listJunkItStakeholderProIds(db: D1Database, junkItId: string): Promise<string[]> {
