@@ -1726,15 +1726,25 @@ def run(check, api, http, db, fx, ORIGIN):
     # ── #88: the retired Realtor fields are out of the public
     # payloads — no headline in the directory cards or the public
     # profile, and no photos gallery / availability / booked_times
-    # on the profile at all. (Saved cards were cleaned by #98.)
+    # on the profile at all. (Saved cards were cleaned by #98.) A
+    # dedicated listed Realtor is used: the shared fixtures are
+    # QA-marked and the directory hides those by design.
+    uid88 = "smoke88realtor-" + fx.run
     try:
-        db.sql("UPDATE realtor_profiles SET visibility='live' WHERE user_id='%s'" % fx.realtor)
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','realtor','%s','x','y','Smoke88 Realty','active','2026-01-01T00:00:00.000Z')"
+               % (uid88, "smoke88-" + fx.run + "@guard.checks.dev"))
+        db.sql("INSERT INTO realtor_profiles (user_id, brokerage, areas_served, headline, visibility) "
+               "VALUES ('%s','Smoke88 Brokerage','[\"Providence, RI\"]','Retired headline','live')" % uid88)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke88sub-%s','%s','realtor_monthly','sub_stub_88_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, uid88, fx.run))
         s, _, b, _ = api("GET", "/directory/realtors?limit=100")
         cards = {r.get("id"): r for r in b.get("realtors", [])} if s == 200 else {}
-        card = cards.get(fx.realtor, {})
+        card = cards.get(uid88, {})
         check("#88 guard: directory card carries no headline",
               s == 200 and bool(card) and "headline" not in card, str(card)[:140])
-        s, _, b, _ = api("GET", "/realtors/" + fx.realtor)
+        s, _, b, _ = api("GET", "/realtors/" + uid88)
         prof = b.get("realtor", {}) if s == 200 else {}
         check("#88 guard: public profile drops the retired fields",
               s == 200 and "headline" not in prof and "photos" not in b
@@ -1744,7 +1754,10 @@ def run(check, api, http, db, fx, ORIGIN):
         check("#88 guard: retired fields out of public payloads", False, str(e)[:200])
     finally:
         try:
-            db.sql("DELETE FROM profile_view_days WHERE profile_user_id='%s'" % fx.realtor)
-            db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id='%s'" % uid88)
+            db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uid88)
+            db.sql("DELETE FROM realtor_profiles WHERE user_id='%s'" % uid88)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uid88)
+            db.sql("DELETE FROM users WHERE id='%s'" % uid88)
         except Exception:
             pass
