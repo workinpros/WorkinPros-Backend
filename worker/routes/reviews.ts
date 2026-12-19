@@ -8,7 +8,7 @@ import {
   getBookingById, getReviewForBookingDirection, createReview, publishBookingReviews,
   deleteReviewRequestNotifications,
   recomputeProRating, listPendingReviewBookings, listPublishedReviewsForPro, getTrustScore,
-  listPublishedReviewsForHomeowner, getUserById, parseCategoryScore,
+  listPublishedReviewsForHomeowner, getUserById, parseCategoryScore, canViewHomeownerReviews,
 } from '../db/queries'
 import { createNotification } from '../services/notify'
 import {
@@ -138,6 +138,11 @@ reviewsRouter.get('/pros/:id/reviews', async (c) => {
 // customer). Auth-gated: only signed-in users (pros sizing up a lead before quoting) can view.
 reviewsRouter.get('/homeowners/:id/reviews', sessionGuard, async (c) => {
   const id = c.req.param('id')
+  // #75: the random-ID door is closed — only the homeowner and
+  // involved/looking Pros (a real work link) may open these reviews.
+  if (!(await canViewHomeownerReviews(c.env.DB, c.get('userId'), id))) {
+    return c.json({ error: 'Not found' }, 404)
+  }
   const [rows, score] = await Promise.all([
     listPublishedReviewsForHomeowner(c.env.DB, id),
     getTrustScore(c.env.DB, id),

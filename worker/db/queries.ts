@@ -2022,6 +2022,36 @@ export async function listPublishedReviewsForHomeowner(db: D1Database, homeowner
   return results ?? []
 }
 
+/**
+ * #75: who may open a homeowner's received reviews directly — the
+ * homeowner themselves, an admin, or a Pro with a real work link to
+ * them: booked them, quoted one of their projects, ran one of their
+ * quick jobs, has a conversation with them, or authored one of the
+ * reviews. Everyone else signed in gets a closed door.
+ */
+export async function canViewHomeownerReviews(db: D1Database, viewerId: string, homeownerId: string): Promise<boolean> {
+  if (viewerId === homeownerId) return true
+  const row = await db.prepare(
+    `SELECT
+       (SELECT role FROM users WHERE id = ?) AS role,
+       EXISTS (SELECT 1 FROM bookings WHERE pro_id = ? AND homeowner_id = ?) AS b,
+       EXISTS (SELECT 1 FROM quotes q JOIN projects p ON p.id = q.project_id WHERE q.pro_id = ? AND p.owner_id = ?) AS q,
+       EXISTS (SELECT 1 FROM quick_job_bids qb JOIN quick_jobs qj2 ON qj2.id = qb.quick_job_id WHERE qb.pro_id = ? AND qj2.owner_id = ?) AS qj,
+       EXISTS (SELECT 1 FROM conversations WHERE (participant_a = ? AND participant_b = ?) OR (participant_a = ? AND participant_b = ?)) AS cv,
+       EXISTS (SELECT 1 FROM reviews WHERE target_id = ? AND author_id = ?) AS rv`,
+  ).bind(
+    viewerId,
+    viewerId, homeownerId,
+    viewerId, homeownerId,
+    viewerId, homeownerId,
+    viewerId, homeownerId, homeownerId, viewerId,
+    homeownerId, viewerId,
+  ).first<any>()
+  if (!row) return false
+  if (row.role === 'admin') return true
+  return !!(Number(row.b) || Number(row.q) || Number(row.qj) || Number(row.cv) || Number(row.rv))
+}
+
 /** Batch owner display cards for the pro leads feed (name + customer rating). */
 export async function ownerLeadCardsByIds(
   db: D1Database, ids: string[],

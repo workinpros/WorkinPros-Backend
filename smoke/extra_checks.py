@@ -1281,3 +1281,47 @@ def run(check, api, http, db, fx, ORIGIN):
               "n=%s" % (rows71[0].get("n") if rows71 else None))
     except Exception as e:
         check("#71 guard: 18+ promise required", False, str(e)[:200])
+
+    # ── #75: homeowner reviews by ID — the random-ID door is closed.
+    # A stranger Pro gets a 404; the homeowner and the Pro who did the
+    # work (booking + authored review) get the reviews.
+    h75 = "smoke75-hw-" + fx.run
+    a75 = "smoke75-pro-" + fx.run
+    u75 = "smoke75-stranger-" + fx.run
+    try:
+        salt75 = secrets.token_hex(16)
+        hash75 = hashlib.pbkdf2_hmac("sha256", b"smoke75-pass", bytes.fromhex(salt75), 100000, dklen=32).hex()
+        now75 = datetime.now(timezone.utc).isoformat()
+        for uid75, role75, nm75 in ((h75, "homeowner", "Smoke 75 Hw"), (a75, "pro", "Smoke 75 Pro"), (u75, "pro", "Smoke 75 Stranger")):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','%s','%s','%s','%s','%s','active','%s')"
+                   % (uid75, role75, uid75 + "@example.invalid", hash75, salt75, nm75, now75))
+        db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status) "
+               "VALUES ('smoke75-bk-%s','quote','smoke75-src','%s','%s','completed')" % (fx.run, h75, a75))
+        db.sql("INSERT INTO reviews (id, booking_id, author_id, target_id, direction, rating, comment, is_published, published_at) "
+               "VALUES ('smoke75-rv-%s','smoke75-bk-%s','%s','%s','pro_to_hw',5,'Great customer',1,'%s')"
+               % (fx.run, fx.run, a75, h75, now75))
+        sess75u = _mint(db, fx, u75, "item75-stranger")
+        s, _, b, _ = api("GET", "/homeowners/" + h75 + "/reviews", sess=sess75u)
+        check("#75 guard: stranger Pro gets 404 on homeowner reviews",
+              s == 404, "got %d %s" % (s, str(b)[:120]))
+        sess75a = _mint(db, fx, a75, "item75-author")
+        s, _, b, _ = api("GET", "/homeowners/" + h75 + "/reviews", sess=sess75a)
+        check("#75 guard: involved Pro can read homeowner reviews",
+              s == 200 and len((b or {}).get("reviews") or []) == 1,
+              "got %d %s" % (s, str(b)[:140]))
+        sess75h = _mint(db, fx, h75, "item75-self")
+        s, _, b, _ = api("GET", "/homeowners/" + h75 + "/reviews", sess=sess75h)
+        check("#75 guard: homeowner can read their own reviews",
+              s == 200 and (b or {}).get("review_count") == 1,
+              "got %d %s" % (s, str(b)[:140]))
+    except Exception as e:
+        check("#75 guard: homeowner review door", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM reviews WHERE id='smoke75-rv-%s'" % fx.run)
+            db.sql("DELETE FROM bookings WHERE id='smoke75-bk-%s'" % fx.run)
+            db.sql("DELETE FROM sessions WHERE user_id IN ('%s','%s','%s')" % (h75, a75, u75))
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s','%s')" % (h75, a75, u75))
+        except Exception:
+            pass
