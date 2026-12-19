@@ -122,6 +122,33 @@ test('backfill: heals incomplete profiles, leaves complete ones alone', async ()
   assert.equal(JSON.parse(partial.areas_geo).length, 2, 'partial gained its missing point')
 })
 
+test('backfill: oldest-tried first, so unresolvable profiles cannot hog every run', async () => {
+  const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(`
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY, role TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active',
+      deleted_at TEXT
+    );
+    CREATE TABLE realtor_profiles (
+      user_id TEXT PRIMARY KEY, areas_served TEXT, areas_geo TEXT, updated_at TEXT
+    );
+  `)
+  const add = (id: string, updatedAt: string) => {
+    sqlite.prepare("INSERT INTO users (id, role) VALUES (?, 'realtor')").run(id)
+    sqlite.prepare('INSERT INTO realtor_profiles (user_id, areas_served, areas_geo, updated_at) VALUES (?, ?, ?, ?)')
+      .run(id, '["Providence, RI"]', '[]', updatedAt)
+  }
+  add('newer', '2026-12-02T00:00:00Z')
+  add('older', '2026-12-01T00:00:00Z')
+  const db = d1(sqlite) as any
+  const r = await backfillRealtorAreasGeo(db, {}, 1, allGeo)
+  assert.equal(r.scanned, 1, 'limit still applies')
+  const older = sqlite.prepare("SELECT areas_geo FROM realtor_profiles WHERE user_id = 'older'").get() as any
+  const newer = sqlite.prepare("SELECT areas_geo FROM realtor_profiles WHERE user_id = 'newer'").get() as any
+  assert.equal(JSON.parse(older.areas_geo).length, 1, 'the oldest-tried profile is attempted first')
+  assert.equal(newer.areas_geo, '[]', 'the newer profile waits for the next run')
+})
+
 test('backfill: a still-failing lookup is counted, not hidden, and not written', async () => {
   const { sqlite, db } = openDb()
   const r = await backfillRealtorAreasGeo(db, {}, 25, okGeo)

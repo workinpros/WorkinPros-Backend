@@ -93,6 +93,7 @@ export async function backfillRealtorAreasGeo(
        AND rp.areas_served <> '[]'
        AND (rp.areas_geo IS NULL OR rp.areas_geo = '' OR rp.areas_geo = '[]'
             OR json_array_length(rp.areas_geo) < json_array_length(rp.areas_served))
+     ORDER BY rp.updated_at ASC, rp.user_id ASC
      LIMIT ?`,
   ).bind(limit).all<any>()
   let healed = 0
