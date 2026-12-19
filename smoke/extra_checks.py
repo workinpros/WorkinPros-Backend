@@ -2750,3 +2750,43 @@ def run(check, api, http, db, fx, ORIGIN):
               + " prio=" + "; ".join(_scan_bundles.last_prio))
     except Exception as e:
         check("#245/#263 guard: legal + FAQ wording", False, str(e)[:200])
+
+    # ── #140: editable repost — an expired Junk It job reposted WITH
+    # field overrides lands the edited values on the fresh job, and the
+    # one-repost gate still rules (a second repost is refused).
+    jid140 = "smoke140-job-" + fx.run
+    mid140 = "smoke140-media-" + fx.run
+    new140 = None
+    try:
+        db.sql("INSERT INTO media (id, key, owner_id, mime, purpose) "
+               "VALUES ('%s','junk_it/%s.jpg','%s','image/jpeg','junk_it')"
+               % (mid140, fx.run, fx.home))
+        db.sql("INSERT INTO junk_it_requests (id, owner_id, status, description, photo_keys, address, lat, lng, access, stairs, heavy, quantity, pickup_zip, urgency, expires_at) "
+               "VALUES ('%s','%s','expired','Smoke 140 old couch','[\"junk_it/%s.jpg\"]','12 Main St, Providence, RI 02903',41.82,-71.41,'[\"garage\"]',1,1,'One couch','02903','flexible','2026-12-01T00:00:00.000Z')"
+               % (jid140, fx.home, fx.run))
+        sess140 = _mint(db, fx, fx.home, "item140")
+        s, _, b, _ = api("POST", "/junk-it/" + jid140 + "/repost", sess=sess140,
+                         body={"description": "Smoke 140 edited fridge", "quantity": "One fridge", "urgency": "asap"})
+        new140 = (b.get("junk_it") or {}).get("id")
+        check("#140 guard: edited repost is accepted", s == 201 and bool(new140),
+              "got %d %s" % (s, str(b)[:120]))
+        rows = db.sql("SELECT description, quantity, urgency, pickup_zip, status FROM junk_it_requests WHERE id='%s'" % new140) if new140 else []
+        r0 = rows[0] if rows else {}
+        check("#140 guard: the fresh job carries the edited values",
+              r0.get("description") == "Smoke 140 edited fridge" and r0.get("quantity") == "One fridge"
+              and r0.get("urgency") == "asap" and r0.get("pickup_zip") == "02903" and r0.get("status") == "active",
+              "row=%s" % (r0,))
+        s, _, b, _ = api("POST", "/junk-it/" + jid140 + "/repost", sess=sess140, body={"description": "Smoke 140 again"})
+        check("#140 guard: a second repost of the same job is refused",
+              s == 409, "got %d" % s)
+    except Exception as e:
+        check("#140 guards", False, str(e)[:200])
+    finally:
+        try:
+            if new140:
+                db.sql("DELETE FROM notifications WHERE user_id='%s' AND json_extract(payload,'$.junk_it_id')='%s'" % (fx.home, new140))
+                db.sql("DELETE FROM junk_it_requests WHERE id='%s'" % new140)
+            db.sql("DELETE FROM junk_it_requests WHERE id='%s'" % jid140)
+            db.sql("DELETE FROM media WHERE id='%s'" % mid140)
+        except Exception:
+            pass
