@@ -20,6 +20,7 @@ import {
 import { recordProfileView } from '../db/insights'
 import { isBlockedEitherDirection } from '../services/blocks'
 import { hashToken, readSessionToken } from '../auth/session'
+import { optionalSessionUserId } from '../auth/optionalSession'
 import {
   getSubscription,
   getRealtorProfile, ensureRealtorProfile, updateRealtorProfile, createRealtorLead, findOrCreateConversation,
@@ -796,13 +797,10 @@ realtorsRouter.post('/realtors/:id/leads', rateLimit({ max: 10, windowMs: 60_000
   }
   let leadUserId: string | null = null
   try {
-    const token = readSessionToken(c)
-    if (token) {
-      const session = await getSessionByTokenHash(c.env.DB, await hashToken(token))
-      if (session && session.expires_at >= nowIso() && session.user_id !== realtor.id) {
-        leadUserId = session.user_id
-      }
-    }
+    // #73: full-strength optional check — a banned or capped-out
+    // session captures the lead anonymously, like a guest.
+    const uid = await optionalSessionUserId(c.env.DB, readSessionToken(c))
+    if (uid && uid !== realtor.id) leadUserId = uid
   } catch { /* anonymous capture */ }
 
   // A signed-in sender is known, so a block closes this door too. An
@@ -824,16 +822,9 @@ async function optionalUserId(c: any): Promise<string | null> {
   // p242: Bearer (app) as well as cookie (website), like Pros/Insights.
   // Cookie-only made every app viewer a guest: signed-in accounts on one
   // IP/UA deduped to a single view and the owner's own view counted.
-  const token = readSessionToken(c)
-  if (!token) return null
-  try {
-    const tokenHash = await hashToken(token)
-    const session = await getSessionByTokenHash(c.env.DB, tokenHash)
-    if (!session || session.expires_at < nowIso()) return null
-    return session.user_id
-  } catch {
-    return null
-  }
+  // #73: the shared helper behind readSessionToken is now the
+  // full-strength check (expiry + absolute cap + account status).
+  return optionalSessionUserId(c.env.DB, readSessionToken(c))
 }
 
 // GET /api/realtors/:id — public profile (counts a view). Defined after the more specific routes.

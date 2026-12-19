@@ -6,7 +6,8 @@ import { sessionGuard } from '../middleware/sessionGuard'
 import { rateLimit } from '../middleware/rateLimit'
 import { hasPaidAccess } from '../middleware/requireSubscription'
 import { leadAccessDenied } from './leads'
-import { readSessionToken, hashToken, sessionAbsoluteExpiry } from '../auth/session'
+import { readSessionToken, hashToken } from '../auth/session'
+import { optionalSessionUserId } from '../auth/optionalSession'
 import { storeFile, getObject, type UploadPurpose } from '../services/storage'
 import {
   recordMedia, getMediaByKey, getSessionByTokenHash, nowIso, getUserById, getProjectById, proOffersJunkRemoval,
@@ -18,19 +19,10 @@ export const filesRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 const PUBLIC_PURPOSES = new Set(['profile', 'portfolio', 'logo', 'avatar', 'pro_profile'])
 
 async function optionalUserId(c: any): Promise<string | null> {
-  const token = readSessionToken(c)
-  if (!token) return null
-  const tokenHash = await hashToken(token)
-  const session = await getSessionByTokenHash(c.env.DB, tokenHash)
-  if (!session || session.expires_at < nowIso()) return null
   // p454 (audit 73): the side doors must not be weaker than
-  // sessionGuard -- same absolute-lifetime cap and same account-status
-  // refusal, or a banned/suspended account keeps reading private files.
-  const absCap = sessionAbsoluteExpiry(session.created_at)
-  if (absCap !== null && absCap <= nowIso()) return null
-  const user = await getUserById(c.env.DB, session.user_id)
-  if (!user || user.status === 'banned' || user.status === 'suspended' || user.status === 'deactivated') return null
-  return session.user_id
+  // sessionGuard -- the shared full-strength check lives in
+  // auth/optionalSession (expiry + absolute cap + account status).
+  return optionalSessionUserId(c.env.DB, readSessionToken(c))
 }
 
 // p406: 'quick_job' is no longer an upload purpose (Quick Jobs are

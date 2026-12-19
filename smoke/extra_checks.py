@@ -1588,3 +1588,46 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM bookings WHERE id LIKE 'smoke15-bk%%-%s'" % fx.run)
         except Exception:
             pass
+
+    # ── #73: side doors use the full-strength optional session
+    # check — a banned account's session must count as a GUEST on
+    # the public doors, not as a signed-in viewer. Proven on the
+    # realtor lead-capture door: an active visitor's lead carries
+    # their user id; a banned visitor's lead is captured
+    # anonymously (user_id NULL) while the lead itself still lands.
+    try:
+        import hashlib as _hl73, secrets as _sec73
+        salt73 = _sec73.token_hex(8)
+        hash73 = _hl73.sha256(_sec73.token_bytes(16)).hexdigest()
+        vis73 = "smoke73-vis-" + fx.run
+        ban73 = "smoke73-ban-" + fx.run
+        for uid73, st73 in ((vis73, "active"), (ban73, "banned")):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status) "
+                   "VALUES ('%s','homeowner','%s@example.invalid','%s','%s','Smoke73','%s')"
+                   % (uid73, uid73, hash73, salt73, st73))
+        db.sql("UPDATE realtor_profiles SET visibility='live' WHERE user_id='%s'" % fx.realtor)
+        vis_sess73 = _mint(db, fx, vis73, "item73-vis")
+        ban_sess73 = _mint(db, fx, ban73, "item73-ban")
+        s1, _, b1, _ = api("POST", "/realtors/" + fx.realtor + "/leads", sess=vis_sess73,
+                           body={"name": "Smoke73 Vis", "contact": "smoke73vis-" + fx.run, "intent": "buying"})
+        rows1 = db.sql("SELECT user_id FROM realtor_leads WHERE contact='smoke73vis-%s'" % fx.run)
+        check("#73 guard: active visitor's lead carries their user id",
+              s1 == 201 and bool(rows1) and rows1[0].get("user_id") == vis73,
+              "post %d, row=%s" % (s1, rows1))
+        s2, _, b2, _ = api("POST", "/realtors/" + fx.realtor + "/leads", sess=ban_sess73,
+                           body={"name": "Smoke73 Ban", "contact": "smoke73ban-" + fx.run, "intent": "buying"})
+        rows2 = db.sql("SELECT user_id FROM realtor_leads WHERE contact='smoke73ban-%s'" % fx.run)
+        check("#73 guard: banned visitor's lead is captured anonymously",
+              s2 == 201 and bool(rows2) and rows2[0].get("user_id") is None,
+              "post %d, row=%s" % (s2, rows2))
+    except Exception as e:
+        check("#73 guard: side doors use the full session check", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM notifications WHERE user_id='%s' AND type='realtor_lead'" % fx.realtor)
+            db.sql("DELETE FROM realtor_leads WHERE contact LIKE 'smoke73%%-%s'" % fx.run)
+            db.sql("DELETE FROM sessions WHERE user_id IN ('smoke73-vis-%s','smoke73-ban-%s')" % (fx.run, fx.run))
+            db.sql("DELETE FROM users WHERE id IN ('smoke73-vis-%s','smoke73-ban-%s')" % (fx.run, fx.run))
+            db.sql("UPDATE realtor_profiles SET visibility='hidden' WHERE user_id='%s'" % fx.realtor)
+        except Exception:
+            pass

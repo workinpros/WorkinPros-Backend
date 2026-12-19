@@ -9,6 +9,7 @@ import { sessionGuard } from '../middleware/sessionGuard'
 import { requireRole } from '../middleware/requireRole'
 import { requireActiveSubscription } from '../middleware/requireSubscription'
 import { hashToken, generateToken, readSessionToken } from '../auth/session'
+import { optionalSessionUserId } from '../auth/optionalSession'
 import { geocode } from '../services/geocode'
 import {
   listTransactions, getTransaction, createTransaction, getChecklist, addChecklistItem,
@@ -546,15 +547,8 @@ transactionsRouter.delete('/transactions/:id/portal-link', async (c) => {
 // p235: optional viewer for portal-view counting (the realtor previewing
 // their own client page must not inflate the count).
 async function optionalPortalViewerId(c: any): Promise<string | null> {
-  const token = readSessionToken(c)
-  if (!token) return null
-  try {
-    const session = await getSessionByTokenHash(c.env.DB, await hashToken(token))
-    if (!session || session.expires_at < nowIso()) return null
-    return session.user_id
-  } catch {
-    return null
-  }
+  // #73: full-strength optional check (shared helper).
+  return optionalSessionUserId(c.env.DB, readSessionToken(c))
 }
 
 // Public, tokenized, read-mostly client view.

@@ -6,6 +6,7 @@ import { sessionGuard } from '../middleware/sessionGuard'
 import { requireRole } from '../middleware/requireRole'
 import { rateLimit } from '../middleware/rateLimit'
 import { readSessionToken, hashToken } from '../auth/session'
+import { optionalSessionUser, optionalSessionUserId } from '../auth/optionalSession'
 import { distanceMiles, geocode, lookupZipPlace, publicZipCenter, reverseGeocode, suggestAddresses } from '../services/geocode'
 import { isLive } from '../services/stripe'
 import { isListedDirectoryProRow, isProDirectoryListed, liveProVerifiedStatus } from '../services/proVisibility'
@@ -165,28 +166,14 @@ function serializeContact(b: any, existingContact?: unknown): string | undefined
 }
 
 async function optionalUserId(c: any): Promise<string | null> {
-  const token = readSessionToken(c)
-  if (!token) return null
-  try {
-    const tokenHash = await hashToken(token)
-    const session = await getSessionByTokenHash(c.env.DB, tokenHash)
-    if (!session || session.expires_at < nowIso()) return null
-    return session.user_id
-  } catch {
-    return null
-  }
+  // #73: full-strength optional check (shared helper).
+  return optionalSessionUserId(c.env.DB, readSessionToken(c))
 }
 
 async function optionalRealtorId(c: any): Promise<string | null> {
-  const token = readSessionToken(c)
-  if (!token) return null
-  try {
-    const tokenHash = await hashToken(token)
-    const session = await getSessionByTokenHash(c.env.DB, tokenHash)
-    if (!session || session.expires_at < nowIso()) return null
-    const user = await getUserById(c.env.DB, session.user_id)
-    return user?.role === 'realtor' ? user.id : null
-  } catch { return null }
+  // #73: full-strength optional check (shared helper).
+  const user = await optionalSessionUser(c.env.DB, readSessionToken(c))
+  return user?.role === 'realtor' ? user.id : null
 }
 
 // GET /api/services — approved service registry (source of truth for pickers, categories, leads).

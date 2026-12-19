@@ -6,7 +6,8 @@ import type { Env, Vars } from '../types'
 import { sessionGuard } from '../middleware/sessionGuard'
 import { requireRole } from '../middleware/requireRole'
 import { rateLimit } from '../middleware/rateLimit'
-import { readSessionToken, hashToken } from '../auth/session'
+import { readSessionToken } from '../auth/session'
+import { optionalSessionUserId } from '../auth/optionalSession'
 import { getProProfile, getRealtorProfile, getSessionByTokenHash, getSubscription, getUserById, nowIso } from '../db/queries'
 import { isLive } from '../services/stripe'
 import { isProDirectoryListed } from '../services/proVisibility'
@@ -16,16 +17,9 @@ import { getInsights, recordPhoneTap, type InsightsPeriod } from '../db/insights
 export const insightsRouter = new Hono<{ Bindings: Env; Variables: Vars }>()
 
 async function optionalUserId(c: any): Promise<string | null> {
-  const token = readSessionToken(c)
-  if (!token) return null
-  try {
-    const tokenHash = await hashToken(token)
-    const session = await getSessionByTokenHash(c.env.DB, tokenHash)
-    if (!session || session.expires_at < nowIso()) return null
-    return session.user_id
-  } catch {
-    return null
-  }
+  // #73: full-strength optional check (shared helper) — a banned or
+  // capped-out session counts as a guest view, not a signed-in one.
+  return optionalSessionUserId(c.env.DB, readSessionToken(c))
 }
 
 function viewerCtx(c: any, viewerId: string | null) {
