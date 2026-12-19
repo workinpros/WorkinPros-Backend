@@ -2312,8 +2312,8 @@ def run(check, api, http, db, fx, ORIGIN):
         check("#210 guard: inspection finding can be marked fixed and deleted",
               bool(item_id) and s2 == 200 and s3 == 200, "create=%d patch=%d delete=%d" % (s, s2, s3))
         hsess = _mint(db, fx, fx.home, "deals-home")
-        db.sql("INSERT INTO realtor_consult_requests (id, realtor_id, homeowner_id, status, homeowner_confirmed_at, realtor_confirmed_at) "
-               "VALUES ('%s','%s','%s','accepted','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z')" % (reqD, fx.realtor, fx.home))
+        db.sql("INSERT INTO realtor_consult_requests (id, realtor_id, homeowner_id, status, requested_at, homeowner_confirmed_at, realtor_confirmed_at) "
+               "VALUES ('%s','%s','%s','accepted','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z')" % (reqD, fx.realtor, fx.home))
         s, _, b, _ = api("POST", "/realtor-requests/" + reqD + "/review", sess=hsess, body={"rating": 5, "comment": "Smoke great"})
         s2, _, b2, _ = api("POST", "/realtor-requests/" + reqD + "/review", sess=hsess, body={"rating": 5, "comment": "Smoke again"})
         check("#207 guard: a second review is the friendly refusal, not a 500",
