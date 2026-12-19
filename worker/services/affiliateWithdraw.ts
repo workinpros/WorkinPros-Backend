@@ -19,7 +19,7 @@ import {
   markPayoutCommissionsPaid,
   nowIso,
   releaseProcessingCommissions,
-  representativeCommissionTotals, listRepresentativesDueAutoPayout,
+  representativeCommissionTotals, listRepresentativesDueAutoPayout, AUTO_PAYOUT_LIMIT,
   reverseCommissionsRefundedDuringTransfer,
   updateRepresentativePayout,
 } from '../db/queries'
@@ -535,6 +535,11 @@ export async function withdrawAffiliateAvailable(
  */
 export async function runMonthlyAffiliatePayouts(env: Env): Promise<number> {
   const due = await listRepresentativesDueAutoPayout(env.DB, AFFILIATE_MIN_WITHDRAW_CENTS)
+  // #256: the read is bounded; say so loudly when a pass is full, so a
+  // month with more payable representatives than two passes cover is seen.
+  if (due.length >= AUTO_PAYOUT_LIMIT) {
+    console.warn('[affiliate] auto-payout pass is full; the rest wait for the next pass', due.length)
+  }
   let started = 0
   for (const row of due) {
     try {
