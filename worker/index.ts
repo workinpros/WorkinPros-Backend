@@ -20,6 +20,7 @@ import { notificationsRouter } from './routes/notifications'
 import { devicesRouter } from './routes/devices'
 import { billingRouter } from './routes/billing'
 import { appleBillingRouter } from './routes/appleBilling'
+import { googleBillingRouter } from './routes/googleBilling'
 import { clientsRouter } from './routes/clients'
 import { transactionsRouter } from './routes/transactions'
 import { realtorCalendarRouter } from './routes/realtorCalendar'
@@ -178,6 +179,7 @@ api.route('/', notificationsRouter) // /notifications, /notification-preferences
 api.route('/', devicesRouter)       // /devices (Expo push tokens)
 api.route('/', billingRouter)     // /billing, /connect, /webhooks/stripe
 api.route('/', appleBillingRouter) // /webhooks/apple (Phase 2: prepared for Phase 3)
+api.route('/', googleBillingRouter) // /webhooks/google (Play RTDN via Pub/Sub)
 api.route('/', paymentsRouter)    // /me/payment-links, /users/:id/payment-links, /payments/send
 api.route('/', clientsRouter)     // /clients, /realtor/dashboard
 api.route('/', transactionsRouter) // /transactions, /portal/:token
