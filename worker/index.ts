@@ -50,7 +50,8 @@ import { createNotification } from './services/notify'
 import { runDeadlineReminders, runNoQuoteReminders, runJobReminders } from './services/hourlyJobs'
 import { CALENDAR_REMINDER_CRON, runCalendarEmailReminders } from './services/calendarReminders'
 import { mergeSecretOverrides, secretsHmacConfigured } from './services/secrets'
-import { log } from './services/log'
+import { log, runWithLogContext, type LogAlertSink } from './services/log'
+import { sendEmail } from './services/email'
 import {
   isLive, isProductionEnv, stripeMode, stripeProductionBlockReason, stripeSecretKind, stripePublishableKind,
   probeStripeConnection,
@@ -64,6 +65,21 @@ import { rateLimit } from './middleware/rateLimit'
 import { backfillRealtorAreasGeo } from './services/realtorAreasGeo'
 
 const api = new Hono<{ Bindings: Env; Variables: Vars }>()
+
+// #260: error-log alerts go to the support inbox. The logger throttles per
+// event name; this sink only delivers.
+const SUPPORT_ALERT_EMAIL = 'support@workinpros.com'
+function alertSinkFor(env: Env, ctx: ExecutionContext): LogAlertSink {
+  return (line, event) => {
+    ctx.waitUntil(
+      sendEmail(env, {
+        to: SUPPORT_ALERT_EMAIL,
+        subject: `[WorkinPros alert] ${event}`,
+        text: line,
+      }).then(() => undefined).catch(() => undefined),
+    )
+  }
+}
 // Soft global cap on auth APIs (defense in depth; per-route limits still apply).
 api.use('/auth/*', rateLimit({ max: 120, windowMs: 60_000, key: 'auth-global', backgroundWrite: true }))
 
@@ -72,7 +88,7 @@ api.onError((err, c) => {
   log.error('api.uncaught', {
     path: c.req.path,
     method: c.req.method,
-    message: err instanceof Error ? err.message : String(err),
+    error: err instanceof Error ? err : new Error(String(err)),
   })
   return c.json({ error: 'Internal server error' }, 500)
 })
@@ -352,14 +368,26 @@ export default {
     if (bounce) return bounce
     const isApi = new URL(req.url).pathname.startsWith('/api/')
     const e = isApi ? await mergeSecretOverrides(env) : env
-    return app.fetch(req, e, ctx)
+    if (!isApi) return app.fetch(req, e, ctx)
+    // #260: one trace id per API request (an inbound x-request-id is kept
+    // when it is short and plain), carried by every log line the request
+    // produces and echoed back on the response.
+    const inbound = req.headers.get('x-request-id') || ''
+    const requestId = /^[A-Za-z0-9._-]{1,80}$/.test(inbound) ? inbound : crypto.randomUUID()
+    const res = await runWithLogContext(
+      requestId, alertSinkFor(e, ctx), () => app.fetch(req, e, ctx))
+    const headers = new Headers(res.headers)
+    headers.set('x-request-id', requestId)
+    return new Response(res.body, {
+      status: res.status, statusText: res.statusText, headers,
+    })
   },
 
   // Cron entry (wrangler.toml [triggers] crons). Hourly for everything, plus a
   // 5-minute trigger that runs ONLY Realtor Calendar email reminders.
   // Every job runs in its own try/catch — one failure must never kill the rest of the hour.
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil((async () => {
+    ctx.waitUntil(runWithLogContext(crypto.randomUUID(), alertSinkFor(env, ctx), async () => {
       const e = await mergeSecretOverrides(env).catch(() => env) // apply admin-set keys to cron email too
       const job = async (name: string, fn: () => Promise<unknown>) => {
         const t0 = Date.now()
@@ -370,6 +398,7 @@ export default {
           log.error('cron.job', {
             name, ms: Date.now() - t0, ok: false,
             message: err instanceof Error ? err.message : String(err),
+            error: err instanceof Error ? err : new Error(String(err)),
           })
         }
       }
@@ -530,6 +559,6 @@ export default {
         const r = await backfillRealtorAreasGeo(env.DB, env)
         if (r.scanned) log.info('cron.realtor_areas_geo_backfill', r)
       })
-    })())
+    }))
   },
 }

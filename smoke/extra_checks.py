@@ -1079,6 +1079,23 @@ def run(check, api, http, db, fx, ORIGIN):
     except Exception as e:
         check("#259 guard: ID-column indexes", False, str(e)[:200])
 
+
+    # ── #260: request tracing — an inbound x-request-id is echoed on
+    # the API response, so one request can be followed end to end.
+    try:
+        import urllib.request as _ur260
+        marker260 = "smoke-260-" + fx.run
+        req260 = _ur260.Request(ORIGIN + "/api/health",
+                                headers={"x-request-id": marker260})
+        with _ur260.urlopen(req260, timeout=20) as resp260:
+            echoed260 = resp260.headers.get("x-request-id")
+            status260 = resp260.status
+        check("#260 guard: API echoes the request trace id",
+              status260 == 200 and echoed260 == marker260,
+              "status=%r echoed=%r" % (status260, echoed260))
+    except Exception as e:
+        check("#260 guard: API echoes the request trace id", False, str(e)[:200])
+
     # ── #261: admin-managed key overrides still round-trip after the
     # in-isolate cache landed. APPLE_BUNDLE_ID is set to its canonical
     # value, so the brief override is behavior-neutral; the exact prior

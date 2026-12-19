@@ -27,9 +27,9 @@ export async function sendEmail(env: Env, msg: EmailMessage): Promise<SendEmailR
       : 'EMAIL_FROM is not set. Add a from-address in Admin → API keys (must be on an onboarded Cloudflare Email Sending domain).'
     const isProd = (env.WORKER_ENV || '').toLowerCase() === 'production'
     if (isProd) {
-      console.error(`[email] NOT SENT (misconfigured) to=${msg.to} subject="${msg.subject}" — ${error}`)
+      console.error(`[email] NOT SENT (misconfigured) — ${error}`)
     } else {
-      console.log(`[email:stub] to=${msg.to} subject="${msg.subject}"\n${msg.text}`)
+      console.log(`[email:stub] recipient and subject withheld from logs\n${msg.text}`)
     }
     return { ok: false, error, code: 'E_NOT_CONFIGURED' }
   }
@@ -58,7 +58,7 @@ export async function sendEmail(env: Env, msg: EmailMessage): Promise<SendEmailR
 export async function sendEmailBestEffort(env: Env, msg: EmailMessage): Promise<void> {
   const res = await sendEmail(env, msg)
   if (!res.ok) {
-    console.error(`[email] best-effort failed to=${msg.to} subject="${msg.subject}" — ${res.error}`)
+    console.error(`[email] best-effort failed — ${res.error}`)
   }
 }
 
