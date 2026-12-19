@@ -1413,3 +1413,15 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (d81, p81))
         except Exception:
             pass
+
+    # ── #108: the Pro trust band labels the self-typed license
+    # number "Self-reported" — the built bundle carries the new
+    # prof.selfReported i18n key (the site certifications note
+    # already carried the full self-reported wording).
+    try:
+        _scan_bundles.last_prio = []
+        want108 = _scan_bundles(http, ORIGIN, [b"prof.selfReported"], ["ProProfilePage"])
+        check("#108 guard: bundle carries the Self-reported license label",
+              all(want108.values()), str({k.decode("utf-8", "replace"): v for k, v in want108.items()}))
+    except Exception as e:
+        check("#108 guard: Self-reported license label", False, str(e)[:200])
