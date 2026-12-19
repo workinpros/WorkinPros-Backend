@@ -2208,3 +2208,55 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM projects WHERE id='%s'" % pid134)
         except Exception:
             pass
+
+    # ── Chat cluster: #158 inbox paging, #180 peer-card mark,
+    # #165 counter-proposal honesty.
+    uidCC = "smokechat-" + fx.run
+    convCC1 = "smokechat-c1-" + fx.run
+    convCC2 = "smokechat-c2-" + fx.run
+    propCC = "smokechat-prop-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','realtor','%s','x','y','Smoke Chat Realtor','active','2026-01-01T00:00:00.000Z')"
+               % (uidCC, uidCC + "@example.com"))
+        # Stored status says approved; setup is incomplete (no
+        # brokerage) — the chat mark must say NOT verified (#180).
+        db.sql("INSERT INTO realtor_profiles (user_id, brokerage, areas_served, verified_status) "
+               "VALUES ('%s','', '[\"Providence, RI\"]', 'approved')" % uidCC)
+        db.sql("INSERT INTO conversations (id, participant_a, participant_b, last_message_at) "
+               "VALUES ('%s','%s','%s','2026-12-01T00:00:00.000Z')" % (convCC1, fx.home, uidCC))
+        db.sql("INSERT INTO conversations (id, participant_a, participant_b, last_message_at) "
+               "VALUES ('%s','%s','%s','2026-12-10T00:00:00.000Z')" % (convCC2, fx.home, fx.pro))
+        home_sess = _mint(db, fx, fx.home, "item158")
+        s, _, b, _ = api("GET", "/conversations?limit=1&offset=0", sess=home_sess)
+        page1 = [cv.get("id") for cv in b.get("conversations", [])] if s == 200 else []
+        s2, _, b2, _ = api("GET", "/conversations?limit=1&offset=1", sess=home_sess)
+        page2 = [cv.get("id") for cv in b2.get("conversations", [])] if s2 == 200 else []
+        check("#158 guard: inbox pages reach past the first page",
+              convCC2 in page1 and convCC1 in page2, "p1=%s p2=%s" % (page1[:3], page2[:3]))
+        s, _, b, _ = api("GET", "/conversations/" + convCC1 + "/peer", sess=home_sess)
+        check("#180 guard: chat mark follows profile completeness, not the stored status",
+              s == 200 and (b.get("user") or {}).get("is_verified") is False, "got %d %s" % (s, str(b)[:140]))
+        import datetime as _dt
+        start = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=7)).strftime("%Y-%m-%dT15:00:00.000Z")
+        end = (_dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=7)).strftime("%Y-%m-%dT16:00:00.000Z")
+        db.sql("INSERT INTO appointment_proposals (id, conversation_id, proposed_by, proposed_to, starts_at, ends_at, status) "
+               "VALUES ('%s','%s','%s','%s','%s','%s','pending')" % (propCC, convCC2, fx.pro, fx.home, start, end))
+        body165 = {"starts_at": start, "ends_at": end}
+        s, _, b, _ = api("POST", "/conversations/" + convCC2 + "/appointment-proposals/" + propCC + "/counter", sess=home_sess, body=body165)
+        check("#165 guard: the first counter lands", s == 201, "got %d %s" % (s, str(b)[:120]))
+        s, _, b, _ = api("POST", "/conversations/" + convCC2 + "/appointment-proposals/" + propCC + "/counter", sess=home_sess, body=body165)
+        rows = db.sql("SELECT COUNT(*) AS n FROM appointment_proposals WHERE conversation_id='%s' AND status='pending'" % convCC2)
+        n_pending = rows[0]["n"] if rows else -1
+        check("#165 guard: a refused counter adds no row",
+              s == 409 and n_pending == 1, "got %d pending=%s" % (s, n_pending))
+    except Exception as e:
+        check("chat cluster guards", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM appointment_proposals WHERE conversation_id IN ('%s','%s')" % (convCC1, convCC2))
+            db.sql("DELETE FROM conversations WHERE id IN ('%s','%s')" % (convCC1, convCC2))
+            db.sql("DELETE FROM realtor_profiles WHERE user_id='%s'" % uidCC)
+            db.sql("DELETE FROM users WHERE id='%s'" % uidCC)
+        except Exception:
+            pass

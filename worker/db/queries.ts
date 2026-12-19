@@ -10,7 +10,7 @@ import { expiresAtFrom } from '../services/junkIt'
 import { AFFILIATE_HOLD_DAYS, commissionReleaseAt, walletBalances } from '../services/affiliateLedger'
 import { validAreas } from '../services/areas'
 import { directoryCategoryNames, renamedServiceName } from '../services/leadCategories'
-import { proBadgeMissing } from '../services/proVisibility'
+import { liveProVerifiedStatus, proBadgeMissing } from '../services/proVisibility'
 import { isListedDirectoryProRow } from '../services/proVisibility'
 
 export function uuid(): string {
@@ -3481,7 +3481,9 @@ export function isConversationParty(conv: { participant_a: string; participant_b
 // media-only last message shows its word (Photo / Video / PDF) in
 // the app list instead of "No messages yet" — the admin list
 // already selects last_attachment the same way.
-export async function listConversations(db: D1Database, userId: string) {
+export async function listConversations(db: D1Database, userId: string, opts: { limit?: number; offset?: number } = {}) {
+  const limit = Math.min(200, Math.max(1, Math.floor(opts.limit ?? 100)))
+  const offset = Math.max(0, Math.floor(opts.offset ?? 0))
   const { results } = await db.prepare(
     `SELECT c.id, c.participant_a, c.participant_b, c.project_id,
        COALESCE(
@@ -3515,8 +3517,8 @@ export async function listConversations(db: D1Database, userId: string) {
      FROM conversations c
      WHERE c.participant_a = ?1 OR c.participant_b = ?1
      ORDER BY c.last_message_at DESC NULLS LAST
-     LIMIT 100`,
-  ).bind(userId).all<any>()
+     LIMIT ? OFFSET ?`,
+  ).bind(userId, limit, offset).all<any>()
   return results ?? []
 }
 
@@ -3528,21 +3530,41 @@ export async function getConversationPeerCard(
 ) {
   const otherId = conv.participant_a === userId ? conv.participant_b : conv.participant_a
   const user = await db.prepare(
-    `SELECT u.id, u.role, u.email, u.phone, u.address, u.created_at,
+    `SELECT u.id, u.role, u.email, u.phone, u.address, u.created_at, u.full_name,
             COALESCE(NULLIF(pp.business_name, ''), u.full_name) AS display_name,
             COALESCE(NULLIF(pp.logo_key, ''), NULLIF(rp.photo_key, ''), u.avatar_key) AS avatar_key,
-            CASE
-              WHEN u.role = 'pro' AND pp.verified_status = 'approved' AND TRIM(COALESCE(u.full_name, '')) <> '' AND TRIM(COALESCE(pp.business_name, '')) <> '' AND TRIM(COALESCE(u.phone, '')) <> '' THEN 1
-              WHEN u.role = 'realtor' AND rp.verified_status = 'approved' THEN 1
-              ELSE 0
-            END AS is_verified,
+            pp.verified_status AS pp_verified_status,
+            pp.verified_tier AS pp_verified_tier,
+            pp.business_name AS pp_business_name,
+            rp.brokerage AS rp_brokerage,
+            rp.areas_served AS rp_areas_served,
             (SELECT COUNT(*) FROM projects p WHERE p.owner_id = u.id) AS projects_count
      FROM users u LEFT JOIN pro_profiles pp ON pp.user_id = u.id
      LEFT JOIN realtor_profiles rp ON rp.user_id = u.id
      WHERE u.id = ?`,
   ).bind(otherId).first<any>()
   if (!user) return null
-  user.is_verified = !!Number(user.is_verified)
+  // #180: the chat header mark must mean exactly what the public
+  // profile badge means — "profile complete", computed live the same
+  // way (liveProVerifiedStatus for pros, setup completeness for
+  // realtors) — not the stored review status alone.
+  if (user.role === 'pro') {
+    user.is_verified = liveProVerifiedStatus({
+      verified_status: user.pp_verified_status, verified_tier: user.pp_verified_tier,
+      full_name: user.full_name, business_name: user.pp_business_name, phone: user.phone,
+    }).verified_status === 'approved'
+  } else if (user.role === 'realtor') {
+    let areas: unknown = []
+    try { areas = JSON.parse(user.rp_areas_served ?? '[]') } catch { areas = [] }
+    user.is_verified = !!String(user.rp_brokerage ?? '').trim() && validAreas(areas).length > 0
+  } else {
+    user.is_verified = false
+  }
+  delete user.pp_verified_status
+  delete user.pp_verified_tier
+  delete user.pp_business_name
+  delete user.rp_brokerage
+  delete user.rp_areas_served
   // Enforce the property owner's "Show phone number to pros" privacy toggle: when another
   // party views a property owner's card, hide the phone if they've turned sharing off.
   if (user.role === 'homeowner' && user.phone) {

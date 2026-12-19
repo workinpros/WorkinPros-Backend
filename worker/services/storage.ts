@@ -613,8 +613,30 @@ export async function storeFile(
   return { ok: true, object: { key, mime: file.type, size: stripped.size } }
 }
 
-export async function getObject(env: Env, key: string): Promise<R2ObjectBody | null> {
-  return env.MEDIA.get(key)
+export async function getObject(
+  env: Env, key: string, range?: { offset: number; length?: number } | { suffix: number },
+): Promise<R2ObjectBody | null> {
+  return range ? env.MEDIA.get(key, { range }) : env.MEDIA.get(key)
+}
+
+/** Parse a single-range `Range: bytes=...` header. Anything else
+ * (multi-range, other units, malformed) returns null and the caller
+ * serves the whole object, which is always legal. */
+export function parseRangeHeader(header: string | null | undefined): { offset: number; length?: number } | { suffix: number } | null {
+  if (!header) return null
+  const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!m) return null
+  const [, start, end] = m
+  if (start === '' && end === '') return null
+  if (start === '') {
+    const suffix = Number(end)
+    return suffix > 0 ? { suffix } : null
+  }
+  const offset = Number(start)
+  if (end === '') return { offset }
+  const last = Number(end)
+  if (last < offset) return null
+  return { offset, length: last - offset + 1 }
 }
 
 export async function deleteObject(env: Env, key: string): Promise<void> {

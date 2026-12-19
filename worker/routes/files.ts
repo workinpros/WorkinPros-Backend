@@ -8,7 +8,7 @@ import { hasPaidAccess } from '../middleware/requireSubscription'
 import { leadAccessDenied } from './leads'
 import { readSessionToken, hashToken } from '../auth/session'
 import { optionalSessionUserId } from '../auth/optionalSession'
-import { storeFile, getObject, type UploadPurpose } from '../services/storage'
+import { storeFile, getObject, parseRangeHeader, type UploadPurpose } from '../services/storage'
 import { directoryListedForPro, listedRealtorProfile } from '../services/listedGates'
 import {
   recordMedia, getMediaByKey, getSessionByTokenHash, nowIso, getUserById, getProjectById, proOffersJunkRemoval,
@@ -197,13 +197,33 @@ filesRouter.get('/:key{.+}', async (c) => {
       }
     }
   }
-  const obj = await getObject(c.env, key)
+  // #163: honor Range so chat videos/audio stream and seek instead
+  // of downloading whole (up to 100 MB) before playing.
+  const range = parseRangeHeader(c.req.header('range'))
+  const obj = await getObject(c.env, key, range ?? undefined)
   if (!obj) return c.json({ error: 'Not found' }, 404)
   const headers = new Headers()
   obj.writeHttpMetadata(headers)
   headers.set('etag', obj.httpEtag)
   headers.set('x-content-type-options', 'nosniff')
+  headers.set('accept-ranges', 'bytes')
+  let status = 200
+  if (range && obj.range) {
+    const total = obj.size
+    const served = obj.range as { offset?: number; length?: number; suffix?: number }
+    const start = served.suffix != null
+      ? Math.max(0, total - served.suffix)
+      : (served.offset ?? 0)
+    const len = served.suffix != null
+      ? Math.min(served.suffix, total)
+      : (served.length ?? Math.max(0, total - start))
+    if (len > 0 && start < total) {
+      headers.set('content-range', `bytes ${start}-${start + len - 1}/${total}`)
+      headers.set('content-length', String(len))
+      status = 206
+    }
+  }
   if ((meta?.mime || '').includes('svg')) headers.set('content-security-policy', "sandbox; default-src 'none'")
   headers.set('cache-control', isPublic ? 'public, max-age=86400' : 'private, max-age=3600')
-  return new Response(obj.body, { headers })
+  return new Response(obj.body, { headers, status })
 })

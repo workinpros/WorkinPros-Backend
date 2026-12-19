@@ -373,29 +373,40 @@ messagesRouter.post('/conversations/:id/appointment-proposals/:proposalId/counte
     const id = crypto.randomUUID()
     const now = new Date().toISOString()
 
-    const results = await c.env.DB.batch([
-      c.env.DB.prepare(
-        `UPDATE appointment_proposals
-         SET status = 'superseded', responded_at = ?
-         WHERE id = ? AND status = 'pending' AND proposed_to = ?`
-      ).bind(now, original.id, userId),
-
-      c.env.DB.prepare(
-        `INSERT INTO appointment_proposals
+    // #165: the old batch compared change counts AFTER a guarded
+    // insert whose EXISTS check ("the original is superseded") was
+    // also true when a RACING counter had done the superseding — so
+    // the loser was told it failed while its counter sat pending.
+    // Now: the insert fires only while the original is still
+    // pending; the flip follows; if the flip lost the race, the
+    // just-inserted row is deleted again before answering, so a
+    // failed answer never leaves a counter behind.
+    const startsIso = new Date(start).toISOString()
+    const endsIso = new Date(end).toISOString()
+    const inserted = await c.env.DB.prepare(
+      `INSERT INTO appointment_proposals
          (id, conversation_id, booking_id, proposed_by, proposed_to, starts_at, ends_at, status, client_id)
-         SELECT ?, ?, ?, ?, ?, ?, ?, 'pending', ?
-         WHERE EXISTS (
-           SELECT 1 FROM appointment_proposals
-           WHERE id = ? AND status = 'superseded'
-         )`
-      ).bind(
-        id, conv.id, original.booking_id, userId, original.proposed_by,
-        new Date(start).toISOString(), new Date(end).toISOString(), clientId, original.id
-      ),
-    ])
-
-    if ((results[0]?.meta?.changes ?? 0) !== 1 ||
-        (results[1]?.meta?.changes ?? 0) !== 1) {
+       SELECT ?, ?, ?, ?, ?, ?, ?, 'pending', ?
+       WHERE EXISTS (
+         SELECT 1 FROM appointment_proposals
+         WHERE id = ? AND status = 'pending' AND proposed_to = ?
+       )`
+    ).bind(
+      id, conv.id, original.booking_id, userId, original.proposed_by,
+      startsIso, endsIso, clientId, original.id, userId,
+    ).run()
+    if ((inserted?.meta?.changes ?? 0) !== 1) {
+      return c.json({ error: 'Counteroffer could not be created' }, 409)
+    }
+    const flipped = await c.env.DB.prepare(
+      `UPDATE appointment_proposals
+       SET status = 'superseded', responded_at = ?
+       WHERE id = ? AND status = 'pending' AND proposed_to = ?`
+    ).bind(now, original.id, userId).run()
+    if ((flipped?.meta?.changes ?? 0) !== 1) {
+      await c.env.DB.prepare(
+        `DELETE FROM appointment_proposals WHERE id = ?`
+      ).bind(id).run()
       return c.json({ error: 'Counteroffer could not be created' }, 409)
     }
 
@@ -409,7 +420,12 @@ messagesRouter.post('/conversations/:id/appointment-proposals/:proposalId/counte
 
 // GET /api/conversations — threads + unread counts.
 messagesRouter.get('/conversations', requireProSignupPayment, async (c) => {
-  const rows = await listConversations(c.env.DB, c.get('userId'))
+  // #158: the inbox pages — older threads stay reachable past the
+  // first 100 (clients pass ?limit=&offset=; defaults keep the old
+  // first-page behavior).
+  const limit = Number(c.req.query('limit') ?? '') || undefined
+  const offset = Number(c.req.query('offset') ?? '') || undefined
+  const rows = await listConversations(c.env.DB, c.get('userId'), { limit, offset })
   return c.json({ conversations: rows })
 })
 
