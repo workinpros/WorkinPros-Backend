@@ -1911,7 +1911,16 @@ export async function recomputeProRating(db: D1Database, proId: string): Promise
 
 // Published reviews for a pro, joined to the reviewer and the job they came from so the public
 // profile can show who wrote it and what it was for.
-export async function listPublishedReviewsForPro(db: D1Database, proId: string): Promise<ReviewRow[]> {
+export async function listPublishedReviewsForPro(
+  db: D1Database, proId: string, opts: { limit?: number; offset?: number } = {},
+): Promise<ReviewRow[]> {
+  // #99: the list used to hard-cap at the latest 100 with no way to
+  // page further, so a busy Pro's older reviews were unreachable and
+  // any client counting from the list got the wrong totals. Callers
+  // may page (bounded); the profile payload's avg_rating/rating_count
+  // aggregates stay the totals of record.
+  const limit = Math.min(500, Math.max(1, Math.floor(opts.limit ?? 100)))
+  const offset = Math.max(0, Math.floor(opts.offset ?? 0))
   const { results } = await db.prepare(
     `SELECT r.*,
             au.full_name AS author_name,
@@ -1922,9 +1931,17 @@ export async function listPublishedReviewsForPro(db: D1Database, proId: string):
      LEFT JOIN projects p ON p.id = b.project_id
      LEFT JOIN quick_jobs qj ON qj.id = b.quick_job_id
      WHERE r.target_id = ? AND r.direction = 'hw_to_pro' AND r.is_published = 1
-     ORDER BY r.published_at DESC LIMIT 100`,
-  ).bind(proId).all<ReviewRow>()
+     ORDER BY r.published_at DESC LIMIT ? OFFSET ?`,
+  ).bind(proId, limit, offset).all<ReviewRow>()
   return results ?? []
+}
+
+export async function countPublishedReviewsForPro(db: D1Database, proId: string): Promise<number> {
+  const row = await db.prepare(
+    `SELECT COUNT(*) AS n FROM reviews
+     WHERE target_id = ? AND direction = 'hw_to_pro' AND is_published = 1`,
+  ).bind(proId).first<{ n: number }>()
+  return Number(row?.n ?? 0)
 }
 
 /** Completed bookings for a pro — the only defensible "jobs completed" number we have. */
@@ -2572,8 +2589,39 @@ function proNameSearchTokens(q: string): string[] {
   // SQLite LOWER folds ASCII only, so fold only A-Z here too: an accented
   // capital typed exactly as stored still matches, as it did under LIKE.
   text = text.replace(/[A-Z]/g, (c) => c.toLowerCase())
-  return [...new Set(text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])]
+  const tokens = text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+  // #91: fold accents off the typed words ('josé' → 'jose', 'núñez' →
+  // 'nunez'); the stored side folds the same way in proFlattenCtes, so
+  // an unaccented search finds 'José Núñez' and an exactly-accented
+  // search still lands on the same folded form.
+  return [...new Set(tokens.map((t) => t.normalize('NFD').replace(/\p{M}/gu, '').replace(/[A-Z]/g, (c) => c.toLowerCase())))]
 }
+
+/** #91: accented letter → folded base, for the stored-name flattening.
+ * Uppercase forms fold straight to the lowercase base because SQLite
+ * LOWER (which runs first) folds ASCII only. */
+const PRO_NAME_ACCENT_FOLD: [string, string][] = [
+  ['à', 'a'], ['á', 'a'], ['â', 'a'], ['ã', 'a'], ['ä', 'a'], ['å', 'a'], ['ā', 'a'], ['ă', 'a'], ['ą', 'a'],
+  ['À', 'a'], ['Á', 'a'], ['Â', 'a'], ['Ã', 'a'], ['Ä', 'a'], ['Å', 'a'], ['Ā', 'a'], ['Ă', 'a'], ['Ą', 'a'],
+  ['ç', 'c'], ['ć', 'c'], ['č', 'c'], ['Ç', 'c'], ['Ć', 'c'], ['Č', 'c'],
+  ['ď', 'd'], ['đ', 'd'], ['Ď', 'd'], ['Đ', 'd'],
+  ['è', 'e'], ['é', 'e'], ['ê', 'e'], ['ë', 'e'], ['ē', 'e'], ['ĕ', 'e'], ['ė', 'e'], ['ę', 'e'], ['ě', 'e'],
+  ['È', 'e'], ['É', 'e'], ['Ê', 'e'], ['Ë', 'e'], ['Ē', 'e'], ['Ĕ', 'e'], ['Ė', 'e'], ['Ę', 'e'], ['Ě', 'e'],
+  ['ğ', 'g'], ['Ğ', 'g'],
+  ['ì', 'i'], ['í', 'i'], ['î', 'i'], ['ï', 'i'], ['ĩ', 'i'], ['ī', 'i'], ['ĭ', 'i'], ['į', 'i'], ['ı', 'i'],
+  ['Ì', 'i'], ['Í', 'i'], ['Î', 'i'], ['Ï', 'i'], ['Ĩ', 'i'], ['Ī', 'i'], ['Ĭ', 'i'], ['Į', 'i'], ['İ', 'i'],
+  ['ł', 'l'], ['Ł', 'l'],
+  ['ñ', 'n'], ['ń', 'n'], ['Ñ', 'n'], ['Ń', 'n'],
+  ['ò', 'o'], ['ó', 'o'], ['ô', 'o'], ['õ', 'o'], ['ö', 'o'], ['ø', 'o'], ['ō', 'o'], ['ŏ', 'o'], ['ő', 'o'],
+  ['Ò', 'o'], ['Ó', 'o'], ['Ô', 'o'], ['Õ', 'o'], ['Ö', 'o'], ['Ø', 'o'], ['Ō', 'o'], ['Ŏ', 'o'], ['Ő', 'o'],
+  ['ŕ', 'r'], ['ŕ', 'r'], ['ř', 'r'], ['Ŕ', 'r'], ['Ř', 'r'],
+  ['ś', 's'], ['ş', 's'], ['š', 's'], ['Ś', 's'], ['Ş', 's'], ['Š', 's'],
+  ['ţ', 't'], ['ť', 't'], ['Ţ', 't'], ['Ť', 't'],
+  ['ù', 'u'], ['ú', 'u'], ['û', 'u'], ['ü', 'u'], ['ũ', 'u'], ['ū', 'u'], ['ŭ', 'u'], ['ů', 'u'], ['ű', 'u'], ['ų', 'u'],
+  ['Ù', 'u'], ['Ú', 'u'], ['Û', 'u'], ['Ü', 'u'], ['Ũ', 'u'], ['Ū', 'u'], ['Ŭ', 'u'], ['Ů', 'u'], ['Ű', 'u'], ['Ų', 'u'],
+  ['ý', 'y'], ['ÿ', 'y'], ['Ý', 'y'],
+  ['æ', 'ae'], ['Æ', 'ae'], ['œ', 'oe'], ['Œ', 'oe'], ['ß', 'ss'],
+]
 
 /** Given fields, space-padded and lowercased, before flattening. */
 function rawProSql(fields: string[]): string {
@@ -2611,6 +2659,10 @@ function proFlattenCtes() {
     ...PRO_NAME_APOSTROPHES.map((mark) => ', ' + literal(mark) + ", ''"),
     ...PRO_NAME_PUNCTUATION.map((mark) => ', ' + literal(mark) + ", ' '"),
     ...[9, 10, 13].map((code) => ', CHAR(' + code + "), ' '"),
+    // #91: accent folds ride the same staged chain (8 ops per stage
+    // keeps every expression under D1's depth cap; more stages, same
+    // shallowness).
+    ...PRO_NAME_ACCENT_FOLD.map(([from, to]) => ', ' + literal(from) + ', ' + literal(to)),
   ]
   const ctes: string[] = []
   let table = 'directory_base'
@@ -2700,7 +2752,10 @@ export async function listDirectoryPros(
        WHERE ${where.join(' AND ')}`
     const pageLimit = Math.min(2000, Math.max(1, Math.floor(opts.limit ?? 100)))
     const pageOffset = Math.max(0, Math.floor(opts.offset ?? 0))
-    const order = 'ORDER BY pp.avg_rating DESC, pp.rating_count DESC, pp.created_at DESC LIMIT ? OFFSET ?'
+    // #103: user_id is the final tiebreak — rating + count + created_at
+    // can all tie, and an unstable order makes offset pages repeat or
+    // skip people mid-scroll.
+    const order = 'ORDER BY pp.avg_rating DESC, pp.rating_count DESC, pp.created_at DESC, pp.user_id ASC LIMIT ? OFFSET ?'
     if (needles?.length) {
       // Every needle must appear in the flattened name + service ZIP,
       // and at least one needle must hit the name itself (p248c): that
@@ -2901,7 +2956,7 @@ export async function listDirectoryRealtors(db: D1Database, opts: { limit?: numb
        AND CASE WHEN rp.areas_served LIKE '[%]' THEN json_array_length(rp.areas_served) ELSE 0 END > 0
        AND sub.status IN ('active', 'trialing')
        AND (sub.current_period_end IS NULL OR sub.current_period_end > strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-     ORDER BY rp.years_experience DESC, rp.created_at DESC LIMIT ? OFFSET ?`,
+     ORDER BY rp.years_experience DESC, rp.created_at DESC, rp.user_id ASC LIMIT ? OFFSET ?`,
   ).bind(
     Math.min(2000, Math.max(1, Math.floor(opts.limit ?? 100))),
     Math.max(0, Math.floor(opts.offset ?? 0)),

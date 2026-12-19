@@ -6,7 +6,7 @@
 // verbatim. Exact registry-name lookup for new jobs, frozen legacy
 // templates so an exactly-old payload still posts.
 
-import { CATEGORY_ALIASES, normalizeCategoryKey } from './serviceCategories'
+import { CATEGORY_ALIASES, categoryAliasFor, normalizeCategoryKey } from './serviceCategories'
 
 export type QType = 'text' | 'textarea' | 'select' | 'multiselect' | 'yesno' | 'number'
 
@@ -902,11 +902,15 @@ const QUESTIONNAIRE_NAME_ALIASES: Record<string, string> = {
 /** Questions for a new job: the exact registry service, else a known
  *  alias of one, else the generic pair for a custom service.
  */
+const QUESTIONNAIRE_ALIASES_BY_KEY = new Map(
+  Object.entries(QUESTIONNAIRE_NAME_ALIASES).map(([k, v]) => [normalizeCategoryKey(k), v] as const),
+)
+
 export function questionnaireForService(service: string): QField[] {
   const k = categoryKey(service || '')
   const direct = TEMPLATE_BY_SERVICE_KEY.get(k)
   if (direct) return QUESTIONNAIRE_TEMPLATES[direct]
-  const alias = QUESTIONNAIRE_NAME_ALIASES[k] || CATEGORY_ALIASES[k]
+  const alias = QUESTIONNAIRE_ALIASES_BY_KEY.get(k) || categoryAliasFor(k)
   const viaAlias = alias ? TEMPLATE_BY_SERVICE_KEY.get(categoryKey(alias)) : undefined
   return viaAlias ? QUESTIONNAIRE_TEMPLATES[viaAlias] : FALLBACK
 }

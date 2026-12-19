@@ -63,13 +63,14 @@ test('migration 0099 adds exactly the 10 exact services, idempotently', () => {
 
 test('parent trades expand to their exact services for lead matching', () => {
   const cases: [string, string[]][] = [
-    ['Landscaping', ['lawn mowing', 'sprinkler & irrigation']],
-    ['Plumbing', ['water heater installation & repair', 'drain cleaning']],
+    // #90: match keys fold '&' to 'and' — the same services, key spelling.
+    ['Landscaping', ['lawn mowing', 'sprinkler and irrigation']],
+    ['Plumbing', ['water heater installation and repair', 'drain cleaning']],
     ['HVAC / AC', ['duct cleaning']],
     ['Electrical', ['ev charger installation']],
     ['General handyman', ['tv mounting']],
-    ['Masonry', ['concrete & patios']],
-    ['Driveway paving', ['concrete & patios']],
+    ['Masonry', ['concrete and patios']],
+    ['Driveway paving', ['concrete and patios']],
     ['Flooring', ['hardwood refinishing']],
     ['Junk removal', ['estate cleanout']],
   ]

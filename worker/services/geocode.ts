@@ -127,6 +127,12 @@ export async function lookupZipPlace(env: Env, zip: string): Promise<ZipPlace | 
   if (!/^\d{5}$/.test(z)) return null
   try {
     const res = await fetchWithTimeout(`https://api.zippopotam.us/us/${z}`, undefined, GEOCODE_TIMEOUT_MS)
+    // #92: a clean 404 from Zippopotam is a definitive 'not a US ZIP' —
+    // a fake ZIP like 00000 used to fall through to the full geocode
+    // chain (Google, Nominatim, …) and stall for ~6 seconds before
+    // failing anyway. Only an upstream failure (5xx / network) earns
+    // the fallback chain.
+    if (res.status === 404) return null
     if (res.ok) {
       const data = (await res.json()) as any
       const place = data?.places?.[0]

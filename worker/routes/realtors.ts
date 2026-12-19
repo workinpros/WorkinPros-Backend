@@ -95,12 +95,14 @@ function publicAreaPoints(areas: string[], raw: unknown): { name: string; lat: n
 }
 
 // GET /api/directory/realtors — public Find a Pro (realtors).
-realtorsRouter.get('/directory/realtors', async (c) => {
+realtorsRouter.get('/directory/realtors', rateLimit({ max: 600, windowMs: 60_000, key: 'directory-realtors', backgroundWrite: true }), async (c) => {
   const pageLimit = Math.min(100, Math.max(1, Math.floor(Number(c.req.query('limit'))) || 100))
   const pageOffset = Math.max(0, Math.floor(Number(c.req.query('offset'))) || 0)
   const centerLat = Number(c.req.query('lat')); const centerLng = Number(c.req.query('lng'))
+  // #104: a center must be a real point on Earth (see pros directory).
   const hasCenter = c.req.query('lat') !== undefined && c.req.query('lng') !== undefined
     && Number.isFinite(centerLat) && Number.isFinite(centerLng)
+    && Math.abs(centerLat) <= 90 && Math.abs(centerLng) <= 180
   const radiusMi = Number(c.req.query('radius_mi'))
   // #202: chunked scan (services/directoryScan) — the QA-fixture
   // filter and the valid-areas shaping are the listing rule, applied
@@ -140,13 +142,20 @@ realtorsRouter.get('/directory/realtors', async (c) => {
     return c.json({ realtors: scan.rows, total: null, next_offset: scan.nextOffset })
   }
   const shaped = await scanDirectoryPool(fetchDirectoryChunk, selectDirectoryRealtor)
-  const withDistance = (shaped as any[]).map((r) => ({
-    ...r,
-    distance_mi: r.areas_geo?.length
-      ? Math.min(...r.areas_geo.map((g: any) => Math.round(distanceMiles({ lat: centerLat, lng: centerLng }, g) * 10) / 10))
+  // #104: the radius gate compares the RAW nearest distance (25.04 mi
+  // used to round to 25.0 and count as inside 25); the payload keeps
+  // the rounded display value.
+  const withRaw = (shaped as any[]).map((r) => ({
+    r,
+    raw: r.areas_geo?.length
+      ? Math.min(...r.areas_geo.map((g: any) => distanceMiles({ lat: centerLat, lng: centerLng }, g)))
       : null,
-  })).filter((r) => !(radiusMi > 0) || (r.distance_mi !== null && r.distance_mi <= radiusMi))
-  withDistance.sort((a, b) => (a.distance_mi ?? 1e9) - (b.distance_mi ?? 1e9))
+  })).filter((w) => !(radiusMi > 0) || (w.raw !== null && w.raw <= radiusMi))
+  withRaw.sort((a, b) => (a.raw ?? 1e9) - (b.raw ?? 1e9))
+  const withDistance = withRaw.map((w) => ({
+    ...w.r,
+    distance_mi: w.raw === null ? null : Math.round(w.raw * 10) / 10,
+  }))
   return c.json({
     realtors: withDistance.slice(pageOffset, pageOffset + pageLimit),
     total: withDistance.length,

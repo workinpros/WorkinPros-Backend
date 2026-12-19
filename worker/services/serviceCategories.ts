@@ -15,10 +15,18 @@ export function stripCategoryDecor(name: string): string {
 }
 
 export function normalizeCategoryKey(name: string): string {
-  return stripCategoryDecor(name).toLowerCase()
+  // #90: '&' and 'and' are the same word in a service name (see
+  // leadCategories.categoryKey) — fold so 'Packing and Unpacking'
+  // typed anywhere equals the registry's 'Packing & Unpacking'.
+  return stripCategoryDecor(name)
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
-/** Common free-text / legacy labels → registry names. */
+/** Common free-text / legacy labels → registry names. (#90: a folded-key
+ * index is built under the map — alias literals may carry '&'.) */
 export const CATEGORY_ALIASES: Record<string, string> = {
   remodeling: 'General contracting',
   remodel: 'General contracting',
@@ -108,6 +116,15 @@ export const CATEGORY_ALIASES: Record<string, string> = {
   'crawl space': 'Crawl space work',
 }
 
+const ALIASES_BY_FOLDED_KEY = new Map(
+  Object.entries(CATEGORY_ALIASES).map(([k, v]) => [normalizeCategoryKey(k), v] as const),
+)
+
+/** The one alias lookup: raw spelling or folded key, same answer. */
+export function categoryAliasFor(key: string): string | undefined {
+  return CATEGORY_ALIASES[key] ?? ALIASES_BY_FOLDED_KEY.get(key)
+}
+
 export function canonicalizeCategories(
   raw: unknown,
   serviceNames: string[],
@@ -124,7 +141,7 @@ export function canonicalizeCategories(
   for (const item of parseCategoryList(raw as any)) {
     const key = normalizeCategoryKey(item)
     if (!key) continue
-    const alias = CATEGORY_ALIASES[key]
+    const alias = categoryAliasFor(key)
     const canonical =
       (alias ? byKey.get(normalizeCategoryKey(alias)) : undefined)
       || byKey.get(key)

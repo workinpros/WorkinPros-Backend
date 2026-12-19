@@ -21,7 +21,7 @@ import { releaseMediaKeys } from '../services/orphanMedia'
 import {
   getProProfile, ensureProProfile, updateProProfile, addProfilePhoto, listProfilePhotos, deleteProfilePhoto,
   getSubscription,
-  listDirectoryPros, listPublishedReviewsForPro, getUserById, updateUserProfile,
+  listDirectoryPros, listPublishedReviewsForPro, countPublishedReviewsForPro, getUserById, updateUserProfile,
   countCompletedJobsForPro, getProResponseStats, getProCategoryRatings,
   savePro, unsavePro, removePreferredContractor, listSavedProIds, listSavedPros,
   getVerification, autoApproveProBadge,
@@ -201,7 +201,7 @@ prosRouter.post('/me/services', sessionGuard, requireRole('pro'), async (c) => {
 })
 
 // GET /api/directory/pros?category= — public Find a Pro listing.
-prosRouter.get('/directory/pros', async (c) => {
+prosRouter.get('/directory/pros', rateLimit({ max: 600, windowMs: 60_000, key: 'directory-pros', backgroundWrite: true }), async (c) => {
   const realtorId = await optionalRealtorId(c)
   const preferredIds = realtorId
     ? await listPreferredProIdsForRealtor(c.env.DB, realtorId)
@@ -217,8 +217,11 @@ prosRouter.get('/directory/pros', async (c) => {
   const pageLimit = Math.min(100, Math.max(1, Math.floor(Number(c.req.query('limit'))) || 100))
   const pageOffset = Math.max(0, Math.floor(Number(c.req.query('offset'))) || 0)
   const centerLat = Number(c.req.query('lat')); const centerLng = Number(c.req.query('lng'))
+  // #104: a center must be a real point on Earth — 999,999 used to pass
+  // the finite check and poison every distance on the page.
   const hasCenter = c.req.query('lat') !== undefined && c.req.query('lng') !== undefined
     && Number.isFinite(centerLat) && Number.isFinite(centerLng)
+    && Math.abs(centerLat) <= 90 && Math.abs(centerLng) <= 180
   const radiusMi = Number(c.req.query('radius_mi'))
   // p455 (audit 86): a zip with no center (the client's ZIP-center
   // lookup failed) still gets the wide net, filtered to that ZIP in SQL.
@@ -313,15 +316,21 @@ prosRouter.get('/directory/pros', async (c) => {
   let total: number | null = null
   let nextOffset: number | null = plainNextOffset
   if (hasCenter) {
-    const withDistance = mapped.map((p: any) => ({
-      ...p,
-      distance_mi: p.lat != null && p.lng != null
-        ? Math.round(distanceMiles({ lat: centerLat, lng: centerLng }, { lat: p.lat, lng: p.lng }) * 10) / 10
+    // #104: the radius gate compares the RAW distance — 25.04 mi used
+    // to round to 25.0 and count as 'inside 25'. The payload keeps the
+    // rounded display value; only the comparison moves to raw.
+    const withRaw = mapped.map((p: any) => ({
+      p,
+      raw: p.lat != null && p.lng != null
+        ? distanceMiles({ lat: centerLat, lng: centerLng }, { lat: p.lat, lng: p.lng })
         : null,
-    })).filter((p: any) => !(radiusMi > 0) || (p.distance_mi !== null && p.distance_mi <= radiusMi))
-    withDistance.sort((a: any, b: any) => (a.distance_mi ?? 1e9) - (b.distance_mi ?? 1e9))
-    total = withDistance.length
-    page = withDistance.slice(pageOffset, pageOffset + pageLimit)
+    })).filter((w: any) => !(radiusMi > 0) || (w.raw !== null && w.raw <= radiusMi))
+    withRaw.sort((a: any, b: any) => (a.raw ?? 1e9) - (b.raw ?? 1e9))
+    total = withRaw.length
+    page = withRaw.slice(pageOffset, pageOffset + pageLimit).map((w: any) => ({
+      ...w.p,
+      distance_mi: w.raw === null ? null : Math.round(w.raw * 10) / 10,
+    }))
     nextOffset = pageOffset + pageLimit < total ? pageOffset + pageLimit : null
   }
   if (realtorId && !hasCenter) page.sort((a, b) => (a.is_preferred === b.is_preferred ? 0 : a.is_preferred ? -1 : 1))
@@ -652,12 +661,15 @@ prosRouter.get('/pros/:id', async (c) => {
       return c.json({ error: 'Not found' }, 404)
     }
   }
-  const [photos, reviews, jobsCompleted, responseStats, categoryRatings] = await Promise.all([
+  const reviewsLimit = Math.min(500, Math.max(1, Math.floor(Number(c.req.query('reviews_limit'))) || 100))
+  const reviewsOffset = Math.max(0, Math.floor(Number(c.req.query('reviews_offset'))) || 0)
+  const [photos, reviews, jobsCompleted, responseStats, categoryRatings, reviewsTotal] = await Promise.all([
     listProfilePhotos(c.env.DB, user.id),
-    listPublishedReviewsForPro(c.env.DB, user.id),
+    listPublishedReviewsForPro(c.env.DB, user.id, { limit: reviewsLimit, offset: reviewsOffset }),
     countCompletedJobsForPro(c.env.DB, user.id),
     getProResponseStats(c.env.DB, user.id),
     getProCategoryRatings(c.env.DB, user.id),
+    countPublishedReviewsForPro(c.env.DB, user.id),
   ])
 
   // Opted-in contact is for the owner and for homeowners/realtors
@@ -705,6 +717,7 @@ prosRouter.get('/pros/:id', async (c) => {
     // p388: from jobsCompleted + profile stars already loaded above.
     pro_badge: proBadgeFor(jobsCompleted, prof.avg_rating, prof.rating_count),
     category_ratings: categoryRatings,
+    reviews_total: reviewsTotal,
     reviews: reviews.map((r) => ({
       rating: r.rating,
       comment: r.comment,

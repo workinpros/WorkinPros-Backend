@@ -2101,3 +2101,59 @@ def run(check, api, http, db, fx, ORIGIN):
                 db.sql("DELETE FROM users WHERE id='%s'" % uid87)
         except Exception:
             pass
+
+    # ── Search cluster: a listed Pro stored with '&' + an accented
+    # name proves #90 (either spelling finds him), #91 (unaccented
+    # typing finds him), #99 (true review total + paging) and #104
+    # (a junk center gets the plain page).
+    uidSC = "smokesearch-" + fx.run
+    try:
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+               "VALUES ('%s','pro','%s','x','y','José Núñez','active','2026-01-01T00:00:00.000Z')"
+               % (uidSC, uidSC + "@example.com"))
+        db.sql("INSERT INTO pro_profiles (user_id, business_name, categories, service_area_zip, bio, visibility) "
+               "VALUES ('%s','José Núñez Builders','[\"Packing & Unpacking\"]','02908','Smoke search fixture','live')" % uidSC)
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smokesearch-sub-%s','%s','pro_monthly','sub_1SearchCluster','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, uidSC))
+        s, _, b, _ = api("GET", "/directory/pros?category=Packing+and+Unpacking")
+        check("#90 guard: 'and' spelling finds the '&' Pro",
+              s == 200 and any(pp.get("id") == uidSC for pp in b.get("pros", [])), "got %d" % s)
+        s, _, b, _ = api("GET", "/directory/pros?category=Packing+%26+Unpacking")
+        check("#90 guard: '&' spelling finds the same Pro",
+              s == 200 and any(pp.get("id") == uidSC for pp in b.get("pros", [])), "got %d" % s)
+        s, _, b, _ = api("GET", "/directory/pros?q=jose+nunez")
+        check("#91 guard: unaccented search finds José Núñez",
+              s == 200 and any(pp.get("id") == uidSC for pp in b.get("pros", [])), "got %d" % s)
+        db.sql("INSERT INTO bookings (id, source_type, source_id, homeowner_id, pro_id, status) "
+               "VALUES ('smokesearch-bk-%s','quote','smokesearch-src','%s','%s','completed')" % (fx.run, fx.home, uidSC))
+        for i in (1, 2, 3):
+            db.sql("INSERT INTO reviews (id, booking_id, author_id, target_id, direction, rating, comment, is_published, published_at) "
+                   "VALUES ('smokesearch-rv%d-%s','smokesearch-bk-%s','%s','%s','hw_to_pro',5,'Great',1,'2026-12-0%dT00:00:00.000Z')"
+                   % (i, fx.run, fx.run, fx.home, uidSC, i))
+        s, _, b, _ = api("GET", "/pros/" + uidSC)
+        check("#99 guard: profile carries the true reviews_total",
+              s == 200 and b.get("reviews_total") == 3 and len(b.get("reviews", [])) == 3,
+              "got %d %s" % (s, str(b)[:140]))
+        s, _, b, _ = api("GET", "/pros/" + uidSC + "?reviews_limit=2")
+        check("#99 guard: reviews_limit pages the list, total stands",
+              s == 200 and len(b.get("reviews", [])) == 2 and b.get("reviews_total") == 3, "got %d" % s)
+        s, _, b, _ = api("GET", "/pros/" + uidSC + "/reviews?reviews_limit=2&reviews_offset=2")
+        check("#99 guard: the reviews door pages to the last review",
+              s == 200 and len(b.get("reviews", [])) == 1, "got %d" % s)
+        s, _, b, _ = api("GET", "/directory/realtors?lat=999999&lng=0")
+        check("#104 guard: a junk center gets the plain page, not a distance page",
+              s == 200 and b.get("total") is None, "got %d %s" % (s, str(b)[:120]))
+    except Exception as e:
+        check("search cluster guards", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM reviews WHERE target_id='%s'" % uidSC)
+            db.sql("DELETE FROM bookings WHERE pro_id='%s'" % uidSC)
+            db.sql("DELETE FROM profile_view_days WHERE profile_user_id='%s'" % uidSC)
+            db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uidSC)
+            db.sql("DELETE FROM pro_profiles WHERE user_id='%s'" % uidSC)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % uidSC)
+            db.sql("DELETE FROM users WHERE id='%s'" % uidSC)
+        except Exception:
+            pass

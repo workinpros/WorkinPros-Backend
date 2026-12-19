@@ -13,6 +13,10 @@ export function parseCategoryList(raw: string | null | undefined | unknown[]): s
 function categoryKey(name: string): string {
   return String(name || '')
     .replace(/^[^a-z0-9]+/i, '')
+    // #90: '&' and 'and' are the same word in a service name — 'Packing
+    // and Unpacking' typed by a person is the registry's 'Packing &
+    // Unpacking'. Keys are comparison-only, so fold to one spelling.
+    .replace(/&/g, ' and ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
@@ -31,10 +35,16 @@ const RENAMED_SERVICES: Record<string, string> = {
   'real estate photography': 'Home photography & videography',
 }
 
+// #90: lookups arrive folded ('and' spelling), so index the map by its
+// own folded keys too.
+const RENAMED_BY_KEY = new Map(
+  Object.entries(RENAMED_SERVICES).map(([k, v]) => [categoryKey(k), v] as const),
+)
+
 /** The current name for a renamed service; every other name as given. */
 export function renamedServiceName(name: string): string {
   const clean = String(name || '').trim()
-  return RENAMED_SERVICES[categoryKey(clean)] || clean
+  return RENAMED_BY_KEY.get(categoryKey(clean)) || clean
 }
 
 /** Lowercased match key, old and new names landing on the same key. */
@@ -104,7 +114,8 @@ export function directoryCategoryNames(category: string): string[] {
     if (categoryKey(current) === key) out.add(oldKey)
   }
   for (const [parent, exact] of Object.entries(EXACT_SERVICES_BY_PARENT)) {
-    if (exact.includes(key)) out.add(parent)
+    // #90: exact names arrive folded; the map's literals may carry '&'.
+    if (exact.some((x) => categoryKey(x) === key)) out.add(parent)
   }
   // p455 (audit 84): directory-only snow crosswalk. People use "Snow
   // plow" and "Snow removal" interchangeably, and the clients carry the
@@ -114,6 +125,12 @@ export function directoryCategoryNames(category: string): string[] {
   // (resolveMatchCategories) keep the two trades separate.
   if (key === 'snow plow') out.add('snow removal')
   if (key === 'snow removal') out.add('snow plow')
+  // #90: the directory filter LIKEs these names against stored JSON,
+  // whose spelling may use the other conjunction — emit both spellings.
+  for (const name of [...out]) {
+    if (name.includes(' and ')) out.add(name.replace(/ and /g, ' & '))
+    if (name.includes(' & ')) out.add(name.replace(/ & /g, ' and '))
+  }
   return [...out]
 }
 
@@ -126,7 +143,9 @@ export function resolveMatchCategories(
   const fromPrefs = parseCategoryList(prefs?.categories ?? null).map(categoryMatchKey)
   const out = new Set([...fromProfile, ...fromPrefs].filter(Boolean))
   for (const key of [...out]) {
-    for (const exact of EXACT_SERVICES_BY_PARENT[key] || []) out.add(exact)
+    // #90: exact names join folded, or an '&' service would never match
+    // the folded keys the rest of the set (and the callers) compare by.
+    for (const exact of EXACT_SERVICES_BY_PARENT[key] || []) out.add(categoryMatchKey(exact))
   }
   return [...out]
 }

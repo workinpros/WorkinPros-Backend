@@ -132,7 +132,10 @@ reviewsRouter.post('/bookings/:id/review', sessionGuard, requireProSignupPayment
 
 // GET /api/pros/:id/reviews — public pro reviews.
 reviewsRouter.get('/pros/:id/reviews', async (c) => {
-  const rows = await listPublishedReviewsForPro(c.env.DB, c.req.param('id'))
+  // #99: same paging contract as the profile payload.
+  const limit = Math.min(500, Math.max(1, Math.floor(Number(c.req.query('reviews_limit'))) || 100))
+  const offset = Math.max(0, Math.floor(Number(c.req.query('reviews_offset'))) || 0)
+  const rows = await listPublishedReviewsForPro(c.env.DB, c.req.param('id'), { limit, offset })
   return c.json({ reviews: rows.map((r) => ({ rating: r.rating, comment: r.comment, published_at: r.published_at })) })
 })
 
