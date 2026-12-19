@@ -377,7 +377,7 @@ def run(check, api, http, db, fx, ORIGIN):
             s, _, raw, _ = http("GET", ORIGIN + path, follow=True)
             frontier += re.findall(r'_astro/[A-Za-z0-9_.-]+\.(?:js|css)', raw.decode("utf-8", "replace"))
         i = 0
-        while i < len(frontier) and len(seen) < 140:
+        while i < len(frontier) and len(seen) < 400:
             ch = frontier[i]; i += 1
             if ch in seen: continue
             seen.add(ch)
