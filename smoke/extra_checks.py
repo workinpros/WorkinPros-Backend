@@ -1988,3 +1988,24 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM users WHERE id='%s'" % uid242)
         except Exception:
             pass
+
+    # ── #246: scheduling a cancellation tells the member — when the
+    # fixture Pro cancels at period end through /billing/cancel, a
+    # subscription_cancelling notice lands for them (once per period).
+    try:
+        db.sql("UPDATE subscriptions SET current_period_end='2099-01-01T00:00:00.000Z', cancel_at_period_end=0 WHERE user_id='%s'" % fx.pro)
+        sess246 = _mint(db, fx, fx.pro, "item246-pro")
+        s, _, b, _ = api("POST", "/billing/cancel", sess=sess246)
+        rows246 = db.sql("SELECT COUNT(*) AS n FROM notifications WHERE user_id='%s' AND type='subscription_cancelling'" % fx.pro)
+        n246 = rows246[0]["n"] if rows246 else 0
+        check("#246 guard: cancel schedules a subscription_cancelling notice",
+              s == 200 and n246 >= 1,
+              "got %d notices=%s" % (s, n246))
+    except Exception as e:
+        check("#246 guard: cancel schedules a subscription_cancelling notice", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("UPDATE subscriptions SET cancel_at_period_end=0 WHERE user_id='%s'" % fx.pro)
+            db.sql("DELETE FROM notifications WHERE user_id='%s' AND type='subscription_cancelling'" % fx.pro)
+        except Exception:
+            pass

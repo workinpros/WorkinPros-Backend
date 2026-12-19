@@ -937,6 +937,22 @@ billingRouter.post('/billing/cancel', async (c) => {
   // p411: cancelling released the Stripe schedule, so no pending switch
   // may keep showing (a later restart resumes the current plan).
   await clearPendingPlanChange(c.env.DB, c.get('userId'))
+  // #246: tell the member the cancellation is scheduled — once per
+  // billing period. The webhook transition dedupes on the same period
+  // end, so a cancel that also arrives from Stripe can't double-send.
+  try {
+    const periodEnd = typeof sub.current_period_end === 'string' ? sub.current_period_end : ''
+    if (periodEnd) {
+      const already = await notificationExistsWithPayloadValue(
+        c.env.DB, c.get('userId'), 'subscription_cancelling', 'period_end', periodEnd,
+      )
+      if (!already) {
+        await createNotification(c.env, c.get('userId'), 'subscription_cancelling', {
+          subscription_id: String(sub.stripe_subscription_id ?? ''), period_end: periodEnd, source: 'billing',
+        })
+      }
+    }
+  } catch (err) { console.warn('[billing] cancelling notify failed', err) }
   return c.json({ ok: true })
 })
 
@@ -1105,7 +1121,36 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
     // Current Stripe state only (p362): an old updated/deleted event
     // arriving after a renewal must not cancel the paid membership, and
     // a genuinely canceled subscription still retrieves as canceled.
-    if (obj.id) await syncCurrentStripeSubscription(c.env, String(obj.id))
+    if (obj.id) {
+      // #246: capture the local state before the sync so the money
+      // notices fire on the transition, not on every replayed event.
+      const prior = await getSubscriptionByStripeId(c.env.DB, String(obj.id)).catch(() => null)
+      const state = await syncCurrentStripeSubscription(c.env, String(obj.id))
+      try {
+        if (state && prior?.user_id) {
+          if (state.cancelAtPeriodEnd && !prior.cancel_at_period_end && state.currentPeriodEnd) {
+            const already = await notificationExistsWithPayloadValue(
+              c.env.DB, prior.user_id, 'subscription_cancelling', 'period_end', String(state.currentPeriodEnd),
+            )
+            if (!already) {
+              await createNotification(c.env, prior.user_id, 'subscription_cancelling', {
+                subscription_id: String(obj.id), period_end: String(state.currentPeriodEnd), source: 'stripe',
+              })
+            }
+          }
+          if (state.status === 'canceled' && prior.status !== 'canceled') {
+            const already = await notificationExistsWithPayloadValue(
+              c.env.DB, prior.user_id, 'subscription_ended', 'subscription_id', String(obj.id),
+            )
+            if (!already) {
+              await createNotification(c.env, prior.user_id, 'subscription_ended', {
+                subscription_id: String(obj.id), source: 'stripe',
+              })
+            }
+          }
+        }
+      } catch (err) { console.warn('[webhook] subscription notice failed', err) }
+    }
   } else if (event.type === 'invoice.payment_failed') {
     const subId = typeof obj.subscription === 'string' ? obj.subscription : obj.subscription?.id
     // Current state first: a failure notice for an invoice that has since
@@ -1174,7 +1219,15 @@ async function handleStripeEvent(c: { env: Env }, event: any): Promise<void> {
     if (subId) {
       const lineStart = (obj as any)?.lines?.data?.[0]?.period?.start ?? (obj as any)?.period_start
       if (lineStart) {
-        await applyPendingPlanIfDue(c.env.DB, String(subId), new Date(lineStart * 1000).toISOString())
+        const flipped = await applyPendingPlanIfDue(c.env.DB, String(subId), new Date(lineStart * 1000).toISOString())
+        // #246: tell the member the switch they scheduled has landed.
+        if (flipped?.user_id) {
+          try {
+            await createNotification(c.env, flipped.user_id, 'plan_switched', {
+              plan: flipped.plan, subscription_id: String(subId), source: 'stripe',
+            })
+          } catch (err) { console.warn('[webhook] plan_switched notify failed', err) }
+        }
       }
     }
     await processPaidInvoiceForRepresentative(c.env, obj)

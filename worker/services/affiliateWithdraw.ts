@@ -18,11 +18,13 @@ import {
   listCommissionsRefundedDuringTransfer,
   markPayoutCommissionsPaid,
   nowIso,
+  notificationExistsWithPayloadValue,
   releaseProcessingCommissions,
   representativeCommissionTotals, listRepresentativesDueAutoPayout, AUTO_PAYOUT_LIMIT,
   reverseCommissionsRefundedDuringTransfer,
   updateRepresentativePayout,
 } from '../db/queries'
+import { createNotification } from './notify'
 import { releaseDueCommissions } from './repCommission'
 import { refreshAffiliateConnectStatus } from './affiliateConnect'
 import {
@@ -162,6 +164,17 @@ async function finishPaid(
     idempotencyKey: ledgerKeyPayoutPaid(opts.payoutId),
     detail: `manual commissions=${opts.rows.length} transfer=${opts.transferId}`,
   })
+  // #246: tell the affiliate the money is on its way — once per payout.
+  try {
+    const already = await notificationExistsWithPayloadValue(
+      env.DB, opts.userId, 'affiliate_payout_sent', 'payout_id', opts.payoutId,
+    )
+    if (!already) {
+      await createNotification(env, opts.userId, 'affiliate_payout_sent', {
+        payout_id: opts.payoutId, amount_cents: opts.amountCents,
+      })
+    }
+  } catch { /* a notice must never wedge a payout */ }
   for (const row of opts.rows) {
     await insertLedgerEvent(env.DB, {
       action: 'commission_paid',

@@ -4088,17 +4088,19 @@ export async function clearPendingPlanChange(db: D1Database, userId: string): Pr
  */
 export async function applyPendingPlanIfDue(
   db: D1Database, stripeSubId: string, periodStartIso: string,
-): Promise<boolean> {
+): Promise<{ user_id: string; plan: string } | null> {
   const row = await db.prepare(
     'SELECT user_id, pending_plan, pending_plan_effective_at FROM subscriptions WHERE stripe_subscription_id = ?',
   ).bind(stripeSubId).first<any>()
-  if (!row?.pending_plan) return false
-  if (row.pending_plan_effective_at && periodStartIso < row.pending_plan_effective_at) return false
+  if (!row?.pending_plan) return null
+  if (row.pending_plan_effective_at && periodStartIso < row.pending_plan_effective_at) return null
   await db.prepare(
     `UPDATE subscriptions SET plan = pending_plan, pending_plan = NULL,
        pending_plan_effective_at = NULL, updated_at = ? WHERE user_id = ?`,
   ).bind(nowIso(), row.user_id).run()
-  return true
+  // #246: the caller tells the member the switch landed, so the flip
+  // reports whose plan changed and to what.
+  return { user_id: row.user_id, plan: row.pending_plan }
 }
 
 export async function setProSignupPaymentRequired(db: D1Database, userId: string): Promise<void> {

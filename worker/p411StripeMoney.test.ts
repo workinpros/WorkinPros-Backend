@@ -287,7 +287,7 @@ test('renewal flip: annual period, $3 per eligible month never upfront, replay c
   await recordStripePaidPeriod({ DB: db } as any, first, 'sub_1')
   await setPendingPlanChange(db, 'pro-1', 'pro_annual', '2027-01-16T00:00:00.000Z')
   // A delayed copy of the old invoice must not flip the switch early.
-  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', '2026-12-16T00:00:00.000Z'), false)
+  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', '2026-12-16T00:00:00.000Z'), null)
 
   const renewal = invoice('in_annual', 9999, '2027-01-16T00:00:00.000Z', '2028-01-16T00:00:00.000Z')
   const land = async () => {
@@ -323,7 +323,7 @@ test('annual -> monthly flip ledgers the monthly renewal; Apple sandbox invents 
     stripe_subscription_id: 'sub_1', current_period_end: '2027-12-16T00:00:00.000Z', source: 'stripe',
   })
   await setPendingPlanChange(db, 'pro-1', 'pro_monthly', '2027-12-16T00:00:00.000Z')
-  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', '2027-12-16T00:00:00.000Z'), true)
+  assert.deepEqual(await applyPendingPlanIfDue(db, 'sub_1', '2027-12-16T00:00:00.000Z'), { user_id: 'pro-1', plan: 'pro_monthly' })
   await recordStripePaidPeriod({ DB: db } as any,
     invoice('in_m', 999, '2027-12-16T00:00:00.000Z', '2028-01-16T00:00:00.000Z'), 'sub_1')
   assert.equal((await getSubscription(db, 'pro-1')).plan, 'pro_monthly')

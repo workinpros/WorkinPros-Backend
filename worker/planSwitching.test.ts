@@ -82,7 +82,7 @@ test('no flip when the paid period starts before the renewal', async () => {
   await seedMonthly(db)
   await setPendingPlanChange(db, 'user_1', 'pro_annual', RENEWAL)
   const flipped = await applyPendingPlanIfDue(db, 'sub_1', '2026-11-18T00:00:00.000Z')
-  assert.equal(flipped, false)
+  assert.equal(flipped, null)
   const sub = await getSubscription(db, 'user_1')
   assert.equal(sub.plan, 'pro_monthly')
   assert.equal(sub.pending_plan, 'pro_annual')
@@ -93,20 +93,20 @@ test('flip lands at the renewal and clears the pending change', async () => {
   await seedMonthly(db)
   await setPendingPlanChange(db, 'user_1', 'pro_annual', RENEWAL)
   const flipped = await applyPendingPlanIfDue(db, 'sub_1', RENEWAL)
-  assert.equal(flipped, true)
+  assert.deepEqual(flipped, { user_id: 'user_1', plan: 'pro_annual' })
   const sub = await getSubscription(db, 'user_1')
   assert.equal(sub.plan, 'pro_annual')
   assert.equal(sub.pending_plan, null)
   assert.equal(sub.pending_plan_effective_at, null)
   // A second paid period must not flip again.
-  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', '2027-12-18T00:00:00.000Z'), false)
+  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', '2027-12-18T00:00:00.000Z'), null)
 })
 
 test('no pending change -> no flip; unknown subscription -> no flip', async () => {
   const db = openDb()
   await seedMonthly(db)
-  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', RENEWAL), false)
-  assert.equal(await applyPendingPlanIfDue(db, 'sub_nope', RENEWAL), false)
+  assert.equal(await applyPendingPlanIfDue(db, 'sub_1', RENEWAL), null)
+  assert.equal(await applyPendingPlanIfDue(db, 'sub_nope', RENEWAL), null)
 })
 
 test('cancel clears both pending fields', async () => {

@@ -70,6 +70,7 @@ export type NotificationType =
   | 'appointment_proposed' | 'appointment_accepted' | 'appointment_countered'
   | 'verification_approved' | 'verification_denied' | 'price_change'
   | 'payout_captured' | 'payment_failed'
+  | 'subscription_cancelling' | 'subscription_ended' | 'plan_switched' | 'affiliate_payout_sent'
   | 'affiliate_commission_earned' | 'affiliate_commission_available'
   | 'payout_needs_onboarding' | 'payment_refunded' | 'payment_offline'
   | 'payment_claim_submitted' | 'payment_claim_refunded' | 'payment_claim_denied'
@@ -120,6 +121,10 @@ const SUMMARY: Record<string, string> = {
   price_change: 'Your subscription price is changing starting next billing cycle.',
   payout_captured: 'Payout for a completed job was sent to your account.',
   payment_failed: 'Your WorkinPros subscription payment failed. Update your payment method in Billing to keep your plan active.',
+  subscription_cancelling: 'Your WorkinPros subscription is set to cancel at the end of the current billing period. You keep full access until then, and you can restart anytime in Billing.',
+  subscription_ended: 'Your WorkinPros subscription has ended. You can restart your plan anytime in Billing.',
+  plan_switched: 'Your WorkinPros plan switch has landed — your new plan is now active.',
+  affiliate_payout_sent: 'Your affiliate payout was sent to your payout account.',
   affiliate_commission_earned: 'You earned an affiliate commission from a referred pro.',
   affiliate_commission_available: 'Your affiliate commissions are now available to withdraw.',
   payout_needs_onboarding: 'Add your payment links in Settings → Linked payments so clients can pay you in Messages.',
@@ -304,6 +309,10 @@ const TITLE: Record<string, string> = {
   price_change: 'Subscription price change',
   payout_captured: 'Payout sent',
   payment_failed: 'Payment failed',
+  subscription_cancelling: 'Subscription cancelling',
+  subscription_ended: 'Subscription ended',
+  plan_switched: 'Plan switched',
+  affiliate_payout_sent: 'Payout sent',
   affiliate_commission_earned: 'Commission earned',
   affiliate_commission_available: 'Commissions available',
   payout_needs_onboarding: 'Payout needs setup',
@@ -475,6 +484,10 @@ const TYPE_TOGGLES: Partial<Record<string, string[]>> = {
   // silence the warning that your subscription payment failed.
   affiliate_commission_earned: ['t_payout_notifications'],
   affiliate_commission_available: ['t_payout_notifications'],
+  affiliate_payout_sent: ['t_payout_notifications'],
+  // #246: subscription_cancelling / subscription_ended / plan_switched
+  // are deliberately NOT mapped — like payment_failed (p453), a member
+  // must always hear about their own membership changing.
 }
 
 /** Settings UI groups → notification types they gate (prefs[group].email). */
@@ -506,6 +519,9 @@ const PREF_GROUP_FOR_TYPE: Record<string, string> = {
   // payment_failed: no pref group (p453, audit 168) — always delivered.
   affiliate_commission_earned: 'payout_captured',
   affiliate_commission_available: 'payout_captured',
+  affiliate_payout_sent: 'payout_captured',
+  // subscription_cancelling / subscription_ended / plan_switched:
+  // no pref group (#246) — always delivered, same rule as payment_failed.
   chat_payment_received: 'payout_captured',
   chat_payment_requested: 'payout_captured',
   review_request: 'review_request',
