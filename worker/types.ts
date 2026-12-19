@@ -56,6 +56,16 @@ export interface Env {
   APPLE_PRO_PRODUCT_ID?: string
   APPLE_PRO_ANNUAL_PRODUCT_ID?: string
   APPLE_REALTOR_PRODUCT_ID?: string
+  /** Google Play package name. Defaults to com.workinpros.app. */
+  GOOGLE_PLAY_PACKAGE_NAME?: string
+  /** Play Developer API service-account key JSON. SECRET: set only via
+   *  wrangler secret / vault — never a value in wrangler.toml or code.
+   *  Absent -> Google verify/webhook routes acknowledge and ignore. */
+  GOOGLE_PLAY_SERVICE_ACCOUNT_JSON?: string
+  /** Play product ids (same ids as Apple unless overridden). */
+  GOOGLE_PRO_PRODUCT_ID?: string
+  GOOGLE_PRO_ANNUAL_PRODUCT_ID?: string
+  GOOGLE_REALTOR_PRODUCT_ID?: string
   EMAIL_FROM?: string   // verified sender, e.g. noreply@workinpros.com
   PUBLIC_ORIGIN?: string // canonical site origin for email/checkout links (https://www.workinpros.com)
   /** AES key (base64, 32 bytes) encrypting Client Progress link tokens at rest,
