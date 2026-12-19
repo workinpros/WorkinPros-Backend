@@ -12,6 +12,10 @@ import { resolveArea, validAreas } from '../services/areas'
 import { distanceMiles, geocode } from '../services/geocode'
 import { fillMissingAreaGeo, missingGeoAreas, parseAreasGeo } from '../services/realtorAreasGeo'
 import { releaseMediaKeys } from '../services/orphanMedia'
+import {
+  LISTING_BLURB_MAX, LISTING_PRICE_LABEL_MAX, LISTING_STATUSES,
+  LISTING_SUBTITLE_MAX, LISTING_TITLE_MAX, parseListingMetric,
+} from '../services/realtorForms'
 import { recordProfileView } from '../db/insights'
 import { isBlockedEitherDirection } from '../services/blocks'
 import { hashToken, readSessionToken } from '../auth/session'
@@ -341,19 +345,37 @@ realtorsRouter.post('/me/realtor-listings', sessionGuard, requireRole('realtor')
   const b = await c.req.json().catch(() => ({})) as any
   const title = String(b.title ?? '').trim()
   if (!title) return c.json({ error: 'Title is required' }, 400)
+  // #203: bounded text, sane numbers, known status — clean 400s, and a
+  // bad status no longer reaches the table CHECK as a 500.
+  if (title.length > LISTING_TITLE_MAX) return c.json({ error: 'Title is too long' }, 400)
+  const subtitle = b.subtitle != null ? String(b.subtitle).trim() : null
+  if (subtitle && subtitle.length > LISTING_SUBTITLE_MAX) return c.json({ error: 'Subtitle is too long' }, 400)
+  const priceLabel = b.price_label != null ? String(b.price_label).trim() : null
+  if (priceLabel && priceLabel.length > LISTING_PRICE_LABEL_MAX) return c.json({ error: 'Price label is too long' }, 400)
+  const blurb = b.blurb != null ? String(b.blurb).trim() : null
+  if (blurb && blurb.length > LISTING_BLURB_MAX) return c.json({ error: 'Description is too long' }, 400)
+  const beds = parseListingMetric(b.beds, 'beds')
+  if (!beds.ok) return c.json({ error: beds.error }, 400)
+  const baths = parseListingMetric(b.baths, 'baths')
+  if (!baths.ok) return c.json({ error: baths.error }, 400)
+  const sqft = parseListingMetric(b.sqft, 'sqft')
+  if (!sqft.ok) return c.json({ error: sqft.error }, 400)
+  const status = b.status ? String(b.status) : 'active'
+  if (!LISTING_STATUSES.includes(status)) return c.json({ error: 'Invalid status' }, 400)
+  if (b.sort != null && !Number.isFinite(Number(b.sort))) return c.json({ error: 'Invalid sort' }, 400)
   if (b.cover_key) {
     const mediaErr = await assertOwnedMediaKeys(c.env.DB, c.get('userId'), [String(b.cover_key)], ['portfolio', 'profile'])
     if (mediaErr) return c.json({ error: mediaErr }, 400)
   }
   const id = await createRealtorListing(c.env.DB, c.get('userId'), {
     title,
-    subtitle: b.subtitle != null ? String(b.subtitle).trim() : null,
-    price_label: b.price_label != null ? String(b.price_label).trim() : null,
-    beds: b.beds != null && b.beds !== '' ? Number(b.beds) : null,
-    baths: b.baths != null && b.baths !== '' ? Number(b.baths) : null,
-    sqft: b.sqft != null && b.sqft !== '' ? Number(b.sqft) : null,
-    status: b.status ? String(b.status) : 'active',
-    blurb: b.blurb != null ? String(b.blurb).trim() : null,
+    subtitle,
+    price_label: priceLabel,
+    beds: beds.value,
+    baths: baths.value,
+    sqft: sqft.value,
+    status,
+    blurb,
     cover_key: b.cover_key ? String(b.cover_key) : null,
     sort: b.sort != null ? Number(b.sort) : 0,
   })
@@ -364,11 +386,43 @@ realtorsRouter.post('/me/realtor-listings', sessionGuard, requireRole('realtor')
 realtorsRouter.patch('/me/realtor-listings/:id', sessionGuard, requireRole('realtor'), requireActiveSubscription, async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
   const fields: Record<string, unknown> = {}
-  for (const k of ['title', 'subtitle', 'price_label', 'blurb', 'status', 'cover_key']) {
-    if (b[k] !== undefined) fields[k] = b[k] == null ? null : String(b[k])
+  // #203: the same validation as create — a title cannot be blanked,
+  // text is bounded, numbers are sane, the status is a known one.
+  if (b.title !== undefined) {
+    const t = b.title == null ? '' : String(b.title).trim()
+    if (!t) return c.json({ error: 'Title is required' }, 400)
+    if (t.length > LISTING_TITLE_MAX) return c.json({ error: 'Title is too long' }, 400)
+    fields.title = t
   }
-  for (const k of ['beds', 'baths', 'sqft', 'sort']) {
-    if (b[k] !== undefined) fields[k] = b[k] === '' || b[k] == null ? null : Number(b[k])
+  const textCaps: Record<string, number> = {
+    subtitle: LISTING_SUBTITLE_MAX, price_label: LISTING_PRICE_LABEL_MAX, blurb: LISTING_BLURB_MAX,
+  }
+  for (const k of ['subtitle', 'price_label', 'blurb', 'cover_key']) {
+    if (b[k] !== undefined) {
+      const v = b[k] == null ? null : String(b[k])
+      if (v && textCaps[k] && v.length > textCaps[k]) {
+        return c.json({ error: `${k === 'blurb' ? 'Description' : k === 'price_label' ? 'Price label' : 'Subtitle'} is too long` }, 400)
+      }
+      fields[k] = v
+    }
+  }
+  if (b.status !== undefined) {
+    if (b.status != null && !LISTING_STATUSES.includes(String(b.status))) {
+      return c.json({ error: 'Invalid status' }, 400)
+    }
+    fields.status = b.status == null ? null : String(b.status)
+  }
+  for (const k of ['beds', 'baths', 'sqft'] as const) {
+    if (b[k] !== undefined) {
+      const m = parseListingMetric(b[k], k)
+      if (!m.ok) return c.json({ error: m.error }, 400)
+      fields[k] = m.value
+    }
+  }
+  if (b.sort !== undefined) {
+    if (b.sort === '' || b.sort == null) fields.sort = null
+    else if (!Number.isFinite(Number(b.sort))) return c.json({ error: 'Invalid sort' }, 400)
+    else fields.sort = Number(b.sort)
   }
   if (fields.cover_key) {
     const mediaErr = await assertOwnedMediaKeys(

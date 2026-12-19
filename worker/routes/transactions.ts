@@ -23,6 +23,7 @@ import {
   reorderTransactionPhotos, setTransactionCover, getMediaByKey,
 } from '../db/queries'
 import { releaseMediaKeys } from '../services/orphanMedia'
+import { DEAL_SIDES, FORM_LABEL_MAX, isValidDateString } from '../services/realtorForms'
 import { recordPortalView } from '../db/insights'
 import { fanoutProjectToPros } from '../services/projectFanout'
 
@@ -94,6 +95,8 @@ transactionsRouter.get('/transactions', async (c) => {
 })
 
 const DEADLINE_KINDS = ['inspection', 'appraisal', 'financing', 'closing', 'custom']
+// #203: a bad side used to reach the table CHECK and 500; dates and
+// deadline kinds are validated at the routes below.
 
 transactionsRouter.post('/transactions', async (c) => {
   const b = await c.req.json().catch(() => ({})) as any
@@ -116,8 +119,15 @@ transactionsRouter.post('/transactions', async (c) => {
     }
     listingId = String(b.listing_id)
   }
+  // #203: a bad side is a clean 400 here, not a CHECK-constraint 500.
+  if (b.side && !DEAL_SIDES.includes(String(b.side))) {
+    return c.json({ error: 'Invalid side' }, 400)
+  }
   if (Array.isArray(b.deadlines)) {
     for (const d of b.deadlines) {
+      if (d?.due_at && !isValidDateString(d.due_at)) {
+        return c.json({ error: 'Dates must be valid dates.' }, 400)
+      }
       if (d?.due_at && dueDateIsPast(String(d.due_at), b.tz)) {
         return c.json({ error: 'Dates must be today or later.' }, 400)
       }
@@ -218,6 +228,12 @@ transactionsRouter.post('/transactions/:id/deadlines', async (c) => {
     return c.json({ ok: true })
   }
   if (!b.due_at || !b.kind) return c.json({ error: 'kind and due_at required' }, 400)
+  // #203: only real deadline kinds, only real dates.
+  if (!DEADLINE_KINDS.includes(String(b.kind))) return c.json({ error: 'Invalid kind' }, 400)
+  if (!isValidDateString(b.due_at)) return c.json({ error: 'Invalid date' }, 400)
+  if (b.label != null && String(b.label).length > FORM_LABEL_MAX) {
+    return c.json({ error: 'Label is too long' }, 400)
+  }
   const recordDone = b.done === true
   if (!recordDone && dueDateIsPast(String(b.due_at), b.tz)) {
     return c.json({ error: 'Pick a date that is today or later.' }, 400)
@@ -237,6 +253,10 @@ transactionsRouter.patch('/transactions/:id', async (c) => {
   if (b.client_id) {
     const client = await getClient(c.env.DB, String(b.client_id))
     if (!client || client.realtor_id !== c.get('userId')) return c.json({ error: 'Invalid client' }, 400)
+  }
+  // #203: same side rule as create.
+  if (b.side && !DEAL_SIDES.includes(String(b.side))) {
+    return c.json({ error: 'Invalid side' }, 400)
   }
   if (b.listing_id) {
     const listings = await listRealtorListings(c.env.DB, c.get('userId'))
@@ -303,6 +323,13 @@ transactionsRouter.delete('/transactions/:id/checklist/:itemId', async (c) => {
 transactionsRouter.patch('/transactions/:id/deadlines/:itemId', async (c) => {
   const tx = await ownTx(c); if (!tx) return c.json({ error: 'Not found' }, 404)
   const b = await c.req.json().catch(() => ({})) as any
+  // #203: kind and date are validated on edit too, not just on create.
+  if (b.kind !== undefined && !DEADLINE_KINDS.includes(String(b.kind))) {
+    return c.json({ error: 'Invalid kind' }, 400)
+  }
+  if (b.due_at !== undefined && !isValidDateString(b.due_at)) {
+    return c.json({ error: 'Invalid date' }, 400)
+  }
   if (b.due_at !== undefined && dueDateIsPast(String(b.due_at), b.tz)) {
     const rows = await getDeadlines(c.env.DB, tx.id)
     const existing = (rows ?? []).find((d: any) => d.id === c.req.param('itemId'))

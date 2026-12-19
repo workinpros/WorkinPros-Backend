@@ -804,3 +804,55 @@ def run(check, api, http, db, fx, ORIGIN):
                        % (str(had182).replace("'", "''"), fx.realtor))
         except Exception:
             pass
+
+    # ── #203: Realtor form writes validate on the backend. Junk
+    # (negative beds, made-up status/kind, bad dates, bad deal side)
+    # is a clean 400 — never stored, never a 500 — and the same
+    # writes with good values succeed. Guard rows are removed in
+    # the finally, children first.
+    sess203 = None
+    lid203 = None
+    tx203 = None
+    try:
+        sess203 = _mint(db, fx, fx.realtor, "item203-realtor")
+        s1, _, b1, _ = api("POST", "/me/realtor-listings", sess=sess203,
+                           body={"title": "Guard Listing", "beds": -2})
+        check("#203 guard: negative beds is a clean 400", s1 == 400, "got %d" % s1)
+        s2, _, b2, _ = api("POST", "/me/realtor-listings", sess=sess203,
+                           body={"title": "Guard Listing", "status": "bogus"})
+        check("#203 guard: made-up listing status is a 400, not a 500", s2 == 400, "got %d" % s2)
+        s3, _, b3, _ = api("POST", "/me/realtor-listings", sess=sess203,
+                           body={"title": "Guard Listing", "beds": 3, "baths": 2, "sqft": 1500})
+        lid203 = (b3 or {}).get("listing", {}).get("id")
+        check("#203 guard: a good listing is created", s3 == 201 and bool(lid203), "got %d" % s3)
+        s4, _, b4, _ = api("PATCH", "/me/realtor-listings/" + str(lid203), sess=sess203,
+                           body={"title": "   "})
+        check("#203 guard: a listing title cannot be blanked", s4 == 400, "got %d" % s4)
+        s5, _, b5, _ = api("POST", "/transactions", sess=sess203, body={"side": "bogus"})
+        check("#203 guard: a bad deal side is a 400, not a 500", s5 == 400, "got %d" % s5)
+        s6, _, b6, _ = api("POST", "/transactions", sess=sess203,
+                           body={"side": "buyer", "property_address": "9 Guard Way"})
+        tx203 = (b6 or {}).get("id")
+        check("#203 guard: a good deal is created", s6 == 201 and bool(tx203), "got %d" % s6)
+        s7, _, b7, _ = api("POST", "/transactions/" + str(tx203) + "/deadlines", sess=sess203,
+                           body={"kind": "bogus", "due_at": "2099-01-01"})
+        check("#203 guard: a made-up deadline kind is a 400", s7 == 400, "got %d" % s7)
+        s8, _, b8, _ = api("POST", "/transactions/" + str(tx203) + "/deadlines", sess=sess203,
+                           body={"kind": "closing", "due_at": "not-a-date"})
+        check("#203 guard: an unparseable deadline date is a 400", s8 == 400, "got %d" % s8)
+        s9, _, b9, _ = api("POST", "/transactions/" + str(tx203) + "/deadlines", sess=sess203,
+                           body={"kind": "closing", "due_at": "2099-01-01"})
+        check("#203 guard: a good deadline is created", s9 == 201, "got %d" % s9)
+    except Exception as e:
+        check("#203 guard: realtor form validation", False, str(e)[:200])
+    finally:
+        try:
+            if tx203:
+                db.sql("DELETE FROM deadlines WHERE transaction_id = '%s'" % tx203)
+                db.sql("DELETE FROM checklist_items WHERE transaction_id = '%s'" % tx203)
+                db.sql("DELETE FROM transactions WHERE id = '%s'" % tx203)
+            if lid203:
+                db.sql("DELETE FROM realtor_listing_photos WHERE listing_id = '%s'" % lid203)
+                db.sql("DELETE FROM realtor_listings WHERE id = '%s'" % lid203)
+        except Exception:
+            pass
