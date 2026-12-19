@@ -66,6 +66,7 @@ import {
 } from '../services/stripe'
 import { markNewProSignupPaymentRequired, releaseProSignupPaymentIfEntitled, shouldMintDevSubscription, unpaidNewProBillingPath } from '../services/proSignupPayment'
 import { APPLE_OTHER_ACCOUNT_ERROR, appleSubscriptionBelongsToAnother, resolveAppleTransaction, type AppleTxn } from '../services/appleTransactions'
+import { GOOGLE_OTHER_ACCOUNT_ERROR, googleSubscriptionBelongsToAnother, resolveGoogleTransaction, type GoogleTxn } from '../services/googleTransactions'
 import { getPaymentPeriodByExternalPaymentId } from '../db/queries'
 import { applyPaidPeriod, recordStripePaidPeriod } from '../services/subscriptionEvents'
 import { processPaidInvoiceForRepresentative } from '../services/repCommission'
@@ -513,6 +514,7 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
   // once, exactly like /billing/create-subscription does there; live mode
   // still refuses, and no account is created.
   let appleTxn: AppleTxn | null = null
+  let googleTxn: GoogleTxn | null = null
   let stripeSignup: {
     subscriptionId: string; customerId: string | null; status: string;
     periodEnd: string | null; plan: PlanKey; latestInvoice: any | null;
@@ -539,6 +541,34 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
     // it cannot open a different one (Dec 14: it did).
     if (await appleSubscriptionBelongsToAnother(c.env.DB, appleTxn.originalTransactionId, pending.created_user_id || null)) {
       return c.json({ error: APPLE_OTHER_ACCOUNT_ERROR }, 409)
+    }
+  } else if (body.google_purchase_token || body.google_purchase) {
+    // Google Play pay-at-signup: the mirror of the Apple branch above.
+    // The purchase token is verified with Google's Play Developer API
+    // before anything is created, and the same checks apply: plan
+    // matches the role, the purchase was not already used, and the
+    // subscription is not tied to another account. The hold-token check
+    // compares the raw account id the app set on the purchase (read
+    // back from the device; Google's API returns only a hash of it)
+    // against the held signup token, exactly like appAccountToken.
+    const resolved = await resolveGoogleTransaction(c.env, body)
+    if (!resolved.ok) return c.json({ error: resolved.error }, resolved.status)
+    googleTxn = resolved.txn
+    const planMatchesRole = pending.role === 'realtor'
+      ? googleTxn.plan === 'realtor_monthly'
+      : pending.role === 'pro' && (googleTxn.plan === 'pro_monthly' || googleTxn.plan === 'pro_annual')
+    if (!planMatchesRole) {
+      return c.json({ error: pending.role === 'realtor' ? 'That purchase does not match a Realtor plan.' : 'That purchase does not match a Pro plan.' }, 400)
+    }
+    if (pending.apple_link_token && googleTxn.obfuscatedAccountId && pending.apple_link_token !== googleTxn.obfuscatedAccountId) {
+      return c.json({ error: 'That purchase belongs to a different signup.' }, 400)
+    }
+    const priorPeriod = await getPaymentPeriodByExternalPaymentId(c.env.DB, googleTxn.orderId)
+    if (priorPeriod && priorPeriod.user_id !== pending.created_user_id) {
+      return c.json({ error: 'That purchase was already used to open an account.' }, 409)
+    }
+    if (await googleSubscriptionBelongsToAnother(c.env.DB, googleTxn.purchaseToken, pending.created_user_id || null)) {
+      return c.json({ error: GOOGLE_OTHER_ACCOUNT_ERROR }, 409)
     }
   } else if (body.stripe_checkout_session_id) {
     // Website signup: the visitor paid on Stripe Checkout BEFORE the account
@@ -670,6 +700,21 @@ authRouter.post('/complete-signup', rateLimit({ max: 5, windowMs: 60_000, key: '
       periodStart: appleTxn.periodStart,
       periodEnd: appleTxn.periodEnd,
       environment: appleTxn.environment,
+    })
+  } else if (googleTxn) {
+    // Google paid period: land it through the unified doorway, exactly
+    // as a Play server notification would — a notification for the same
+    // purchase dedupes against this landing.
+    await applyPaidPeriod(c.env, {
+      userId: user.id,
+      source: 'google',
+      externalSubscriptionId: googleTxn.purchaseToken,
+      externalPaymentId: googleTxn.orderId,
+      plan: googleTxn.plan,
+      amountCents: googleTxn.amountCents,
+      periodStart: googleTxn.periodStart,
+      periodEnd: googleTxn.periodEnd,
+      environment: googleTxn.environment,
     })
   } else if (stripeSignup) {
     // Stripe paid at checkout: attach the real subscription. The first paid

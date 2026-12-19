@@ -21,6 +21,7 @@ import { processPaidInvoiceForRepresentative, reverseCommissionForInvoice } from
 import { createNotification } from '../services/notify'
 import { applyDisputeClosed, applyDisputeOpened, applyPaidPeriod, recordStripePaidPeriod } from '../services/subscriptionEvents'
 import { APPLE_OTHER_ACCOUNT_ERROR, appleSubscriptionBelongsToAnother, resolveAppleTransaction } from '../services/appleTransactions'
+import { GOOGLE_OTHER_ACCOUNT_ERROR, googleSubscriptionBelongsToAnother, resolveGoogleTransaction } from '../services/googleTransactions'
 import { getPaymentPeriodByExternalPaymentId } from '../db/queries'
 import { chargeRefundReversesCommission, resolveRefundCommissionLink } from '../services/representative'
 import { syncRepresentativeConnectFromAccountUpdated } from '../services/affiliateConnect'
@@ -523,6 +524,55 @@ billingRouter.post('/billing/apple-verify', requireRole('pro', 'realtor'), async
     source: 'apple',
     externalSubscriptionId: txn.originalTransactionId,
     externalPaymentId: txn.transactionId,
+    plan: txn.plan,
+    amountCents: txn.amountCents,
+    periodStart: txn.periodStart,
+    periodEnd: txn.periodEnd,
+    environment: txn.environment,
+  })
+  await releaseProSignupPaymentIfEntitled(c.env, user.id)
+  const sub = await getSubscription(c.env.DB, user.id).catch(() => null)
+  return c.json({
+    ok: true, duplicate: res.duplicate, plan: txn.plan,
+    status: sub?.status ?? null, current_period_end: sub?.current_period_end ?? null,
+  })
+})
+
+// POST /api/billing/google-verify { google_purchase_token, google_purchase? }
+// Lands a signed-in pro's Google Play purchase (first purchase outside
+// signup, resubscribe, Restore Purchases) through the unified doorway —
+// the mirror of /billing/apple-verify. The purchase is verified with
+// Google's Play Developer API before anything lands; duplicate purchases
+// dedupe inside applyPaidPeriod.
+billingRouter.post('/billing/google-verify', requireRole('pro', 'realtor'), async (c) => {
+  const user = await getUserById(c.env.DB, c.get('userId'))
+  if (!user) return c.json({ error: 'Not found' }, 404)
+  const body = await c.req.json().catch(() => null) as any
+  const resolved = await resolveGoogleTransaction(c.env, body ?? {})
+  if (!resolved.ok) return c.json({ error: resolved.error }, resolved.status)
+  const txn = resolved.txn
+  const priorPeriod = await getPaymentPeriodByExternalPaymentId(c.env.DB, txn.orderId)
+  if (priorPeriod && priorPeriod.user_id !== user.id) {
+    return c.json({ error: 'That purchase belongs to a different account.' }, 409)
+  }
+  // p368 tie, Google side: one purchase token belongs to one account.
+  // The owner restoring or renewing passes; a different account
+  // presenting a later renewal of somebody else's subscription does not.
+  if (await googleSubscriptionBelongsToAnother(c.env.DB, txn.purchaseToken, user.id)) {
+    return c.json({ error: GOOGLE_OTHER_ACCOUNT_ERROR }, 409)
+  }
+  // Same role-plan guard complete-signup applies.
+  const planMatchesRole = user.role === 'realtor'
+    ? txn.plan === 'realtor_monthly'
+    : txn.plan === 'pro_monthly' || txn.plan === 'pro_annual'
+  if (!planMatchesRole) {
+    return c.json({ error: user.role === 'realtor' ? 'That purchase does not match a Realtor plan.' : 'That purchase does not match a Pro plan.' }, 400)
+  }
+  const res = await applyPaidPeriod(c.env, {
+    userId: user.id,
+    source: 'google',
+    externalSubscriptionId: txn.purchaseToken,
+    externalPaymentId: txn.orderId,
     plan: txn.plan,
     amountCents: txn.amountCents,
     periodStart: txn.periodStart,
