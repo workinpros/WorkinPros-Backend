@@ -615,6 +615,24 @@ function pageUrl(env: Env, kind: string, role: string): string {
   return `${origin}/${page}`
 }
 
+// #178: an email's subject names the thing that happened — the same
+// specific title the notification itself carries — never a bare
+// 'WorkinPros'. titleFor's last-resort 'Update' gets words too.
+export function emailSubjectFor(type: string, payload: Record<string, unknown> = {}): string {
+  const t = titleFor(type, payload)
+  return t === 'Update' ? 'Your WorkinPros update' : t
+}
+
+// #178: the messages page for a role, deep-linked to one conversation
+// when the id is known (the site's messages pages honor ?c=<id> and
+// open that thread; a bad id falls back to the inbox there).
+export function conversationPageUrl(env: Env, role: string, conversationId: unknown): string {
+  const base = pageUrl(env, 'messages', role)
+  return typeof conversationId === 'string' && conversationId
+    ? base + '?c=' + encodeURIComponent(conversationId)
+    : base
+}
+
 function fmtMoney(c: unknown): string {
   const n = Number(c)
   if (!Number.isFinite(n)) return ''
@@ -810,7 +828,8 @@ async function buildEmailContent(
         subject: `New message from ${sender}`,
         heading: `${sender} sent you a message 💬`,
         body: 'Reply quickly — fast responses win jobs and keep projects moving.',
-        ctaLabel: 'Open messages', ctaUrl: pageUrl(env, 'messages', role),
+        // #178: open the conversation itself, not the messages list.
+        ctaLabel: 'Open the chat', ctaUrl: conversationPageUrl(env, role, p.conversation_id),
       }
     }
     case 'realtor_lead': {
@@ -1234,7 +1253,7 @@ export async function createNotification(
         ? pageUrl(env, 'quickjobs', user.role)
         : pageUrl(env, 'dashboard', user.role)
     const ctaLabel = focusId ? 'View lead & quote' : 'Open WorkinPros'
-    await sendEmail(env, actionEmail(user.email, 'WorkinPros', titleFor(type, enrichedPayload), summaryFor(type, enrichedPayload),
+    await sendEmail(env, actionEmail(user.email, emailSubjectFor(type, enrichedPayload), titleFor(type, enrichedPayload), summaryFor(type, enrichedPayload),
       ctaLabel, ctaUrl))
     return
   }
@@ -1247,7 +1266,7 @@ export async function createNotification(
     await sendEmail(env, actionEmail(user.email, content.subject, content.heading, content.body,
       content.ctaLabel, content.ctaUrl))
   } else {
-    await sendEmail(env, actionEmail(user.email, 'WorkinPros', '', summaryFor(type, enrichedPayload),
+    await sendEmail(env, actionEmail(user.email, emailSubjectFor(type, enrichedPayload), '', summaryFor(type, enrichedPayload),
       'Open WorkinPros', pageUrl(env, 'dashboard', user.role)))
   }
 }
