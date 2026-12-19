@@ -3654,11 +3654,30 @@ export async function getNotificationPreferences(db: D1Database, userId: string)
   try { return JSON.parse(row.matrix) } catch { return {} }
 }
 
+/** #182: deep-merge for preference matrices. Plain-object values
+ * merge key by key (recursively); scalars and arrays replace. A save
+ * therefore changes only the keys it actually sends — a screen
+ * holding a stale copy can no longer erase choices another screen
+ * saved in the meantime. */
+export function mergePreferenceMatrix(stored: unknown, incoming: unknown): Record<string, any> {
+  const isObj = (v: unknown): v is Record<string, any> =>
+    !!v && typeof v === 'object' && !Array.isArray(v)
+  if (!isObj(incoming)) return isObj(stored) ? { ...stored } : {}
+  const out: Record<string, any> = isObj(stored) ? { ...stored } : {}
+  for (const [key, value] of Object.entries(incoming)) {
+    out[key] = isObj(value) && isObj(out[key]) ? mergePreferenceMatrix(out[key], value) : value
+  }
+  return out
+}
+
 export async function saveNotificationPreferences(db: D1Database, userId: string, matrix: unknown): Promise<void> {
+  // #182: patch, not replace — merge the keys sent into the stored
+  // matrix instead of overwriting the whole set.
+  const merged = mergePreferenceMatrix(await getNotificationPreferences(db, userId), matrix)
   await db.prepare(
     `INSERT INTO notification_preferences (user_id, matrix, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET matrix = excluded.matrix, updated_at = excluded.updated_at`,
-  ).bind(userId, JSON.stringify(matrix), nowIso()).run()
+  ).bind(userId, JSON.stringify(merged), nowIso()).run()
 }
 
 // ════════════════════════════════════════════════════════════════════════════

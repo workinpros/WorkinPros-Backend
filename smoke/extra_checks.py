@@ -769,3 +769,38 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM transactions WHERE id IN ('%s','%s')" % (txa205, txb205))
         except Exception:
             pass
+
+    # ── #182: preference saves are patches — a partial PUT merges
+    # into the stored matrix instead of replacing it, so an old
+    # screen cannot erase choices saved on another screen. Two
+    # partial PUTs on the fixture realtor must accumulate. The
+    # original row is restored directly in D1 afterwards (a merge
+    # save cannot remove keys by omission — that is the point).
+    sess182 = None
+    had182 = "__unset__"
+    try:
+        sess182 = _mint(db, fx, fx.realtor, "item182-realtor")
+        rows182 = db.sql("SELECT matrix FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+        had182 = rows182[0].get("matrix") if rows182 else None
+        s1, _, _, _ = api("PUT", "/notification-preferences", sess=sess182, body={"preferences": {"deadlines": {"email": False}}})
+        s2, _, _, _ = api("PUT", "/notification-preferences", sess=sess182, body={"preferences": {"requests": {"email": False}}})
+        s3, _, b3, _ = api("GET", "/notification-preferences", sess=sess182)
+        prefs182 = (b3 or {}).get("preferences") or {}
+        check("#182 guard: partial preference saves merge, not replace",
+              s1 == 200 and s2 == 200 and s3 == 200
+              and (prefs182.get("deadlines") or {}).get("email") is False
+              and (prefs182.get("requests") or {}).get("email") is False,
+              "got %d/%d/%d deadlines=%s requests=%s" % (
+                  s1, s2, s3, (prefs182.get("deadlines") or {}).get("email"),
+                  (prefs182.get("requests") or {}).get("email")))
+    except Exception as e:
+        check("#182 guard: partial preference saves merge", False, str(e)[:200])
+    finally:
+        try:
+            if had182 is None:
+                db.sql("DELETE FROM notification_preferences WHERE user_id = '%s'" % fx.realtor)
+            elif had182 != "__unset__":
+                db.sql("UPDATE notification_preferences SET matrix = '%s' WHERE user_id = '%s'"
+                       % (str(had182).replace("'", "''"), fx.realtor))
+        except Exception:
+            pass
