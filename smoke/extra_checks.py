@@ -2574,3 +2574,35 @@ def run(check, api, http, db, fx, ORIGIN):
                   "left=%s" % n243)
         except Exception:
             pass
+    # ── Guard: #249 (Dec 19 2026, decisions line) ────────────────────
+    # The manual 'homeowner plus' admin grant is removed (Gabriel ruled
+    # Dec 19): homeowners are free. Granting any plan to a homeowner is
+    # refused, homeowner_plus is not a settable plan for anyone, no
+    # subscription row appears, and public plan reads still work.
+    try:
+        sess249 = _mint(db, fx, fx.admin, "item249-admin")
+        before249 = db.sql("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id='%s'" % fx.home)
+        n_before249 = int((before249[0] or {}).get("n") or 0) if before249 else 0
+        s1, _, b1, _ = api("POST", "/admin/subscriptions/%s/grant" % fx.home,
+                           sess=sess249, body={"plan": "homeowner_plus", "days": 365})
+        s2, _, b2, _ = api("POST", "/admin/subscriptions/%s/grant" % fx.home,
+                           sess=sess249, body={"days": 365})
+        check("#249 guard: admin grant to a homeowner is refused (named plan and default)",
+              s1 == 400 and s2 == 400,
+              "named %d, default %d" % (s1, s2))
+        s3, _, b3, _ = api("POST", "/admin/subscriptions/%s/change-plan" % fx.pro,
+                           sess=sess249, body={"plan": "homeowner_plus"})
+        check("#249 guard: homeowner_plus is not a settable plan for anyone",
+              s3 == 400, "change-plan %d" % s3)
+        s4, _, b4, _ = api("GET", "/plans")
+        plans249 = (b4 or {}).get("plans") or {}
+        keys249 = list(plans249.keys()) if isinstance(plans249, dict) else []
+        check("#249 guard: public plan list still reads, pro plans present, homeowner_plus absent",
+              s4 == 200 and "pro_monthly" in keys249 and "homeowner_plus" not in keys249,
+              "status=%d keys=%s" % (s4, keys249))
+        after249 = db.sql("SELECT COUNT(*) AS n FROM subscriptions WHERE user_id='%s'" % fx.home)
+        n_after249 = int((after249[0] or {}).get("n") or 0) if after249 else 0
+        check("#249 guard: no subscription row was created for the homeowner",
+              n_after249 == n_before249, "before=%d after=%d" % (n_before249, n_after249))
+    except Exception as e:
+        check("#249 guard: homeowner grant removal", False, str(e)[:200])
