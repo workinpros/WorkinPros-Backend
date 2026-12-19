@@ -3340,6 +3340,10 @@ export function isConversationParty(conv: { participant_a: string; participant_b
 }
 
 // Threads for a user, with the other party's name + unread count.
+// #159: the last message's attachment fields ride along so a
+// media-only last message shows its word (Photo / Video / PDF) in
+// the app list instead of "No messages yet" — the admin list
+// already selects last_attachment the same way.
 export async function listConversations(db: D1Database, userId: string) {
   const { results } = await db.prepare(
     `SELECT c.id, c.participant_a, c.participant_b, c.project_id,
@@ -3367,6 +3371,9 @@ export async function listConversations(db: D1Database, userId: string) {
           LEFT JOIN realtor_profiles rp ON rp.user_id = u.id
           WHERE u.id = CASE WHEN c.participant_a = ?1 THEN c.participant_b ELSE c.participant_a END) AS other_avatar,
        (SELECT body FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_body,
+       (SELECT attachment_key FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_attachment_key,
+       (SELECT attachment_mime FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_attachment_mime,
+       (SELECT attachment_name FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_attachment_name,
        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.sender_id != ?1 AND m.read_at IS NULL) AS unread
      FROM conversations c
      WHERE c.participant_a = ?1 OR c.participant_b = ?1

@@ -889,3 +889,33 @@ def run(check, api, http, db, fx, ORIGIN):
                        % (orig172.replace("'", "''"), fx.realtor))
         except Exception:
             pass
+
+    # ── #159: the conversation list carries the last message's
+    # attachment fields, so a media-only last message shows its word
+    # (Photo / Video / PDF) in the app list instead of "No messages
+    # yet". A media-only message is direct-inserted into the fixture
+    # thread, the list is read back as the homeowner, and the row is
+    # removed again in the finally.
+    msg159 = "smoke-msg-159-" + fx.run
+    try:
+        sess159 = _mint(db, fx, fx.home, "item159-home")
+        now159 = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+        db.sql("INSERT INTO messages (id, conversation_id, sender_id, body, attachment_key, attachment_mime, attachment_name, created_at) "
+               "VALUES ('%s', '%s', '%s', '', 'chat/smoke-159.jpg', 'image/jpeg', 'smoke-159.jpg', '%s')"
+               % (msg159, fx.convo, fx.pro, now159))
+        s1, _, b1, _ = api("GET", "/conversations", sess=sess159)
+        rows159 = (b1 or {}).get("conversations") or []
+        row159 = next((r for r in rows159 if r.get("id") == fx.convo), None)
+        got159 = {k: (row159 or {}).get(k) for k in ("last_attachment_key", "last_attachment_mime", "last_attachment_name")}
+        check("#159 guard: conversation list carries the last attachment fields",
+              s1 == 200 and got159 == {"last_attachment_key": "chat/smoke-159.jpg",
+                                       "last_attachment_mime": "image/jpeg",
+                                       "last_attachment_name": "smoke-159.jpg"},
+              "status=%d got=%r" % (s1, got159))
+    except Exception as e:
+        check("#159 guard: conversation list attachment fields", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM messages WHERE id = '%s'" % msg159)
+        except Exception:
+            pass
