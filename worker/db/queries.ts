@@ -8429,6 +8429,7 @@ export type RepresentativePayoutRow = {
   status: string
   period_key: string
   stripe_transfer_id: string | null
+  destination_account_id: string | null
   failure_reason: string | null
   retry_count: number
   created_at: string
@@ -8458,6 +8459,20 @@ export async function getRepresentativePayout(
   return db.prepare(
     `SELECT * FROM representative_payouts WHERE id = ? LIMIT 1`,
   ).bind(payoutId).first<RepresentativePayoutRow>()
+}
+
+/** #243: stamp the payout's destination the first time a send is about
+ *  to move money. A no-op once stamped — the first stamp is the freeze:
+ *  a resumed payout must pay the account it started with. */
+export async function stampPayoutDestinationIfUnset(
+  db: D1Database, payoutId: string, representativeId: string, accountId: string,
+): Promise<void> {
+  await db.prepare(
+    `UPDATE representative_payouts
+     SET destination_account_id = ?
+     WHERE id = ? AND representative_id = ?
+       AND (destination_account_id IS NULL OR destination_account_id = '')`,
+  ).bind(accountId, payoutId, representativeId).run()
 }
 
 export async function getRepresentativePayoutByTransferId(
