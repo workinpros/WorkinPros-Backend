@@ -81,10 +81,15 @@ GOOGLE_IOS_CLIENT_ID = "41511836305-2fsejlmlhj8ub7ns6vq7h5uimuevm9s9.apps.google
 # Only Cloudflare secrets that must stay in wrangler:
 #   npx wrangler secret put SESSION_HMAC_KEY   # encrypts Admin API keys
 # Optional: BOOTSTRAP_SECRET for first admin.
+# GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is a wrangler SECRET (Play Developer API) - never a value in this file.
 APPLE_BUNDLE_ID = "com.workinpros.app"
 APPLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
 APPLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
 APPLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
+GOOGLE_PLAY_PACKAGE_NAME = "com.workinpros.app"
+GOOGLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
+GOOGLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
+GOOGLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
 APPLE_ENVIRONMENT = "Production"
 # p383b: public Team ID (printed in the AASA); without it the
 # association file is empty and no universal link opens the app.
@@ -103,6 +108,10 @@ APPLE_BUNDLE_ID = "com.workinpros.app"
 APPLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
 APPLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
 APPLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
+GOOGLE_PLAY_PACKAGE_NAME = "com.workinpros.app"
+GOOGLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
+GOOGLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
+GOOGLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
 APPLE_ENVIRONMENT = "Sandbox"
 APPLE_ROOT_SPKI_B64 = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEmOkvPUBypO2TInKBExzdEJXxxaNOcdwUFtkO5aYFKndke19OONO7HES1f/UftjJiXcnphFtPME8RWgD9WFgMpfUPLE0HRxN12peXl28xXO0rnXsgO9i5VNlemaQ6UQox"
 # Optional local Stripe test keys (never used when WORKER_ENV=production):
@@ -131,6 +140,10 @@ APPLE_BUNDLE_ID = "com.workinpros.app"
 APPLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
 APPLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
 APPLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
+GOOGLE_PLAY_PACKAGE_NAME = "com.workinpros.app"
+GOOGLE_PRO_PRODUCT_ID = "com.workinpros.app.pro.monthly"
+GOOGLE_PRO_ANNUAL_PRODUCT_ID = "com.workinpros.app.pro.annual"
+GOOGLE_REALTOR_PRODUCT_ID = "com.workinpros.app.realtor.annual"
 APPLE_ENVIRONMENT = "Sandbox"
 APPLE_ROOT_SPKI_B64 = "MHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEmOkvPUBypO2TInKBExzdEJXxxaNOcdwUFtkO5aYFKndke19OONO7HES1f/UftjJiXcnphFtPME8RWgD9WFgMpfUPLE0HRxN12peXl28xXO0rnXsgO9i5VNlemaQ6UQox"
 PUBLIC_ORIGIN = "https://workinpros-staging.propertypros.workers.dev"
