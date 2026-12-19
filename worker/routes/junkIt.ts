@@ -785,9 +785,12 @@ function offerShape(offer: NonNullable<Awaited<ReturnType<typeof getJunkItOffer>
   }
 }
 
-// POST /api/junk-it/:id/repost — owner reposts an EXPIRED request as a fresh
-// one: same photos and details, a new 7-day window, and no bids or interests
-// carried over.
+// POST /api/junk-it/:id/repost — owner reposts an EXPIRED or CANCELLED
+// request as a fresh one: a new 7-day window, and no bids or interests
+// carried over. With no body the copy is exact, as before. #140: the
+// client may also send any of the create fields (description, photo_keys,
+// address, pickup_zip, access, stairs, heavy, quantity, urgency) to
+// change them on the fresh copy — the same validation a new post gets.
 junkItRouter.post(
   '/junk-it/:id/repost',
   requireRole('homeowner', 'realtor'),
@@ -799,6 +802,52 @@ junkItRouter.post(
     if (!existing || existing.owner_id !== ownerId) return c.json({ error: 'Not found' }, 404)
     const gate = canRepostJunkIt(existing.status, existing.expires_at)
     if (!gate.ok) return c.json({ error: gate.error, code: 'not_expired' }, 409)
+
+    const b = await c.req.json().catch(() => ({})) as any
+    const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k)
+
+    // Photos: an edited set is validated exactly like a fresh post's.
+    let photos = parsePhotoKeys(existing.photo_keys)
+    if (has('photo_keys')) {
+      photos = parsePhotoKeys(b.photo_keys)
+      if (!photos.length) return c.json({ error: 'Add at least one photo of the junk so pros can see the job.' }, 400)
+      if (photos.length > JUNK_IT_MAX_PHOTOS) {
+        return c.json({ error: 'You can attach up to ' + JUNK_IT_MAX_PHOTOS + ' photos.' }, 400)
+      }
+      const photoErr = await assertOwnedMediaKeys(c.env.DB, ownerId, photos, ['junk_it'])
+      if (photoErr) return c.json({ error: photoErr }, 400)
+    }
+
+    const description = has('description')
+      ? String(b.description ?? '').trim().slice(0, JUNK_IT_MAX_DESCRIPTION)
+      : existing.description
+    const address = has('address')
+      ? (String(b.address ?? '').trim() || null)
+      : existing.address
+    const oldZip = normalizePickupZip(existing.pickup_zip) ?? normalizePickupZip(existing.address)
+    const pickupZip = has('pickup_zip')
+      ? normalizePickupZip(b.pickup_zip) ?? normalizePickupZip(address)
+      : oldZip
+
+    // The point only moves when the owner actually changed the ZIP or the
+    // street address — then the new spot is verified the same way a fresh
+    // post verifies it. Untouched, the copy keeps the original point.
+    let lat = existing.lat
+    let lng = existing.lng
+    if (pickupZip !== oldZip || address !== existing.address) {
+      if (!address && !pickupZip) {
+        return c.json({ error: 'Add a pickup ZIP code so nearby pros can find this job.' }, 400)
+      }
+      const point = pickupZip
+        ? await geocode(c.env, pickupZip + ', USA')
+        : await geocode(c.env, address as string)
+      if (!point) {
+        return c.json({ error: 'We could not verify that location. Check the ZIP and try again.' }, 422)
+      }
+      lat = point.lat
+      lng = point.lng
+    }
+
     if ((existing as any).reposted_to_id) {
       return c.json({ error: 'This request was already reposted.', code: 'already_reposted', junk_it_id: (existing as any).reposted_to_id }, 409)
     }
@@ -809,17 +858,17 @@ junkItRouter.post(
     const job = await createJunkItRequest(c.env.DB, {
       id: newId,
       owner_id: ownerId,
-      description: existing.description,
-      photo_keys: parsePhotoKeys(existing.photo_keys),
-      address: existing.address,
-      lat: existing.lat,
-      lng: existing.lng,
-      access: serializeAccessList(parseAccessList(existing.access)),
-      stairs: normalizeStairsLevel(existing.stairs),
-      heavy: flag01(existing.heavy),
-      quantity: normalizeQuantity(existing.quantity),
-      pickup_zip: normalizePickupZip(existing.pickup_zip) ?? normalizePickupZip(existing.address),
-      urgency: normalizeUrgency(existing.urgency),
+      description,
+      photo_keys: photos,
+      address,
+      lat,
+      lng,
+      access: has('access') ? serializeAccessList(parseAccessList(b.access)) : serializeAccessList(parseAccessList(existing.access)),
+      stairs: has('stairs') ? normalizeStairsLevel(b.stairs) : normalizeStairsLevel(existing.stairs),
+      heavy: has('heavy') ? flag01(b.heavy) : flag01(existing.heavy),
+      quantity: has('quantity') ? normalizeQuantity(b.quantity) : normalizeQuantity(existing.quantity),
+      pickup_zip: pickupZip,
+      urgency: has('urgency') ? normalizeUrgency(b.urgency) : normalizeUrgency(existing.urgency),
     })
     void recordAnalyticsEvent(c.env.DB, {
       event: 'junk_it_request_reposted',
