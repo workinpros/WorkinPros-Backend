@@ -76,6 +76,10 @@ EMAIL_FROM = "noreply@workinpros.com"
 # Native Google Sign-In audience (public client ID, not a secret). Website Google still uses
 # Admin → API keys for GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET.
 GOOGLE_IOS_CLIENT_ID = "41511836305-2fsejlmlhj8ub7ns6vq7h5uimuevm9s9.apps.googleusercontent.com"
+# Android Google Sign-In audience (public client ID, not a secret) and the Play App
+# Signing SHA-256 for Android App Links (assetlinks.json). Added Dec 19 2026.
+GOOGLE_ANDROID_CLIENT_ID = "42021609098-09ulo4njsogqd8nuvnsg0v07rdi1j9h0.apps.googleusercontent.com"
+ANDROID_SHA256_FINGERPRINTS = "46:4B:73:0F:FD:66:79:58:42:20:93:1D:33:EA:E7:FE:AB:4B:9D:79:FB:80:BA:19:56:A3:4D:6A:42:1D:54:C7"
 # Stripe / Google / Email keys: set in Admin → API keys (encrypted in D1, overlaid per request).
 # Do NOT commit Stripe keys here. Production rejects sk_test_/pk_test_ at runtime.
 # Only Cloudflare secrets that must stay in wrangler:

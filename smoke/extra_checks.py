@@ -2790,3 +2790,21 @@ def run(check, api, http, db, fx, ORIGIN):
             db.sql("DELETE FROM media WHERE id='%s'" % mid140)
         except Exception:
             pass
+
+    # ── Google Android vars (Dec 19 2026): assetlinks.json must claim
+    # the Android app with the Play App Signing SHA-256, so Android App
+    # Links open the app. GOOGLE_ANDROID_CLIENT_ID rode the same ship;
+    # its effect sits inside Google sign-in, not visible to this suite.
+    try:
+        s, _, raw, _ = http("GET", ORIGIN + "/.well-known/assetlinks.json", follow=True)
+        links = json.loads(raw.decode("utf-8", "replace")) if raw else []
+        fps = []
+        for entry in (links if isinstance(links, list) else []):
+            tgt = entry.get("target") or {}
+            if tgt.get("package_name") == "com.workinpros.app":
+                fps = tgt.get("sha256_cert_fingerprints") or []
+        check("google-android guard: assetlinks.json claims com.workinpros.app with the Play signing SHA-256",
+              s == 200 and "46:4B:73:0F:FD:66:79:58:42:20:93:1D:33:EA:E7:FE:AB:4B:9D:79:FB:80:BA:19:56:A3:4D:6A:42:1D:54:C7" in fps,
+              "status=%d fps=%s" % (s, fps))
+    except Exception as e:
+        check("google-android guard: assetlinks.json", False, str(e)[:200])
