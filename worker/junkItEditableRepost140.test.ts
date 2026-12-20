@@ -19,7 +19,10 @@ CREATE TABLE notification_preferences (user_id TEXT PRIMARY KEY, matrix TEXT, up
 CREATE TABLE notifications (id TEXT PRIMARY KEY, user_id TEXT, type TEXT, payload TEXT, created_at TEXT DEFAULT '2026-01-01T00:00:00.000Z');
 CREATE TABLE analytics_events (id TEXT PRIMARY KEY, event TEXT, path TEXT, role TEXT, plan TEXT, category TEXT, props_json TEXT, created_at TEXT DEFAULT '2026-01-01T00:00:00.000Z');
 CREATE TABLE junk_it_bids (id TEXT PRIMARY KEY, junk_it_id TEXT, pro_id TEXT, status TEXT, created_at TEXT, updated_at TEXT);
-CREATE TABLE junk_it_interests (id TEXT PRIMARY KEY, junk_it_id TEXT, pro_id TEXT, created_at TEXT);`)
+CREATE TABLE junk_it_interests (id TEXT PRIMARY KEY, junk_it_id TEXT, pro_id TEXT, created_at TEXT);
+-- #140b: the cancel door's batch also settles the job's booking + pending offers.
+CREATE TABLE bookings (id TEXT PRIMARY KEY, junk_it_id TEXT, status TEXT, cancel_reason TEXT, pro_marked_done_at TEXT, created_at TEXT, updated_at TEXT);
+CREATE TABLE junk_it_offers (id TEXT PRIMARY KEY, junk_it_id TEXT, conversation_id TEXT, from_user_id TEXT, amount_cents INTEGER, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT);`)
 function d1(sqlite: DatabaseSync) {
   return {
     prepare(sql: string) {
@@ -27,6 +30,8 @@ function d1(sqlite: DatabaseSync) {
         bind(...args: any[]) {
           const stmt = sqlite.prepare(sql)
           return {
+            // batch() replays statements from their sql+args, so carry both.
+            sql, args,
             async run() { const r = stmt.run(...args); return { meta: { changes: Number(r.changes ?? 0) } } },
             async first<T>() { return (stmt.get(...args) as T | undefined) ?? null },
             async all() { return { results: stmt.all(...args) } },
@@ -110,11 +115,11 @@ test('#140: unedited repost is still the exact copy', async () => {
   assert.equal(row('job-expired').reposted_to_id, fresh.id)
 })
 
-test('#140: a cancelled job reposts as a copy too', async () => {
+test('#140 reversed (Dec 20, 2026): a cancelled job can never be reposted — Delete is permanent', async () => {
   const res = await call('POST', '/api/junk-it/job-cancelled/repost', owner, {})
-  assert.equal(res.status, 201)
+  assert.equal(res.status, 409)
   const body = await res.json() as any
-  assert.equal(row(body.junk_it.id).description, 'Old couch and boxes')
+  assert.equal(body.code, 'not_expired')
 })
 
 test('#140: edited repost lands the changed values on the new job', async () => {
@@ -182,4 +187,12 @@ test('#140: a second repost of the same job is refused, edited or not', async ()
   assert.equal(res.status, 409)
   const body = await res.json() as any
   assert.equal(body.code, 'already_reposted')
+})
+
+test('#140b: deleting a job (the cancel door) is terminal — it cannot be reposted afterwards', async () => {
+  const cxl = await call('POST', '/api/junk-it/job-active/cancel', owner, {})
+  assert.equal(cxl.status, 200)
+  assert.equal(row('job-active').status, 'cancelled')
+  const res = await call('POST', '/api/junk-it/job-active/repost', owner, {})
+  assert.equal(res.status, 409)
 })

@@ -45,9 +45,9 @@ test('115: an accepted Junk It job can be cancelled; completed cannot', () => {
   assert.equal(canCancelJunkIt('cancelled').ok, false)
 })
 
-test('140: a cancelled Junk It job can be reposted like an expired one', () => {
+test('140 (reversed Dec 20, 2026): a cancelled Junk It job can never be reposted — Delete is permanent', () => {
   const future = new Date(Date.now() + 86_400_000).toISOString()
-  assert.equal(canRepostJunkIt('cancelled', future).ok, true)
+  assert.equal(canRepostJunkIt('cancelled', future).ok, false)
   assert.equal(canRepostJunkIt('expired', future).ok, true)
   assert.equal(canRepostJunkIt('accepted', future).ok, false)
 })

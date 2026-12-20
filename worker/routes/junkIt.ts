@@ -785,7 +785,8 @@ function offerShape(offer: NonNullable<Awaited<ReturnType<typeof getJunkItOffer>
   }
 }
 
-// POST /api/junk-it/:id/repost — owner reposts an EXPIRED or CANCELLED
+// POST /api/junk-it/:id/repost — owner reposts an EXPIRED
+// request (Dec 20, 2026: cancelled no longer reposts — Delete is permanent)
 // request as a fresh one: a new 7-day window, and no bids or interests
 // carried over. With no body the copy is exact, as before. #140: the
 // client may also send any of the create fields (description, photo_keys,
@@ -883,7 +884,12 @@ junkItRouter.post(
   },
 )
 
-// POST /api/junk-it/:id/cancel — owner cancels an active OR accepted
+// POST /api/junk-it/:id/cancel — the owner's Delete. Dec 20, 2026
+// (Gabriel's ruling): this is PERMANENT from the owner's side — the
+// row lands on terminal 'cancelled', can never be reposted (see
+// canRepostJunkIt), and no owner surface lists it again. The batch
+// still closes the booking, bids, and offers in the same step.
+// (Before Dec 20 it was a plain cancel of an active OR accepted
 // request. p449 (audit C5/115): cancelJunkItTx cancels the booking in
 // the same batch, and bidders / interested pros / the assigned pro are
 // told (audit C36/149).

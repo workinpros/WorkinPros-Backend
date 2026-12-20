@@ -151,12 +151,13 @@ export function canAcceptJunkIt(status: string, expiresAt: string, now = Date.no
 }
 
 /** Whether an owner can repost a request as a fresh one.
- *  p449 (audit C31/140): a CANCELLED request reposts exactly like an
- *  expired one -- the owner changed their mind, the job still needs
- *  doing, and nothing about a cancelled row is unsafe to copy. */
+ *  Dec 20, 2026: Gabriel reversed the p449/#140 call after phone
+ *  testing. ONLY an expired request reposts. A cancelled request is
+ *  the owner's Delete, and Delete is permanent -- the gate refuses
+ *  it exactly like an active or accepted one. */
 export function canRepostJunkIt(status: string, expiresAt: string, now = Date.now()): { ok: true } | { ok: false; error: string } {
-  if (status === 'expired' || status === 'cancelled' || (status === 'active' && isPastExpiry(expiresAt, now))) return { ok: true }
-  return { ok: false, error: 'Only an expired or cancelled Junk It request can be reposted.' }
+  if (status === 'expired' || (status === 'active' && isPastExpiry(expiresAt, now))) return { ok: true }
+  return { ok: false, error: 'Only an expired Junk It request can be reposted.' }
 }
 
 /** p449 (audit C5/115): cancel is allowed while waiting AND after a pro
