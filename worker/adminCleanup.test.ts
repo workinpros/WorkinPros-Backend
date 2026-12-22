@@ -5,6 +5,7 @@ import {
   adminOverview,
   adminOpsSnapshot,
   adminGlobalSearch,
+  adminListSubscriptions,
   countCurrentSubscriptionsForPlan,
 } from './db/queries'
 
@@ -102,6 +103,29 @@ test('per-plan current count binds the plan and the shared predicate', async () 
   assert.equal(n, 8) // fake returns 8 for any current-sub count
   const sql = seen.find((q) => q.includes('plan = ?'))
   assert.ok(sql && sql.includes('sub_stub'))
+})
+
+test('overview revenue counts each payment once (invoice.paid only, deduped by invoice)', async () => {
+  const { db, seen } = fakeDb()
+  await adminOverview(db)
+  const rev = seen.find((q) => q.includes('FROM billing_events'))
+  assert.ok(rev, 'revenue query present')
+  assert.ok(rev!.includes("type = 'invoice.paid'"), 'revenue sums only invoice.paid rows, not every event type')
+  assert.ok(rev!.includes('json_extract') && rev!.includes('GROUP BY'), 'revenue dedupes by invoice id')
+})
+
+test('subscriptions list hides stale rows and keeps current past-due (list agrees with counts)', async () => {
+  const { db, seen } = fakeDb()
+  await adminListSubscriptions(db, {})
+  const def = seen[seen.length - 1]
+  assert.ok(def.includes("s.status NOT IN ('active', 'trialing', 'past_due')"), 'default list hides stale active/trialing/past-due rows')
+  assert.ok(def.includes("s.status IN ('active','trialing')") && def.includes('sub_stub'), 'default list applies the shared current definition')
+  await adminListSubscriptions(db, { status: 'active' })
+  const act = seen[seen.length - 1]
+  assert.ok(act.includes("s.status IN ('active','trialing')") && act.includes('current_period_end'), 'active filter is current-only')
+  await adminListSubscriptions(db, { status: 'past_due' })
+  const pd = seen[seen.length - 1]
+  assert.ok(pd.includes("s.status = 'past_due'") && pd.includes('current_period_end'), 'past-due filter keeps only genuinely current past-due rows')
 })
 
 test('global search finds contact-form submissions and message threads', async () => {

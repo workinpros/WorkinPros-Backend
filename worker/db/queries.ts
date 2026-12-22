@@ -4704,6 +4704,25 @@ async function scalar(db: D1Database, sql: string, ...args: unknown[]): Promise<
   return row?.n ?? 0
 }
 
+// Admin-3fixes (Dec 22, 2026): revenue counts each real payment ONCE.
+// billing_events logs one invoice under many event types (invoice.paid,
+// invoice.payment_succeeded, invoice_payment.paid, invoice.updated,
+// ...), so summing every row counted payments 2-3 times (all-time
+// showed $1,547.12 for $538.68 of real payments). Only invoice.paid
+// carries a payment, and even it can repeat for one invoice (a Stripe
+// webhook row plus a 'history:' backfill row for the same invoice --
+// production had exactly one such pair, $9.99 counted twice), so the
+// sum dedupes by invoice id across both payload shapes (full Stripe
+// event: $.data.object.id; flat row: $.id; backfill: the invoice id
+// rides in the stripe_event_id after 'history:stripe:').
+export const PAID_INVOICE_KEY_SQL =
+  "COALESCE(json_extract(payload, '$.data.object.id'), json_extract(payload, '$.id'), " +
+  "CASE WHEN stripe_event_id LIKE 'history:stripe:%' THEN substr(stripe_event_id, 16) END, stripe_event_id)"
+const REVENUE_SELECT_SQL =
+  "SELECT COALESCE(SUM(amt), 0) n FROM (SELECT MAX(amount_cents) amt FROM billing_events WHERE type = 'invoice.paid'"
+const REVENUE_GROUP_SQL = ` GROUP BY ${PAID_INVOICE_KEY_SQL})`
+export const REVENUE_SQL = REVENUE_SELECT_SQL + REVENUE_GROUP_SQL
+
 export async function adminOverview(db: D1Database) {
   const [homeowners, pros, realtors, representatives, admins, openProjects, quickJobs, bookings, activeSubs] = await Promise.all([
     scalar(db, "SELECT COUNT(*) n FROM users WHERE role='homeowner' AND deleted_at IS NULL"),
@@ -4716,7 +4735,7 @@ export async function adminOverview(db: D1Database) {
     scalar(db, "SELECT COUNT(*) n FROM bookings WHERE status IN ('confirmed','in_progress')"),
     scalar(db, "SELECT COUNT(*) n FROM subscriptions WHERE " + CURRENT_SUB_SQL),
   ])
-  const revenueRow = await db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM billing_events").first<{ n: number }>()
+  const revenueRow = await db.prepare(REVENUE_SQL).first<{ n: number }>()
   const openReports = await scalar(db, "SELECT COUNT(*) n FROM reports WHERE status='open'")
   const pendingCharities = await scalar(db, "SELECT COUNT(*) n FROM charities WHERE status='pending'")
   const pendingVerifications = await scalar(db, "SELECT COUNT(*) n FROM pro_verifications WHERE status='pending'")
@@ -5790,6 +5809,19 @@ export const CURRENT_SUB_SQL =
   " AND COALESCE(external_id, '') NOT LIKE 'sub_stub%'"
 
 /** Current (in-period, non-stub) active+trialing count for one plan -- display only. */
+// Same shared definition as CURRENT_SUB_SQL, aliased to `s` for the
+// users-JOIN-subscriptions admin list (adminListSubscriptions).
+const CURRENT_SUB_SQL_S =
+  "s.status IN ('active','trialing')" +
+  " AND (s.current_period_end IS NULL OR s.current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))" +
+  " AND COALESCE(s.stripe_subscription_id, '') NOT LIKE 'sub_stub%'" +
+  " AND COALESCE(s.external_id, '') NOT LIKE 'sub_stub%'"
+const CURRENT_PAST_DUE_SQL_S =
+  "s.status = 'past_due'" +
+  " AND (s.current_period_end IS NULL OR s.current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))" +
+  " AND COALESCE(s.stripe_subscription_id, '') NOT LIKE 'sub_stub%'" +
+  " AND COALESCE(s.external_id, '') NOT LIKE 'sub_stub%'"
+
 export async function countCurrentSubscriptionsForPlan(db: D1Database, plan: string): Promise<number> {
   const row = await db.prepare(
     "SELECT COUNT(*) AS n FROM subscriptions WHERE plan = ? AND " + CURRENT_SUB_SQL,
@@ -5838,6 +5870,19 @@ export async function adminListSubscriptions(db: D1Database, opts?: { q?: string
     where.push(`(u.role IN ('pro', 'realtor') OR s.id IS NOT NULL)`)
   } else if (!role) {
     where.push(`u.role IN ('pro', 'realtor', 'homeowner')`)
+  }
+  // Admin-3fixes (Dec 22, 2026): the list must agree with the top
+  // counts. Active/trialing rows show only when current (in-period,
+  // non-stub -- the shared CURRENT_SUB_SQL definition, aliased to s);
+  // past_due rows only when genuinely current (Kevin Hernandez:
+  // past due, period ends Jan 2027). Lapsed/stub rows stay in the
+  // table for history but leave this list. Display filtering only.
+  if (status === 'active' || status === 'trialing') {
+    where.push(`(${CURRENT_SUB_SQL_S})`)
+  } else if (status === 'past_due') {
+    where.push(`(${CURRENT_PAST_DUE_SQL_S})`)
+  } else if (!status || status === 'all') {
+    where.push(`(s.id IS NULL OR s.status NOT IN ('active', 'trialing', 'past_due') OR ${CURRENT_SUB_SQL_S} OR ${CURRENT_PAST_DUE_SQL_S})`)
   }
   const stmt = db.prepare(
     `SELECT u.id AS user_id, u.email, u.full_name, u.role, u.status AS user_status,
@@ -6913,10 +6958,8 @@ export async function adminAnalytics(db: D1Database, days = 30) {
     scalar(db, `SELECT COUNT(*) n FROM contact_submissions WHERE created_at >= ?`, since),
     scalar(db, `SELECT COUNT(*) n FROM waitlist_entries WHERE created_at >= ?`, since),
     scalar(db, `SELECT COUNT(*) n FROM messages WHERE created_at >= ?`, since7),
-    scalar(db, `SELECT COALESCE(SUM(amount_cents),0) n FROM billing_events WHERE created_at >= ?`, since),
-    scalar(db,
-      `SELECT COALESCE(SUM(amount_cents),0) n FROM billing_events
-       WHERE created_at >= ? AND created_at < ?`, sincePrev, since),
+    scalar(db, REVENUE_SELECT_SQL + ' AND created_at >= ?' + REVENUE_GROUP_SQL, since),
+    scalar(db, REVENUE_SELECT_SQL + ' AND created_at >= ? AND created_at < ?' + REVENUE_GROUP_SQL, sincePrev, since),
     scalar(db,
       `SELECT COUNT(*) n FROM users WHERE deleted_at IS NULL AND role != 'admin' AND created_at >= ?`, since),
     scalar(db,
