@@ -5806,7 +5806,17 @@ export const CURRENT_SUB_SQL =
   "status IN ('active','trialing')" +
   " AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))" +
   " AND COALESCE(stripe_subscription_id, '') NOT LIKE 'sub_stub%'" +
-  " AND COALESCE(external_id, '') NOT LIKE 'sub_stub%'"
+  " AND COALESCE(external_id, '') NOT LIKE 'sub_stub%'" +
+  // Live-accounts only (Dec 22, 2026): retiring an account tombstones
+  // the user row but leaves its subscription rows behind. Those orphan
+  // rows (RP / Demo Realtor demo subs, the retired Stripe test pile)
+  // kept the Overview count and MRR reading 8 / $64.10 when the true
+  // live number was lower. The Subscriptions LIST already joins users
+  // and filters u.deleted_at IS NULL; every bare-subscriptions count
+  // now applies the same rule, so Overview, the status bars, per-plan
+  // counts and MRR all agree with the list. Display counting only --
+  // the rows themselves are not deleted.
+  " AND EXISTS (SELECT 1 FROM users u WHERE u.id = subscriptions.user_id AND u.deleted_at IS NULL)"
 
 /** Current (in-period, non-stub) active+trialing count for one plan -- display only. */
 // Same shared definition as CURRENT_SUB_SQL, aliased to `s` for the

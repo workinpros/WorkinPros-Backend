@@ -2831,7 +2831,7 @@ def run(check, api, http, db, fx, ORIGIN):
                "VALUES ('%s','Owner','[]',1)" % ac_admin)
         ac_sess = _mint(db, fx, ac_admin, "admincleanup-admin")
 
-        cur = "status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND COALESCE(stripe_subscription_id,'') NOT LIKE 'sub_stub%' AND COALESCE(external_id,'') NOT LIKE 'sub_stub%'"
+        cur = "status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND COALESCE(stripe_subscription_id,'') NOT LIKE 'sub_stub%' AND COALESCE(external_id,'') NOT LIKE 'sub_stub%' AND EXISTS (SELECT 1 FROM users u WHERE u.id = subscriptions.user_id AND u.deleted_at IS NULL)"
         truth = db.sql("SELECT (SELECT COUNT(*) FROM subscriptions WHERE " + cur + ") AS cur_subs,"
                        "(SELECT COUNT(*) FROM representatives r JOIN users u ON u.id=r.user_id WHERE u.deleted_at IS NULL) AS live_reps,"
                        "(SELECT COUNT(*) FROM users WHERE deleted_at IS NULL) AS live_users")
@@ -2926,6 +2926,53 @@ def run(check, api, http, db, fx, ORIGIN):
                   "left=%s" % n)
         except Exception as e:
             check("admin-cleanup guard: cleanup verified", False, str(e)[:200])
+
+    # ── Admin live-only counter guard (Dec 22 2026) ─────────────────
+    # Retiring an account leaves its subscription rows behind. The
+    # Overview paying count (and MRR) must count only subscriptions on
+    # LIVE accounts -- a synthetic retired user with a current-looking
+    # sub must not move the number. Pins the CURRENT_SUB_SQL EXISTS rule.
+    lo_admin = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/liveonly-admin"))
+    lo_user = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/liveonly-retired"))
+    try:
+        salt = secrets.token_hex(16)
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status) "
+               "VALUES ('%s','admin','smoke-lo-admin-%s@example.invalid','%s','%s','Smoke LO Admin','active')"
+               % (lo_admin, fx.run, hashlib.sha256(secrets.token_bytes(16)).hexdigest(), salt))
+        db.sql("INSERT INTO admin_permissions (user_id, title, permissions, is_owner) "
+               "VALUES ('%s','Owner','[]',1)" % lo_admin)
+        lo_sess = _mint(db, fx, lo_admin, "liveonly-admin")
+        s, _, b, _ = api("GET", "/admin/overview", sess=lo_sess)
+        before = int(((b or {}).get("active_subscriptions")) or -1)
+        # Retired (tombstoned) user + active, in-period, non-stub sub.
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, deleted_at) "
+               "VALUES ('%s','pro','retired+%s@accounts.invalid','%s','%s','Smoke LO Retired','deactivated','2026-12-22T00:00:00.000Z')"
+               % (lo_user, lo_user, hashlib.sha256(secrets.token_bytes(16)).hexdigest(), salt))
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke-losub-%s','%s','pro_monthly','sub_liveonly_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, lo_user, fx.run))
+        s, _, b, _ = api("GET", "/admin/overview", sess=lo_sess)
+        after = int(((b or {}).get("active_subscriptions")) or -1)
+        check("admin-liveonly guard: overview paying count ignores subs on retired accounts",
+              s == 200 and before >= 0 and after == before,
+              "before=%s after=%s" % (before, after))
+    except Exception as e:
+        check("admin-liveonly guard", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % lo_user)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % lo_admin)
+            db.sql("DELETE FROM admin_permissions WHERE user_id='%s'" % lo_admin)
+            db.sql("DELETE FROM users WHERE id IN ('%s','%s')" % (lo_admin, lo_user))
+            left = db.sql("SELECT (SELECT COUNT(*) FROM users WHERE id IN ('%s','%s')) AS u,"
+                          "(SELECT COUNT(*) FROM subscriptions WHERE user_id='%s') AS s"
+                          % (lo_admin, lo_user, lo_user))
+            n = left[0] if left else {}
+            check("admin-liveonly guard: cleanup verified (synthetic rows gone)",
+                  bool(n) and int(n.get("u") or 0) == 0 and int(n.get("s") or 0) == 0,
+                  "left=%s" % n)
+        except Exception as e:
+            check("admin-liveonly guard: cleanup verified", False, str(e)[:200])
 
     # ── Admin-readability guards (Dec 22 2026, Gabriel-approved pass) ──
     # The readability pass changed only look + words in the admin
