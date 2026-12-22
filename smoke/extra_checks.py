@@ -2974,7 +2974,7 @@ def run(check, api, http, db, fx, ORIGIN):
         s, _, b, _ = api("GET", "/admin/overview", sess=a3_sess)
         ov = b or {}
         check("admin-3fixes guard: overview all-time revenue counts each payment once",
-              s == 200 and int(ov.get("revenue_cents") or -1) == rev_truth,
+              s == 200 and ov.get("revenue_cents") is not None and int(ov.get("revenue_cents")) == rev_truth,
               "api=%s truth=%s" % (ov.get("revenue_cents"), rev_truth))
 
         # (1) affiliates: earned figure == real commission rows (never
@@ -2984,9 +2984,10 @@ def run(check, api, http, db, fx, ORIGIN):
                         "AND (billing_period_start IS NULL OR billing_period_start <= strftime('%Y-%m-%dT%H:%M:%fZ','now'))")
         earned_truth = int((etruth[0] if etruth else {}).get("e") or 0)
         aff = (ov.get("ops") or {}).get("affiliates") or {}
+        earned_api = aff.get("earned_cents")
         check("admin-3fixes guard: affiliate earned comes from real commission rows",
-              int(aff.get("earned_cents") or -1) == earned_truth,
-              "api=%s truth=%s" % (aff.get("earned_cents"), earned_truth))
+              earned_api is not None and int(earned_api) == earned_truth,
+              "api=%s truth=%s" % (earned_api, earned_truth))
 
         # (3) subscriptions list: synthetic current / lapsed / stub /
         # current-past-due rows -- list shows current + past-due only.
