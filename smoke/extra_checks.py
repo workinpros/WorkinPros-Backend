@@ -2940,3 +2940,109 @@ def run(check, api, http, db, fx, ORIGIN):
     check("admin-readability guard: bundle markers present (Money each month (MRR), Everyone who has an account.)",
           all(want.values()), str({k.decode("utf-8", "replace"): v for k, v in want.items()})
           + " prio=" + "; ".join(_scan_bundles.last_prio))
+
+    # ── Admin-3fixes guards (Dec 22 2026, Gabriel-approved) ─────────
+    # Three figures were true but read wrong, so Gabriel ordered them
+    # fixed: (1) the affiliate "$3.00" was the pay RATE, not earnings --
+    # the Affiliates display now shows earned_cents from real commission
+    # rows plus a plain "Pay rate" line; (2) all-time revenue summed
+    # EVERY billing_events row, counting one invoice 2-3 times -- it
+    # now sums invoice.paid only, deduped by invoice id; (3) the
+    # Subscriptions LIST still showed lapsed/stub rows the top counts
+    # already excluded -- the list now uses the same current-only
+    # definition (plus genuinely current past-due rows).
+    a3_admin = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admin3-admin"))
+    a3_cur = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admin3-current"))
+    a3_stale = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admin3-stale"))
+    a3_stub = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admin3-stub"))
+    a3_pd = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admin3-pastdue"))
+    try:
+        salt = secrets.token_hex(16)
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status) "
+               "VALUES ('%s','admin','smoke-a3-admin-%s@example.invalid','%s','%s','Smoke A3 Admin','active')"
+               % (a3_admin, fx.run, hashlib.sha256(secrets.token_bytes(16)).hexdigest(), salt))
+        db.sql("INSERT INTO admin_permissions (user_id, title, permissions, is_owner) "
+               "VALUES ('%s','Owner','[]',1)" % a3_admin)
+        a3_sess = _mint(db, fx, a3_admin, "admin3-admin")
+
+        # (2) all-time revenue: API figure == D1 single-count truth.
+        key = ("COALESCE(json_extract(payload, '$.data.object.id'), json_extract(payload, '$.id'), "
+               "CASE WHEN stripe_event_id LIKE 'history:stripe:%' THEN substr(stripe_event_id, 16) END, stripe_event_id)")
+        truth = db.sql("SELECT COALESCE(SUM(amt),0) AS rev FROM (SELECT MAX(amount_cents) amt "
+                       "FROM billing_events WHERE type='invoice.paid' GROUP BY " + key + ")")
+        rev_truth = int((truth[0] if truth else {}).get("rev") or 0)
+        s, _, b, _ = api("GET", "/admin/overview", sess=a3_sess)
+        ov = b or {}
+        check("admin-3fixes guard: overview all-time revenue counts each payment once",
+              s == 200 and int(ov.get("revenue_cents") or -1) == rev_truth,
+              "api=%s truth=%s" % (ov.get("revenue_cents"), rev_truth))
+
+        # (1) affiliates: earned figure == real commission rows (never
+        # the $3 rate setting standing in for earnings).
+        etruth = db.sql("SELECT COALESCE(SUM(amount_cents),0) AS e FROM representative_commissions "
+                        "WHERE status NOT IN ('reversed','canceled') "
+                        "AND (billing_period_start IS NULL OR billing_period_start <= strftime('%Y-%m-%dT%H:%M:%fZ','now'))")
+        earned_truth = int((etruth[0] if etruth else {}).get("e") or 0)
+        aff = (ov.get("ops") or {}).get("affiliates") or {}
+        check("admin-3fixes guard: affiliate earned comes from real commission rows",
+              int(aff.get("earned_cents") or -1) == earned_truth,
+              "api=%s truth=%s" % (aff.get("earned_cents"), earned_truth))
+
+        # (3) subscriptions list: synthetic current / lapsed / stub /
+        # current-past-due rows -- list shows current + past-due only.
+        for uid, label in ((a3_cur, "Current"), (a3_stale, "Stale"), (a3_stub, "Stub"), (a3_pd, "Pastdue")):
+            db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status, email_verified_at) "
+                   "VALUES ('%s','pro','smoke-a3-%s-%s@example.invalid','x','y','Smoke A3 %s','active','2026-01-01T00:00:00.000Z')"
+                   % (uid, label.lower(), fx.run, label))
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke-a3-sub-cur-%s','%s','pro_monthly','sub_a3cur_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, a3_cur, fx.run))
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke-a3-sub-stale-%s','%s','pro_monthly','sub_a3stale_%s','active','2020-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, a3_stale, fx.run))
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke-a3-sub-stub-%s','%s','pro_monthly','sub_stub_a3_%s','active','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, a3_stub, fx.run))
+        db.sql("INSERT INTO subscriptions (id, user_id, plan, stripe_subscription_id, status, current_period_end, source) "
+               "VALUES ('smoke-a3-sub-pd-%s','%s','pro_monthly','sub_a3pd_%s','past_due','2099-01-01T00:00:00.000Z','stripe')"
+               % (fx.run, a3_pd, fx.run))
+        s, _, b, _ = api("GET", "/admin/subscriptions", sess=a3_sess)
+        listed = {r.get("user_id") for r in ((b or {}).get("subscriptions") or [])}
+        check("admin-3fixes guard: subscriptions list shows current + current past-due, hides lapsed + stub",
+              s == 200 and a3_cur in listed and a3_pd in listed and a3_stale not in listed and a3_stub not in listed,
+              "cur=%s pd=%s stale=%s stub=%s" % (a3_cur in listed, a3_pd in listed, a3_stale in listed, a3_stub in listed))
+        s, _, b, _ = api("GET", "/admin/subscriptions?status=active", sess=a3_sess)
+        listed_active = {r.get("user_id") for r in ((b or {}).get("subscriptions") or [])}
+        check("admin-3fixes guard: subscriptions ?status=active is current-only",
+              s == 200 and a3_cur in listed_active and a3_stale not in listed_active and a3_stub not in listed_active,
+              "cur=%s stale=%s stub=%s" % (a3_cur in listed_active, a3_stale in listed_active, a3_stub in listed_active))
+    except Exception as e:
+        check("admin-3fixes guards", False, str(e)[:200])
+    finally:
+        try:
+            for uid in (a3_cur, a3_stale, a3_stub, a3_pd):
+                db.sql("DELETE FROM subscriptions WHERE user_id='%s'" % uid)
+                db.sql("DELETE FROM users WHERE id='%s'" % uid)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % a3_admin)
+            db.sql("DELETE FROM admin_permissions WHERE user_id='%s'" % a3_admin)
+            db.sql("DELETE FROM users WHERE id='%s'" % a3_admin)
+            left = db.sql("SELECT (SELECT COUNT(*) FROM users WHERE id IN ('%s','%s','%s','%s','%s')) AS u,"
+                          "(SELECT COUNT(*) FROM subscriptions WHERE user_id IN ('%s','%s','%s','%s')) AS s"
+                          % (a3_admin, a3_cur, a3_stale, a3_stub, a3_pd, a3_cur, a3_stale, a3_stub, a3_pd))
+            n = left[0] if left else {}
+            check("admin-3fixes guard: cleanup verified (synthetic rows gone)",
+                  bool(n) and int(n.get("u") or 0) == 0 and int(n.get("s") or 0) == 0,
+                  "left=%s" % n)
+        except Exception as e:
+            check("admin-3fixes guard: cleanup verified", False, str(e)[:200])
+
+    # (1) display half: the plain pay-rate line must be in the served
+    # bundle so the $3 can never again sit there unlabelled.
+    _scan_bundles.last_prio = []
+    want3 = _scan_bundles(http, ORIGIN,
+                          ["for each paying Pro, each month".encode("utf-8"),
+                           "Earned (all time)".encode("utf-8")],
+                          ["AdminDashboardPage"])
+    check("admin-3fixes guard: bundle markers present (Pay rate line, Earned (all time))",
+          all(want3.values()), str({k.decode("utf-8", "replace"): v for k, v in want3.items()})
+          + " prio=" + "; ".join(_scan_bundles.last_prio))
