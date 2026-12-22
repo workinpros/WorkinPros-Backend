@@ -2888,7 +2888,10 @@ def run(check, api, http, db, fx, ORIGIN):
         db.sql("INSERT INTO contact_submissions (id, name, email, subject, message) "
                "VALUES ('%s','%s Person','ac-%s@example.invalid','Hello','%s contact body')"
                % (ac_contact, ac_marker, fx.run, ac_marker))
-        pa, pb = sorted([fx.home, fx.pro])
+        # The fixture home/pro pair already has a conversation (the
+        # pair+context unique index refuses a second) -- use the fresh
+        # throwaway admin as the other participant instead.
+        pa, pb = sorted([fx.home, ac_admin])
         db.sql("INSERT INTO conversations (id, participant_a, participant_b) VALUES ('%s','%s','%s')"
                % (ac_conv, pa, pb))
         db.sql("INSERT INTO messages (id, conversation_id, sender_id, body) VALUES ('%s','%s','%s','%s message body')"
