@@ -2926,3 +2926,17 @@ def run(check, api, http, db, fx, ORIGIN):
                   "left=%s" % n)
         except Exception as e:
             check("admin-cleanup guard: cleanup verified", False, str(e)[:200])
+
+    # ── Admin-readability guards (Dec 22 2026, Gabriel-approved pass) ──
+    # The readability pass changed only look + words in the admin
+    # bundle: plain labels and one plain subtitle under every section
+    # title. Pin two markers in the served bundle so a future deploy
+    # cannot silently drop them.
+    _scan_bundles.last_prio = []
+    want = _scan_bundles(http, ORIGIN,
+                         ["Money each month (MRR)".encode("utf-8"),
+                          "Everyone who has an account.".encode("utf-8")],
+                         ["AdminDashboardPage"])
+    check("admin-readability guard: bundle markers present (Money each month (MRR), Everyone who has an account.)",
+          all(want.values()), str({k.decode("utf-8", "replace"): v for k, v in want.items()})
+          + " prio=" + "; ".join(_scan_bundles.last_prio))
