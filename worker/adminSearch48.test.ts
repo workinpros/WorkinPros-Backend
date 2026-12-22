@@ -48,6 +48,8 @@ function openDb() {
     CREATE TABLE quick_jobs (id TEXT PRIMARY KEY, category TEXT, description TEXT, status TEXT, address TEXT);
     CREATE TABLE reports (id TEXT PRIMARY KEY, target_type TEXT, target_id TEXT, reason TEXT, status TEXT);
     CREATE TABLE clients (id TEXT PRIMARY KEY, realtor_id TEXT, name TEXT, email TEXT, address TEXT);
+    CREATE TABLE contact_submissions (id TEXT PRIMARY KEY, user_id TEXT, name TEXT, email TEXT, subject TEXT, message TEXT, created_at TEXT);
+    CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT, sender_id TEXT, body TEXT, created_at TEXT);
     INSERT INTO users (id, role, email, full_name, status, deleted_at) VALUES
       ('u-owner', 'homeowner', 'olivia@example.com', 'Olivia Owner', 'active', NULL),
       ('u-realtor', 'realtor', 'rachel@example.com', 'Rachel Realtor', 'active', NULL);

@@ -4705,15 +4705,16 @@ async function scalar(db: D1Database, sql: string, ...args: unknown[]): Promise<
 }
 
 export async function adminOverview(db: D1Database) {
-  const [homeowners, pros, realtors, admins, openProjects, quickJobs, bookings, activeSubs] = await Promise.all([
+  const [homeowners, pros, realtors, representatives, admins, openProjects, quickJobs, bookings, activeSubs] = await Promise.all([
     scalar(db, "SELECT COUNT(*) n FROM users WHERE role='homeowner' AND deleted_at IS NULL"),
     scalar(db, "SELECT COUNT(*) n FROM users WHERE role='pro' AND deleted_at IS NULL"),
     scalar(db, "SELECT COUNT(*) n FROM users WHERE role='realtor' AND deleted_at IS NULL"),
+    scalar(db, "SELECT COUNT(*) n FROM users WHERE role='representative' AND deleted_at IS NULL"),
     scalar(db, "SELECT COUNT(*) n FROM users WHERE role='admin' AND deleted_at IS NULL"),
     scalar(db, "SELECT COUNT(*) n FROM projects WHERE status IN ('open','quoted','booked','in_progress')"),
     scalar(db, "SELECT COUNT(*) n FROM quick_jobs WHERE status='open'"),
     scalar(db, "SELECT COUNT(*) n FROM bookings WHERE status IN ('confirmed','in_progress')"),
-    scalar(db, "SELECT COUNT(*) n FROM subscriptions WHERE status IN ('active','trialing')"),
+    scalar(db, "SELECT COUNT(*) n FROM subscriptions WHERE " + CURRENT_SUB_SQL),
   ])
   const revenueRow = await db.prepare("SELECT COALESCE(SUM(amount_cents),0) n FROM billing_events").first<{ n: number }>()
   const openReports = await scalar(db, "SELECT COUNT(*) n FROM reports WHERE status='open'")
@@ -4724,7 +4725,7 @@ export async function adminOverview(db: D1Database) {
     adminOpsSnapshot(db),
   ])
   return {
-    users: { homeowners, pros, realtors, admins, total: homeowners + pros + realtors + admins },
+    users: { homeowners, pros, realtors, representatives, admins, total: homeowners + pros + realtors + representatives + admins },
     active_projects: openProjects, quick_jobs: quickJobs, bookings, active_subscriptions: activeSubs,
     revenue_cents: revenueRow?.n ?? 0, open_reports: openReports, pending_charities: pendingCharities,
     pending_verifications: pendingVerifications,
@@ -4755,6 +4756,8 @@ export async function adminOpsSnapshot(db: D1Database) {
     consults,
     transactions,
     reps,
+    repsLive,
+    subsCurrent,
     payouts,
     clients,
     referrals,
@@ -4782,6 +4785,13 @@ export async function adminOpsSnapshot(db: D1Database) {
     countBy(db, `SELECT status AS k, COUNT(*) AS n FROM realtor_consult_requests GROUP BY status`),
     countBy(db, `SELECT status AS k, COUNT(*) AS n FROM transactions GROUP BY status`),
     countBy(db, `SELECT status AS k, COUNT(*) AS n FROM representatives GROUP BY status`),
+    // Admin-cleanup (Dec 22, 2026): affiliate totals must match the
+    // Affiliates list, which joins representatives to LIVE users. The raw
+    // table count included reps whose user account was deleted (18 vs 17).
+    countBy(db, `SELECT r.status AS k, COUNT(*) AS n FROM representatives r JOIN users u ON u.id = r.user_id WHERE u.deleted_at IS NULL GROUP BY r.status`),
+    // Current-subscription counts (same CURRENT_SUB_SQL definition as
+    // Overview/MRR) split by status, so the Subscriptions bars agree.
+    countBy(db, `SELECT status AS k, COUNT(*) AS n FROM subscriptions WHERE ${CURRENT_SUB_SQL} GROUP BY status`),
     countBy(db, `SELECT status AS k, COUNT(*) AS n FROM representative_payouts GROUP BY status`),
     scalar(db, `SELECT COUNT(*) n FROM clients`),
     scalar(db, `SELECT COUNT(*) n FROM representative_referrals`),
@@ -4857,6 +4867,13 @@ export async function adminOpsSnapshot(db: D1Database) {
   ].sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 24)
 
   const wallet = walletBalances(commissions.results ?? [], Date.now())
+  // Raw status counts stay for history statuses (canceled, incomplete...),
+  // but active/trialing show only current subscriptions (see CURRENT_SUB_SQL).
+  const subscriptionsOut = {
+    ...subscriptions,
+    active: subsCurrent.active ?? 0,
+    trialing: subsCurrent.trialing ?? 0,
+  }
   return {
     roles,
     projects,
@@ -4864,7 +4881,7 @@ export async function adminOpsSnapshot(db: D1Database) {
     bookings,
     reports: { by_status: reportStatus, by_resolution: reportResolution },
     verifications,
-    subscriptions,
+    subscriptions: subscriptionsOut,
     realtors: {
       listings,
       consults,
@@ -4872,9 +4889,9 @@ export async function adminOpsSnapshot(db: D1Database) {
       transactions,
     },
     affiliates: {
-      total: Object.values(reps).reduce((s, n) => s + n, 0),
-      active: reps.active ?? 0,
-      disabled: reps.disabled ?? 0,
+      total: Object.values(repsLive).reduce((s, n) => s + n, 0),
+      active: repsLive.active ?? 0,
+      disabled: repsLive.disabled ?? 0,
       referrals,
       converted_referrals: converted,
       ...wallet,
@@ -5760,12 +5777,32 @@ export async function listActiveSubscriptionsForPlan(
 }
 
 // Active (paying) subscriptions grouped by plan — used for real monthly-revenue (MRR).
+// Admin-cleanup (Dec 22, 2026): ONE definition of a "current" subscription
+// for every admin display (Overview count, Subscriptions bars, Owner
+// Settings payer counts, MRR). p453 (audit 242) set the rule for MRR:
+// actually in a paid period right now -- no lapsed rows whose period
+// already ended, and no stub/comp rows (free access is not revenue).
+// Before this, each admin page counted differently (62 vs 61 vs 63).
+export const CURRENT_SUB_SQL =
+  "status IN ('active','trialing')" +
+  " AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))" +
+  " AND COALESCE(stripe_subscription_id, '') NOT LIKE 'sub_stub%'" +
+  " AND COALESCE(external_id, '') NOT LIKE 'sub_stub%'"
+
+/** Current (in-period, non-stub) active+trialing count for one plan -- display only. */
+export async function countCurrentSubscriptionsForPlan(db: D1Database, plan: string): Promise<number> {
+  const row = await db.prepare(
+    "SELECT COUNT(*) AS n FROM subscriptions WHERE plan = ? AND " + CURRENT_SUB_SQL,
+  ).bind(plan).first<{ n: number }>()
+  return row?.n ?? 0
+}
+
 export async function activeSubscriptionsByPlan(db: D1Database): Promise<{ plan: string; n: number }[]> {
   const { results } = await db.prepare(
     // p453 (audit 242): MRR counts only rows that are actually in a
     // paid period right now — no lapsed rows whose period already
     // ended, and no stub/comp rows (free access is not revenue).
-    "SELECT plan, COUNT(*) AS n FROM subscriptions WHERE status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) AND COALESCE(stripe_subscription_id, '') NOT LIKE 'sub_stub%' AND COALESCE(external_id, '') NOT LIKE 'sub_stub%' GROUP BY plan",
+    `SELECT plan, COUNT(*) AS n FROM subscriptions WHERE ${CURRENT_SUB_SQL} GROUP BY plan`,
   ).all<{ plan: string; n: number }>()
   return results ?? []
 }
@@ -6172,9 +6209,9 @@ export function sqlLikeContains(raw: string): string {
 
 export async function adminGlobalSearch(db: D1Database, q: string) {
   const trimmed = q.trim()
-  if (!trimmed) return { users: [], projects: [], quick_jobs: [], reports: [], clients: [] }
+  if (!trimmed) return { users: [], projects: [], quick_jobs: [], reports: [], clients: [], contacts: [], messages: [] }
   const term = sqlLikeContains(trimmed)
-  const [users, projects, quick_jobs, reports, clients] = await Promise.all([
+  const [users, projects, quick_jobs, reports, clients, contacts, messages] = await Promise.all([
     db.prepare(
       `SELECT id, role, email, full_name, status FROM users
        WHERE deleted_at IS NULL AND (email LIKE ? ESCAPE '\\' OR full_name LIKE ? ESCAPE '\\') LIMIT 15`,
@@ -6194,6 +6231,22 @@ export async function adminGlobalSearch(db: D1Database, q: string) {
     db.prepare(
       `SELECT id, realtor_id, name, email, address FROM clients WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' LIMIT 15`,
     ).bind(term, term).all<any>(),
+    // Admin-cleanup (Dec 22, 2026): contact-form submissions live in their
+    // own table and were invisible to admin search -- findable now.
+    db.prepare(
+      `SELECT id, name, email, subject, substr(message, 1, 160) AS snippet, created_at FROM contact_submissions
+       WHERE name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR subject LIKE ? ESCAPE '\\' OR message LIKE ? ESCAPE '\\'
+       ORDER BY created_at DESC LIMIT 15`,
+    ).bind(term, term, term, term).all<any>(),
+    // Message threads: search message bodies, return the conversation so
+    // the admin can open it in Messages. Count-only metadata, no new inbox.
+    db.prepare(
+      `SELECT m.conversation_id AS id, m.conversation_id, substr(m.body, 1, 160) AS snippet, m.created_at,
+              su.full_name AS sender_name, su.email AS sender_email
+       FROM messages m JOIN users su ON su.id = m.sender_id
+       WHERE m.body LIKE ? ESCAPE '\\'
+       ORDER BY m.created_at DESC LIMIT 15`,
+    ).bind(term).all<any>(),
   ])
   return {
     users: users.results ?? [],
@@ -6201,6 +6254,8 @@ export async function adminGlobalSearch(db: D1Database, q: string) {
     quick_jobs: quick_jobs.results ?? [],
     reports: reports.results ?? [],
     clients: clients.results ?? [],
+    contacts: contacts.results ?? [],
+    messages: messages.results ?? [],
   }
 }
 

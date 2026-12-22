@@ -184,10 +184,14 @@ test('admin search treats percent and underscore as literal characters', async (
   await adminListSubscriptions(db, { q: '%%%' })
   assert.ok(sqls.every((sql) => sql.includes("ESCAPE '\\'")))
   assert.deepEqual(binds[0], ['%100\\%\\_%', '%100\\%\\_%'])
-  assert.deepEqual(binds[5], ['%\\%\\%\\%%', '%\\%\\%\\%%'])
-  assert.deepEqual(binds[6], ['%\\%\\%\\%%', '%\\%\\%\\%%', '%\\%\\%\\%%'])
-  assert.equal(binds[7][0], '%\\%\\%\\%%')
-  assert.equal(binds[7][2], '%%%')
+  // Admin-cleanup (Dec 22, 2026): global search also binds the escaped
+  // term for contact-form submissions (x4) and message bodies (x1).
+  assert.deepEqual(binds[5], ['%100\\%\\_%', '%100\\%\\_%', '%100\\%\\_%', '%100\\%\\_%'])
+  assert.deepEqual(binds[6], ['%100\\%\\_%'])
+  assert.deepEqual(binds[7], ['%\\%\\%\\%%', '%\\%\\%\\%%'])
+  assert.deepEqual(binds[8], ['%\\%\\%\\%%', '%\\%\\%\\%%', '%\\%\\%\\%%'])
+  assert.equal(binds[9][0], '%\\%\\%\\%%')
+  assert.equal(binds[9][2], '%%%')
 })
 
 test('service approval only updates a service that is still pending', async () => {

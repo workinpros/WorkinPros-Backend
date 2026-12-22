@@ -38,7 +38,7 @@ import {
   nowIso, listCharities,
   createCharity, setCharityStatus, deleteSessionsForUser, disableRepresentativeRecordIfActive, deactivateAdminAccount,
   adminListProjects, adminListQuickJobs, adminCancelProject, adminCancelQuickJob, adminUserActivity,
-  listPendingVerifications, reviewVerification, getVerificationById, activeSubscriptionsByPlan,
+  listPendingVerifications, reviewVerification, getVerificationById, activeSubscriptionsByPlan, countCurrentSubscriptionsForPlan,
   listServices, getServiceById, setServiceStatus,
   listActiveSubscriptionsForPlan, adminGlobalSearch,
   listActiveBookingsForUser, reopenProjectAfterCancel,
@@ -287,10 +287,17 @@ adminRouter.get('/plan-prices', requireAdminPerm('plan_prices'), async (c) => {
   const pricing = await getPlanPricing(c.env.DB)
   const plans = []
   for (const key of EDITABLE_PLANS) {
-    const subs = await listActiveSubscriptionsForPlan(c.env.DB, key)
-    plans.push({ plan: key, ...pricing[key], active_subscribers: subs.length })
+    // Admin-cleanup (Dec 22, 2026): the payer count shown here is the
+    // current-subscription count (in-period, non-stub), the same
+    // definition as Overview/MRR -- it used to include past_due and
+    // lapsed stub rows (36 shown vs 6 current for Pro).
+    const activeCount = await countCurrentSubscriptionsForPlan(c.env.DB, key)
+    plans.push({ plan: key, ...pricing[key], active_subscribers: activeCount })
   }
-  return c.json({ plans, stripe_live: isLive(c.env) })
+  // Full catalog pricing for display lookups (e.g. legacy homeowner_plus
+  // rows in the Subscriptions list showed "Price not loaded" because only
+  // the two editable plans were returned). Editing stays EDITABLE_PLANS.
+  return c.json({ plans, catalog: pricing, stripe_live: isLive(c.env) })
 })
 
 // POST /admin/plan-prices { plan, price_cents } — change what a plan charges. Takes effect
@@ -705,7 +712,9 @@ adminRouter.get('/services', requireAdminPerm('services'), async (c) => {
   const rows = await listServices(c.env.DB, { all: true })
   return c.json({
     services: rows.map((s: any) => ({
-      id: s.id, name: s.name, group: s.category_group, icon: s.icon,
+      // Admin-cleanup (Dec 22, 2026): the admin page reads category_group;
+      // this mapper only sent `group`, so every row showed "Uncategorized".
+      id: s.id, name: s.name, group: s.category_group, category_group: s.category_group, icon: s.icon,
       requires_verification: false, status: s.status, created_by: s.created_by,
     })),
   })

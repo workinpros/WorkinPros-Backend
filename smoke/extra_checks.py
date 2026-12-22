@@ -2808,3 +2808,118 @@ def run(check, api, http, db, fx, ORIGIN):
               "status=%d fps=%s" % (s, fps))
     except Exception as e:
         check("google-android guard: assetlinks.json", False, str(e)[:200])
+
+    # ── Admin-cleanup guards (Dec 22 2026, Gabriel-approved pass) ────
+    # The live admin showed three different totals for the same facts
+    # (users 219 vs 229, active subs 62 vs 61 vs 63, affiliates 18 vs
+    # an empty list). Root cause: every page counted its own way. The
+    # fix made ONE definition per fact; these guards recompute the
+    # truth straight from D1 and compare every admin surface to it.
+    # Synthetic rows only (one owner-admin + one contact submission +
+    # one message thread), all deleted and verified below.
+    ac_admin = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admincleanup-admin"))
+    ac_contact = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admincleanup-contact"))
+    ac_conv = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admincleanup-conv"))
+    ac_msg = str(uuid.uuid5(uuid.NAMESPACE_URL, "workinpros-smoke/" + fx.run + "/admincleanup-msg"))
+    ac_marker = "ZzqAC" + fx.run
+    try:
+        salt = secrets.token_hex(16)
+        db.sql("INSERT INTO users (id, role, email, password_hash, password_salt, full_name, status) "
+               "VALUES ('%s','admin','smoke-ac-admin-%s@example.invalid','%s','%s','Smoke AC Admin','active')"
+               % (ac_admin, fx.run, hashlib.sha256(secrets.token_bytes(16)).hexdigest(), salt))
+        db.sql("INSERT INTO admin_permissions (user_id, title, permissions, is_owner) "
+               "VALUES ('%s','Owner','[]',1)" % ac_admin)
+        ac_sess = _mint(db, fx, ac_admin, "admincleanup-admin")
+
+        cur = "status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end > strftime('%Y-%m-%dT%H:%M:%fZ','now')) AND COALESCE(stripe_subscription_id,'') NOT LIKE 'sub_stub%' AND COALESCE(external_id,'') NOT LIKE 'sub_stub%'"
+        truth = db.sql("SELECT (SELECT COUNT(*) FROM subscriptions WHERE " + cur + ") AS cur_subs,"
+                       "(SELECT COUNT(*) FROM representatives r JOIN users u ON u.id=r.user_id WHERE u.deleted_at IS NULL) AS live_reps,"
+                       "(SELECT COUNT(*) FROM users WHERE deleted_at IS NULL) AS live_users")
+        t0 = truth[0] if truth else {}
+
+        s, _, b, _ = api("GET", "/admin/overview", sess=ac_sess)
+        ov = b or {}
+        users = ov.get("users") or {}
+        parts = sum(int(users.get(k) or 0) for k in ("homeowners", "pros", "realtors", "representatives", "admins"))
+        check("admin-cleanup guard: overview user total includes every role",
+              s == 200 and int(users.get("total") or -1) == parts == int(t0.get("live_users") or -2),
+              "total=%s parts=%s live=%s" % (users.get("total"), parts, t0.get("live_users")))
+        check("admin-cleanup guard: overview active subs = current-subscription truth",
+              s == 200 and int(ov.get("active_subscriptions") or -1) == int(t0.get("cur_subs") or -2),
+              "overview=%s truth=%s" % (ov.get("active_subscriptions"), t0.get("cur_subs")))
+        aff = (ov.get("ops") or {}).get("affiliates") or {}
+        check("admin-cleanup guard: affiliate totals match the live-joined list source",
+              int(aff.get("total") or -1) == int(t0.get("live_reps") or -2),
+              "ops total=%s live reps=%s" % (aff.get("total"), t0.get("live_reps")))
+
+        s, _, b, _ = api("GET", "/admin/plan-prices", sess=ac_sess)
+        plans = (b or {}).get("plans") or []
+        per_plan = db.sql("SELECT plan, COUNT(*) AS n FROM subscriptions WHERE " + cur + " GROUP BY plan")
+        truth_by_plan = {r.get("plan"): int(r.get("n") or 0) for r in per_plan}
+        bad = [pl.get("plan") for pl in plans
+               if int(pl.get("active_subscribers") or -1) != truth_by_plan.get(pl.get("plan"), 0)]
+        catalog = (b or {}).get("catalog") or {}
+        check("admin-cleanup guard: owner-settings payer counts use the same definition + full catalog present",
+              s == 200 and not bad and "homeowner_plus" in catalog,
+              "mismatched=%s catalog=%s" % (bad, sorted(catalog.keys())))
+
+        s, _, b, _ = api("GET", "/admin/representatives", sess=ac_sess)
+        reps = (b or {}).get("representatives") or []
+        check("admin-cleanup guard: affiliates list length equals the overview affiliate total",
+              s == 200 and len(reps) == int(t0.get("live_reps") or -2),
+              "list=%d live=%s" % (len(reps), t0.get("live_reps")))
+
+        s, _, b, _ = api("GET", "/admin/services", sess=ac_sess)
+        svcs = (b or {}).get("services") or []
+        uncategorized = [x.get("name") for x in svcs if not str(x.get("category_group") or "").strip()]
+        check("admin-cleanup guard: admin services carry category_group (no fake Uncategorized)",
+              s == 200 and bool(svcs) and not uncategorized,
+              "services=%d missing=%s" % (len(svcs), uncategorized[:5]))
+
+        # Users search at the API (the Dec 22 UI bug was the panel
+        # unmounting its own search box; this pins the API half).
+        s, _, b, _ = api("GET", "/admin/users?q=" + urllib.parse.quote(fx.admin_email), sess=ac_sess)
+        hits = (b or {}).get("users") or []
+        check("admin-cleanup guard: admin users search finds an exact email",
+              s == 200 and any(u.get("email") == fx.admin_email for u in hits),
+              "got %d hits=%d" % (s, len(hits)))
+
+        # Search must find contact-form submissions + message threads.
+        db.sql("INSERT INTO contact_submissions (id, name, email, subject, message) "
+               "VALUES ('%s','%s Person','ac-%s@example.invalid','Hello','%s contact body')"
+               % (ac_contact, ac_marker, fx.run, ac_marker))
+        pa, pb = sorted([fx.home, fx.pro])
+        db.sql("INSERT INTO conversations (id, participant_a, participant_b) VALUES ('%s','%s','%s')"
+               % (ac_conv, pa, pb))
+        db.sql("INSERT INTO messages (id, conversation_id, sender_id, body) VALUES ('%s','%s','%s','%s message body')"
+               % (ac_msg, ac_conv, fx.home, ac_marker))
+        s, _, b, _ = api("GET", "/admin/search?q=" + urllib.parse.quote(ac_marker), sess=ac_sess)
+        contacts = (b or {}).get("contacts") or []
+        msgs = (b or {}).get("messages") or []
+        check("admin-cleanup guard: admin search finds contact-form submissions",
+              s == 200 and any(c.get("id") == ac_contact for c in contacts),
+              "got %d contacts=%d" % (s, len(contacts)))
+        check("admin-cleanup guard: admin search finds message threads",
+              s == 200 and any(m.get("conversation_id") == ac_conv for m in msgs),
+              "got %d messages=%d" % (s, len(msgs)))
+    except Exception as e:
+        check("admin-cleanup guards", False, str(e)[:200])
+    finally:
+        try:
+            db.sql("DELETE FROM messages WHERE id='%s'" % ac_msg)
+            db.sql("DELETE FROM conversations WHERE id='%s'" % ac_conv)
+            db.sql("DELETE FROM contact_submissions WHERE id='%s'" % ac_contact)
+            db.sql("DELETE FROM sessions WHERE user_id='%s'" % ac_admin)
+            db.sql("DELETE FROM admin_permissions WHERE user_id='%s'" % ac_admin)
+            db.sql("DELETE FROM users WHERE id='%s'" % ac_admin)
+            left = db.sql("SELECT (SELECT COUNT(*) FROM messages WHERE id='%s') AS m,"
+                          "(SELECT COUNT(*) FROM conversations WHERE id='%s') AS c,"
+                          "(SELECT COUNT(*) FROM contact_submissions WHERE id='%s') AS cs,"
+                          "(SELECT COUNT(*) FROM users WHERE id='%s') AS u"
+                          % (ac_msg, ac_conv, ac_contact, ac_admin))
+            n = left[0] if left else {}
+            check("admin-cleanup guard: cleanup verified (synthetic rows gone)",
+                  bool(n) and all(int(n.get(k) or 0) == 0 for k in ("m", "c", "cs", "u")),
+                  "left=%s" % n)
+        except Exception as e:
+            check("admin-cleanup guard: cleanup verified", False, str(e)[:200])
