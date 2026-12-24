@@ -989,6 +989,22 @@ function firstMissingRequired(fields: QField[], answers: Record<string, unknown>
   return null
 }
 
+/** Link flow (Gabriel, Dec 24, 2026): a project creation that arrived
+ *  through a Benny lead-hunter link (the site sends link_flow) validates
+ *  against a relaxed required set — the service questions and "How soon"
+ *  may be skipped, but "What's your estimated budget?" (budget_band)
+ *  stays required, as do title / service / ZIP (enforced by the route).
+ *  Every other creation — the app, regular site users, invited-pro
+ *  postings — validates exactly as before. The flag is a flow marker,
+ *  not a security boundary: the worst a hand-crafted request can do is
+ *  skip the same questions a link visitor may skip.
+ */
+export const LINK_FLOW_REQUIRED_FIELD_IDS: ReadonlySet<string> = new Set(['budget_band'])
+
+function linkFlowRequiredOnly(fields: QField[]): QField[] {
+  return fields.map((f) => (f.required && !LINK_FLOW_REQUIRED_FIELD_IDS.has(f.id) ? { ...f, required: false } : f))
+}
+
 /** Returns an error message when required answers are missing; otherwise null.
  *  A payload passes when it answers the current questions for the category
  *  OR the exact frozen pre-p418 template for that raw category (an older
@@ -1000,10 +1016,13 @@ function firstMissingRequired(fields: QField[], answers: Record<string, unknown>
 export function validateQuestionnaireAnswers(
   category: string,
   answers: Record<string, unknown>,
+  opts?: { linkFlow?: boolean },
 ): string | null {
   const stored = answers && typeof answers === 'object' ? answers : {}
-  const missing = firstMissingRequired(questionnaireForService(category || ''), stored)
+  const current = questionnaireForService(category || '')
+  const legacy = legacyQuestionnaireForService(category || '')
+  const missing = firstMissingRequired(opts?.linkFlow ? linkFlowRequiredOnly(current) : current, stored)
   if (!missing) return null
-  if (!firstMissingRequired(legacyQuestionnaireForService(category || ''), stored)) return null
+  if (!firstMissingRequired(opts?.linkFlow ? linkFlowRequiredOnly(legacy) : legacy, stored)) return null
   return `Please answer: ${missing.label}`
 }

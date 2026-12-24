@@ -98,7 +98,10 @@ projectsRouter.post('/', requireRole('homeowner', 'realtor'), requireActiveSubsc
   } else if (typeof b.questionnaire_json === 'string') {
     try { questionnaire = JSON.parse(b.questionnaire_json) } catch { questionnaire = {} }
   }
-  const qErr = validateQuestionnaireAnswers(category, questionnaire)
+  // Link flow (Dec 24, 2026): creations that arrived through a Benny
+  // lead-hunter link carry link_flow from the site and validate with
+  // the relaxed set (budget still required). The app never sends it.
+  const qErr = validateQuestionnaireAnswers(category, questionnaire, { linkFlow: b.link_flow === true })
   if (qErr) return c.json({ error: qErr }, 400)
 
   const dupId = await findRecentDuplicateProject(c.env.DB, c.get('userId'), category, address)
