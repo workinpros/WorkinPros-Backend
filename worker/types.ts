@@ -71,6 +71,12 @@ export interface Env {
   /** AES key (base64, 32 bytes) encrypting Client Progress link tokens at rest,
    *  so the owning realtor can re-share the SAME link. Public lookup stays hash-only. */
   PORTAL_LINK_KEY?: string
+  /** Per-person link maker key (Dec 24, 2026). SECRET: set only via
+   *  wrangler secret / vault — never a value in wrangler.toml or code.
+   *  Benny's bot sends it as the x-link-maker-key header to create
+   *  pre-filled Post a Project drafts. Absent -> the create door
+   *  answers 503 and no drafts can be made. */
+  LINK_MAKER_KEY?: string
   /** Extra CSRF-trusted origins, comma-separated, one * wildcard allowed per entry.
    *  Set ONLY on staging (Netlify preview hosts). Never set in production. */
   ALLOWED_PREVIEW_ORIGINS?: string

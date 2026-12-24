@@ -27,6 +27,7 @@ import { realtorCalendarRouter } from './routes/realtorCalendar'
 import { adminRouter } from './routes/admin'
 import { paymentsRouter } from './routes/payments'
 import { publicFormsRouter } from './routes/publicForms'
+import { linkDraftsRouter } from './routes/linkDrafts'
 import { weatherRouter } from './routes/weather'
 import { sweepOrphanMedia } from './services/orphanMedia'
 import { processMediaDeleteRetries } from './services/mediaDeleteRetries'
@@ -189,6 +190,7 @@ api.route('/', junkItRouter)     // /junk-it
 api.route('/', documentsRouter)  // /documents, /public/documents/:token
 api.route('/representative', representativeRouter)
 api.route('/', publicFormsRouter) // /waitlist, /contact, /reports
+api.route('/link-drafts', linkDraftsRouter) // per-person link maker (Dec 24)
 api.route('/', weatherRouter)     // /weather/week
 // Dev marketplace simulation — blocked before handlers when WORKER_ENV=production.
 {

@@ -10,6 +10,7 @@ import { extractUsZip, geocode } from '../services/geocode'
 import { alertAdmins, createNotification } from '../services/notify'
 import { generateProjectAiSummary } from '../services/aiSummary'
 import { validateQuestionnaireAnswers } from '../services/questionnaire'
+import { markLinkDraftUsed } from '../services/linkDrafts'
 import { renamedServiceName } from '../services/leadCategories'
 import {
   matchProsForProject, notifyMatchedPros, generalAreaFromAddress, PROJECT_FANOUT_MAX,
@@ -144,6 +145,12 @@ projectsRouter.post('/', requireRole('homeowner', 'realtor'), requireActiveSubsc
     photo_keys: photos,
     questionnaire_json: questionnaire,
   })
+  // Link maker (Dec 24): a project created from a per-person draft
+  // link retires that draft — one person, one job. Best-effort: this
+  // bookkeeping never fails the posting.
+  if (typeof b.link_draft === 'string' && b.link_draft) {
+    await markLinkDraftUsed(c.env.DB, b.link_draft).catch(() => {})
+  }
   // Kick off AI summary in background (never blocks posting).
   c.executionCtx.waitUntil(
     generateProjectAiSummary(c.env, project.id).catch((e) => console.error('[ai-summary]', e)),
