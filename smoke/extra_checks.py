@@ -2857,7 +2857,7 @@ def run(check, api, http, db, fx, ORIGIN):
         per_plan = db.sql("SELECT plan, COUNT(*) AS n FROM subscriptions WHERE " + cur + " GROUP BY plan")
         truth_by_plan = {r.get("plan"): int(r.get("n") or 0) for r in per_plan}
         bad = [pl.get("plan") for pl in plans
-               if int(pl.get("active_subscribers") or -1) != truth_by_plan.get(pl.get("plan"), 0)]
+               if int(pl.get("active_subscribers") if pl.get("active_subscribers") is not None else -1) != truth_by_plan.get(pl.get("plan"), 0)]
         catalog = (b or {}).get("catalog") or {}
         check("admin-cleanup guard: owner-settings payer counts use the same definition + full catalog present",
               s == 200 and not bad and "homeowner_plus" in catalog,
