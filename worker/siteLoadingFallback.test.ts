@@ -37,6 +37,7 @@ test('public profiles and public fixed pages are 200 with no noindex', () => {
     '/how-it-works', '/pricing', '/faq', '/about', '/contact', '/articles',
     '/post-project', '/property-owner-landing', '/pro-landing',
     '/realtor-landing', '/affiliate', '/terms', '/privacy',
+    '/for-homeowners', '/for-pros', '/for-realtors', '/affiliates', '/lp/plumbing',
   ]) {
     assert.deepEqual(spaFallbackFor(p, 'GET'), { kind: 'known-public', status: 200, noindex: false }, p)
   }

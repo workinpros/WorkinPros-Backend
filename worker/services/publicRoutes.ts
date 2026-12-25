@@ -66,6 +66,10 @@ const PUBLIC_FIXED_ROUTES = new Set([
   '/pro-landing',
   '/realtor-landing',
   '/affiliate',
+  '/for-homeowners',
+  '/for-pros',
+  '/for-realtors',
+  '/affiliates',
   '/terms',
   '/privacy',
 ])
@@ -119,7 +123,7 @@ const PRIVATE_FIXED_ROUTES = new Set([
 ])
 
 /** Public profiles: /pro/:id and /realtor/:id. Indexable, no robots header. */
-const PUBLIC_DYNAMIC_ROUTES = [/^\/pro\/[^/]+$/, /^\/realtor\/[^/]+$/]
+const PUBLIC_DYNAMIC_ROUTES = [/^\/pro\/[^/]+$/, /^\/realtor\/[^/]+$/, /^\/lp\/[^/]+$/]
 
 /** Signed-in detail pages. One id segment only, exactly like App.tsx. */
 const PRIVATE_DYNAMIC_ROUTES = [
