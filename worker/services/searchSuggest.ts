@@ -46,8 +46,11 @@ export async function suggestServices(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        max_tokens: 80,
+        // gpt-6-luna (replaced gpt-4o-mini, retired Jan 14 2027): reasoning_effort 'none'
+        // keeps temperature valid and the token budget fully for the answer.
+        model: 'gpt-6-luna',
+        reasoning_effort: 'none',
+        max_completion_tokens: 80,
         temperature: 0,
         messages: [
           {

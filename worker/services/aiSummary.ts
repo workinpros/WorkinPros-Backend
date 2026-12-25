@@ -91,9 +91,12 @@ export async function generateProjectAiSummary(env: Env, projectId: string): Pro
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'gpt-4o-mini',
+            // gpt-6-luna (replaced gpt-4o-mini, retired Jan 14 2027): reasoning_effort 'none'
+            // keeps temperature valid and the token budget fully for the answer.
+            model: 'gpt-6-luna',
+            reasoning_effort: 'none',
             temperature: 0.3,
-            max_tokens: 500,
+            max_completion_tokens: 500,
             messages: [
               {
                 role: 'system',
