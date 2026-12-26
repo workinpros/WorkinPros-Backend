@@ -3,7 +3,7 @@ import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { articlesAliasLocation } from './services/publicRoutes'
+import { articlesAliasLocation, pageRedirectLocation } from './services/publicRoutes'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -41,4 +41,21 @@ test('robots.txt points at the www sitemap and keeps private routes out', () => 
   assert.match(robots, /Disallow: \/dashboard/)
   assert.match(robots, /Disallow: \/api\//)
   assert.equal(robots.includes('https://workinpros.com/sitemap.xml'), false)
+})
+
+test('dec 26 audit: dead and duplicate URLs redirect to canonical pages', () => {
+  assert.equal(pageRedirectLocation('/explore'), '/find-a-pro')
+  assert.equal(pageRedirectLocation('/explore/'), '/find-a-pro')
+  assert.equal(pageRedirectLocation('/property-owner-landing'), '/for-homeowners')
+  assert.equal(pageRedirectLocation('/pro-landing'), '/for-pros')
+  assert.equal(pageRedirectLocation('/pro-landing.html'), '/for-pros')
+  assert.equal(pageRedirectLocation('/realtor-landing', '?utm=x'), '/for-realtors?utm=x')
+  assert.equal(pageRedirectLocation('/lp/electrician'), '/lp/electrical')
+  assert.equal(pageRedirectLocation('/lp/plumber'), '/lp/plumbing')
+  assert.equal(pageRedirectLocation('/lp/hvac'), '/lp/hvac-ac')
+  assert.equal(pageRedirectLocation('/lp/electrical'), null)
+  assert.equal(pageRedirectLocation('/lp/plumbing'), null)
+  assert.equal(pageRedirectLocation('/for-pros'), null)
+  assert.equal(pageRedirectLocation('/find-a-pro'), null)
+  assert.equal(pageRedirectLocation('/explore-more'), null)
 })

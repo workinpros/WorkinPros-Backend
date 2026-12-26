@@ -8,6 +8,50 @@ export function articlesAliasLocation(pathname: string, search = ''): string | n
   return null
 }
 
+/**
+ * Permanent moves decided in the Dec 26 2026 website audit fix:
+ * - /explore never existed as a page (the header Explore control is a menu);
+ *   the services destination it pointed at is Find a Pro.
+ * - The Dec 25 audience pages (/for-homeowners, /for-pros, /for-realtors) are
+ *   canonical; the older *-landing URLs 301 to them.
+ * - Natural /lp/<trade-person> guesses 301 to the real /lp/<service> slugs.
+ */
+const PAGE_REDIRECTS: Record<string, string> = {
+  '/explore': '/find-a-pro',
+  '/property-owner-landing': '/for-homeowners',
+  '/pro-landing': '/for-pros',
+  '/realtor-landing': '/for-realtors',
+}
+
+const LP_SLUG_ALIASES: Record<string, string> = {
+  electrician: 'electrical',
+  plumber: 'plumbing',
+  roofer: 'roofing',
+  hvac: 'hvac-ac',
+  'air-conditioning': 'hvac-ac',
+  handyman: 'general-handyman',
+  cleaner: 'house-cleaning',
+  landscaper: 'landscaping',
+  mover: 'moving',
+  'tree-service': 'tree-removal-trimming',
+  pest: 'pest-control',
+  'garage-door': 'garage-doors',
+  appliance: 'appliance-repair',
+  fence: 'fencing',
+  snow: 'snow-removal',
+}
+
+export function pageRedirectLocation(pathname: string, search = ''): string | null {
+  let path = pathname.replace(/\/+$/, '')
+  if (path.toLowerCase().endsWith('.html')) path = path.slice(0, -5)
+  path = path.replace(/\/+$/, '') || '/'
+  const direct = PAGE_REDIRECTS[path]
+  if (direct) return direct + search
+  const lp = path.match(/^\/lp\/([a-z0-9-]+)$/)
+  if (lp && LP_SLUG_ALIASES[lp[1]]) return '/lp/' + LP_SLUG_ALIASES[lp[1]] + search
+  return null
+}
+
 // ---------------------------------------------------------------------------
 // Site-loading SPA fallback
 //

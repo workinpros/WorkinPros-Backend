@@ -61,7 +61,7 @@ import {
 import { androidAssetLinks, appleAppSiteAssociation, associationJson } from './services/appLinks'
 import { canonicalRedirect, publicOrigin } from './services/origin'
 import {
-  appShellFallback, articlesAliasLocation, isApiPath, withAppShellNoindex,
+  appShellFallback, articlesAliasLocation, pageRedirectLocation, isApiPath, withAppShellNoindex,
 } from './services/publicRoutes'
 import { rateLimit } from './middleware/rateLimit'
 import { backfillRealtorAreasGeo } from './services/realtorAreasGeo'
@@ -323,6 +323,10 @@ app.all('*', async (c) => {
   // /blog and /help are aliases. The help content lives at /articles.
   const articlesAlias = articlesAliasLocation(url.pathname, url.search)
   if (articlesAlias) return c.redirect(articlesAlias, 301)
+  // Dec 26 2026 audit fix: dead /explore, duplicate *-landing URLs, and
+  // natural /lp alias slugs move permanently to their canonical pages.
+  const pageRedirect = pageRedirectLocation(url.pathname, url.search)
+  if (pageRedirect) return c.redirect(pageRedirect, 301)
   if (url.pathname === '/signup' || url.pathname === '/signup/') {
     const dest = new URL('/login', url.origin)
     const headers = new Headers()
